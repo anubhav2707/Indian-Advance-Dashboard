@@ -1,0 +1,305 @@
+"""
+Multi-timeframe backtester for NSE Nifty 500 universe.
+
+Data sources:
+  1d          → Nifty_Daily_Data table (pre-computed indicators, fast)
+  intraday    → intraday_1min.db (resampled on-the-fly, indicators computed)
+
+Design principles:
+- No lookahead bias: signals on bar T → entry at bar T+1 OPEN
+- Conservative fills: if both SL and target hit on same bar, SL is assumed
+- Realistic Indian market costs included
+- Universe limited by liquidity to avoid small-cap noise
+"""
+
+import numpy as np
+import pandas as pd
+
+from data_loader import (
+    load_daily, load_intraday,
+    DAILY_DB_PATH, INTRADAY_DB_PATH, BARS_PER_YEAR,
+    MAX_STOCKS,
+)
+from indicators import BARS_PER_DAY
+
+# Round-trip transaction cost by regime
+COST_PCT_DAILY    = 0.0015   # 0.15% delivery/swing
+COST_PCT_INTRADAY = 0.0020   # 0.20% intraday MIS (higher STT + slippage)
+
+RISK_FREE_ANNUAL = 0.065     # 6.5% — Indian 10-yr G-sec
+
+
+def load_universe(
+    start_date: str,
+    end_date: str,
+    timeframe: str = "1d",
+    min_price: float = 20.0,
+    max_stocks=None,
+    daily_db=DAILY_DB_PATH,
+    intraday_db=INTRADAY_DB_PATH,
+) -> pd.DataFrame:
+    """
+    Load OHLCV + indicators for the requested timeframe.
+    Routes to the correct DB and applies resampling/indicator computation.
+    """
+    n = max_stocks or MAX_STOCKS.get(timeframe, 200)
+    if timeframe == "1d":
+        return load_daily(daily_db, start_date, end_date,
+                          min_price=min_price, max_stocks=n)
+    else:
+        return load_intraday(intraday_db, start_date, end_date,
+                             timeframe=timeframe, min_price=min_price,
+                             max_stocks=n)
+
+
+def simulate_stock_trades(
+    df_stock: pd.DataFrame,
+    sl_pct: float,
+    target_pct: float,
+    max_hold_bars: int,
+    cost_pct: float = COST_PCT_DAILY,
+) -> list:
+    """
+    Event-driven trade simulator for a single stock.
+    Entry: next bar's OPEN after signal bar.
+    Exit:  SL hit (LOW ≤ sl_price) or Target hit (HIGH ≥ tgt_price) or max_hold_bars.
+    Conservative: SL takes priority if both hit on same bar.
+    hold_bars in the trade dict = number of bars held (1 bar = 1 day for daily,
+    1 bar = timeframe length for intraday).
+    """
+    rows = df_stock.to_dict("records")
+    n = len(rows)
+    trades = []
+
+    in_position = False
+    entry_price = entry_date = sl_price = tgt_price = None
+    hold_bars = 0
+
+    i = 0
+    while i < n:
+        row = rows[i]
+
+        if in_position:
+            hold_bars += 1
+            low  = row["LOW"]
+            high = row["HIGH"]
+            exit_price = exit_reason = None
+
+            if low is not None and low <= sl_price:
+                exit_price, exit_reason = sl_price, "SL"
+            elif high is not None and high >= tgt_price:
+                exit_price, exit_reason = tgt_price, "TARGET"
+            elif hold_bars >= max_hold_bars:
+                exit_price, exit_reason = row["CLOSE"], "TIME"
+
+            if exit_price is not None:
+                gross_ret = (exit_price - entry_price) / entry_price
+                net_ret   = gross_ret - cost_pct
+                trades.append({
+                    "symbol":      row["SC_NAME"],
+                    "entry_date":  entry_date,
+                    "exit_date":   row["DATE"],
+                    "entry_price": round(entry_price, 2),
+                    "exit_price":  round(exit_price, 2),
+                    "exit_reason": exit_reason,
+                    "pnl_pct":     round(net_ret * 100, 3),
+                    "hold_bars":   hold_bars,
+                })
+                in_position = False
+
+        else:
+            # Enter on next bar if signal and next bar data exists
+            if row.get("signal", False) and i + 1 < n:
+                nxt = rows[i + 1]
+                if nxt["OPEN"] and nxt["OPEN"] > 0:
+                    entry_price = nxt["OPEN"]
+                    entry_date = nxt["DATE"]
+                    sl_price = entry_price * (1 - sl_pct)
+                    tgt_price = entry_price * (1 + target_pct)
+                    in_position = True
+                    hold_days = 0
+                    i += 2
+                    continue
+
+        i += 1
+
+    return trades
+
+
+def build_equity_curve(
+    trades: list,
+    start_date: str,
+    end_date: str,
+    capital: float,
+    max_positions: int,
+) -> pd.Series:
+    """
+    Build a daily equity curve from trade list.
+    Allocates (capital / max_positions) per trade.
+    P&L is booked on exit_date.
+    """
+    trade_capital = capital / max_positions
+    date_range = pd.bdate_range(start_date, end_date)  # business days only
+    daily_pnl = pd.Series(0.0, index=date_range)
+
+    for t in trades:
+        # Normalize to date-only so intraday timestamps map onto the daily index
+        exit_dt = pd.Timestamp(t["exit_date"]).normalize()
+        if exit_dt in daily_pnl.index:
+            daily_pnl[exit_dt] += (t["pnl_pct"] / 100) * trade_capital
+
+    equity = capital + daily_pnl.cumsum()
+    return equity
+
+
+def compute_metrics(
+    trades: list,
+    equity: pd.Series,
+    start_date: str,
+    end_date: str,
+    capital: float,
+    strategy_name: str,
+) -> dict:
+    """Compute full set of performance metrics from trades + equity curve."""
+    if not trades:
+        return {
+            "strategy_name": strategy_name,
+            "total_trades": 0,
+            "win_rate": 0,
+            "profit_factor": 0,
+            "avg_win_pct": 0,
+            "avg_loss_pct": 0,
+            "cagr": 0,
+            "sharpe": 0,
+            "max_drawdown_pct": 0,
+            "avg_hold_days": 0,
+            "total_return_pct": 0,
+            "calmar": 0,
+            "_equity": equity,
+            "_trades": [],
+        }
+
+    df_t = pd.DataFrame(trades)
+    wins = df_t[df_t["pnl_pct"] > 0]
+    losses = df_t[df_t["pnl_pct"] <= 0]
+
+    win_rate = len(wins) / len(df_t) * 100
+    avg_win = wins["pnl_pct"].mean() if len(wins) > 0 else 0.0
+    avg_loss = losses["pnl_pct"].mean() if len(losses) > 0 else 0.0
+    gross_profit = wins["pnl_pct"].sum()
+    gross_loss = abs(losses["pnl_pct"].sum())
+    profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else 9.99
+    avg_hold_days = df_t["hold_bars"].mean()
+
+    # CAGR
+    total_years = (
+        pd.to_datetime(end_date) - pd.to_datetime(start_date)
+    ).days / 365.25
+    final_equity = equity.iloc[-1]
+    cagr = ((final_equity / capital) ** (1 / total_years) - 1) * 100 if total_years > 0 else 0
+
+    # Sharpe (annualised, risk-free = 6.5%)
+    daily_ret = equity.pct_change().dropna()
+    rf_daily = RISK_FREE_ANNUAL / 252
+    excess = daily_ret - rf_daily
+    sharpe = (excess.mean() / excess.std() * np.sqrt(252)) if excess.std() > 0 else 0
+
+    # Max drawdown
+    roll_max = equity.cummax()
+    drawdown = (equity - roll_max) / roll_max * 100
+    max_dd = drawdown.min()
+
+    total_return = (final_equity - capital) / capital * 100
+    calmar = abs(cagr / max_dd) if max_dd < 0 else 0
+
+    # Exit breakdown
+    exit_counts = df_t["exit_reason"].value_counts().to_dict()
+
+    return {
+        "strategy_name": strategy_name,
+        "total_trades": len(df_t),
+        "win_rate": round(win_rate, 1),
+        "profit_factor": round(min(profit_factor, 9.99), 2),
+        "avg_win_pct": round(avg_win, 2),
+        "avg_loss_pct": round(avg_loss, 2),
+        "cagr": round(cagr, 1),
+        "sharpe": round(sharpe, 2),
+        "max_drawdown_pct": round(max_dd, 1),
+        "avg_hold_days": round(avg_hold_days, 1),
+        "total_return_pct": round(total_return, 1),
+        "calmar": round(calmar, 2),
+        "exit_sl": exit_counts.get("SL", 0),
+        "exit_target": exit_counts.get("TARGET", 0),
+        "exit_time": exit_counts.get("TIME", 0),
+        "_equity": equity,
+        "_trades": trades,
+    }
+
+
+def run_backtest(
+    strategy_name: str,
+    signal_func,
+    sl_pct: float,
+    target_pct: float,
+    max_hold_days: int,          # in calendar days; auto-converted to bars for intraday
+    start_date: str,
+    end_date: str,
+    timeframe: str = "1d",
+    daily_db: str = DAILY_DB_PATH,
+    intraday_db: str = INTRADAY_DB_PATH,
+    max_stocks=None,
+    min_price: float = 20.0,
+    capital: float = 1_000_000,
+    max_positions: int = 10,
+    progress_callback=None,
+) -> dict:
+    """
+    Full backtest pipeline for one strategy across any timeframe.
+    Returns metrics dict including '_equity' Series and '_trades' list.
+    """
+    # Convert max_hold_days → bars for the given timeframe
+    bars_per_day = BARS_PER_DAY.get(timeframe, 1)
+    max_hold_bars = max(1, max_hold_days * bars_per_day)
+
+    cost_pct = COST_PCT_INTRADAY if timeframe != "1d" else COST_PCT_DAILY
+
+    try:
+        df = load_universe(
+            start_date, end_date,
+            timeframe=timeframe,
+            min_price=min_price,
+            max_stocks=max_stocks,
+            daily_db=daily_db,
+            intraday_db=intraday_db,
+        )
+    except Exception as e:
+        return {"error": str(e), "strategy_name": strategy_name}
+
+    if df.empty:
+        return {"error": "No data loaded for given parameters.", "strategy_name": strategy_name}
+
+    all_trades = []
+    stocks = df["SC_NAME"].unique()
+    total  = len(stocks)
+
+    for idx, symbol in enumerate(stocks):
+        grp = df[df["SC_NAME"] == symbol].sort_values("DATE").reset_index(drop=True)
+        try:
+            grp = signal_func(grp)
+            trades = simulate_stock_trades(grp, sl_pct, target_pct,
+                                           max_hold_bars, cost_pct)
+            all_trades.extend(trades)
+        except Exception:
+            pass
+
+        if progress_callback and idx % max(1, total // 20) == 0:
+            progress_callback(idx / total)
+
+    equity  = build_equity_curve(all_trades, start_date, end_date, capital, max_positions)
+    metrics = compute_metrics(all_trades, equity, start_date, end_date, capital, strategy_name)
+    metrics["_universe_stocks"] = list(stocks)
+    metrics["_total_rows"]      = len(df)
+    metrics["_timeframe"]       = timeframe
+    metrics["_start_date"]      = start_date
+    metrics["_end_date"]        = end_date
+    return metrics
