@@ -791,11 +791,16 @@ def compute_macro_stock_correlation(
         return pd.DataFrame(columns=["Symbol", "Sector", "Correlation"])
 
     try:
-        factor_hist = yf.download(
+        raw = yf.download(
             ticker, start=start_date, end=end_date,
             interval="1d", progress=False, auto_adjust=True,
-        )["Close"].dropna()
-        factor_ret = factor_hist.pct_change().dropna()
+        )
+        # yfinance ≥0.2 returns multi-level columns; squeeze to Series
+        close_col = raw["Close"]
+        if isinstance(close_col, pd.DataFrame):
+            close_col = close_col.iloc[:, 0]
+        factor_hist = close_col.dropna()
+        factor_ret  = factor_hist.pct_change().dropna()
     except Exception:
         return pd.DataFrame(columns=["Symbol", "Sector", "Correlation"])
 
@@ -822,8 +827,8 @@ def compute_macro_stock_correlation(
 
     df["DATE"] = pd.to_datetime(df["DATE"])
 
-    # Convert factor_ret index to date-only for alignment
-    factor_series = factor_ret.copy()
+    # Convert factor_ret index to date-only for alignment; ensure float64
+    factor_series = pd.to_numeric(factor_ret, errors="coerce").astype(np.float64)
     factor_series.index = pd.to_datetime(factor_series.index).normalize()
 
     rows = []
@@ -836,25 +841,43 @@ def compute_macro_stock_correlation(
         if len(common) < 30:
             continue
 
-        s = stock_ret.loc[common].values
-        f = factor_series.loc[common].values
+        # yfinance ≥0.2 may produce multi-level columns; squeeze to 1-D float array
+        s_raw = stock_ret.loc[common]
+        f_raw = factor_series.loc[common]
+        if isinstance(s_raw, pd.DataFrame): s_raw = s_raw.iloc[:, 0]
+        if isinstance(f_raw, pd.DataFrame): f_raw = f_raw.iloc[:, 0]
+
+        s = pd.to_numeric(s_raw, errors="coerce").values.astype(np.float64)
+        f = pd.to_numeric(f_raw, errors="coerce").values.astype(np.float64)
+
+        # Remove pairs where either value is NaN / Inf
+        mask = np.isfinite(s) & np.isfinite(f)
+        s, f = s[mask], f[mask]
+        if len(s) < 30:
+            continue
 
         if np.std(s) == 0 or np.std(f) == 0:
             continue
 
-        if _has_scipy:
-            corr, pval = scipy_stats.pearsonr(s, f)
-        else:
-            corr = float(np.corrcoef(s, f)[0, 1])
-            pval = None
+        try:
+            if _has_scipy:
+                corr, pval = scipy_stats.pearsonr(s, f)
+            else:
+                corr = float(np.corrcoef(s, f)[0, 1])
+                pval = None
+        except Exception:
+            continue
+
+        if not np.isfinite(corr):
+            continue
 
         sector = COMPANY_PROFILES.get(sym, {}).get("sector", "Other")
         rows.append({
             "Symbol":      sym,
             "Sector":      sector,
-            "Correlation": round(corr, 3),
-            "p_value":     round(pval, 4) if pval is not None else None,
-            "n_obs":       len(common),
+            "Correlation": round(float(corr), 3),
+            "p_value":     round(float(pval), 4) if pval is not None else None,
+            "n_obs":       len(s),
         })
 
     if not rows:
