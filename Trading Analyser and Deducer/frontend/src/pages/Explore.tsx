@@ -639,7 +639,7 @@ export default function Explore() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
   // Auto-load most recent stored run on page open (no TTL — always shows last run)
-  const { data: latestData } = useQuery<DashboardResult>({
+  const { data: latestData, isLoading: isLatestLoading } = useQuery<DashboardResult>({
     queryKey: ['explore-latest'],
     queryFn:  () => axios.get(`${API}/api/explore/latest`).then(r => r.data),
     staleTime: Infinity,
@@ -742,25 +742,23 @@ export default function Explore() {
             style={{ padding: '8px 14px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-mid)' }}>
             <Clock size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />Run History
           </button>
-          {!displayResult && (
-            <button
-              onClick={() => generateMut.mutate(false)}
-              disabled={isGenerating}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '10px 24px', borderRadius: 8, fontSize: 13, fontWeight: 700,
-                cursor: isGenerating ? 'not-allowed' : 'pointer',
-                background: isGenerating ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg,#4a7af5,#9966ee)',
-                color: isGenerating ? 'var(--text-muted)' : '#fff', border: 'none',
-                boxShadow: isGenerating ? 'none' : '0 4px 20px rgba(74,122,245,0.35)',
-              }}
-            >
-              {isGenerating
-                ? <><RefreshCw size={13} style={{ animation: 'spin 1s linear infinite' }} />Generating…</>
-                : <><Zap size={13} fill="white" />Generate Dashboard</>
-              }
-            </button>
-          )}
+          <button
+            onClick={() => displayResult ? handleForceRegenerate() : generateMut.mutate(false)}
+            disabled={isGenerating}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              padding: '10px 24px', borderRadius: 8, fontSize: 13, fontWeight: 700,
+              cursor: isGenerating ? 'not-allowed' : 'pointer',
+              background: isGenerating ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg,#4a7af5,#9966ee)',
+              color: isGenerating ? 'var(--text-muted)' : '#fff', border: 'none',
+              boxShadow: isGenerating ? 'none' : '0 4px 20px rgba(74,122,245,0.35)',
+            }}
+          >
+            {isGenerating
+              ? <><RefreshCw size={13} style={{ animation: 'spin 1s linear infinite' }} />Generating…</>
+              : <><Zap size={13} fill="white" />{displayResult ? 'Regenerate' : 'Generate Dashboard'}</>
+            }
+          </button>
         </div>
       </div>
 
@@ -787,22 +785,25 @@ export default function Explore() {
         />
       )}
 
-      {/* Empty state — no cache, no result */}
-      {!isGenerating && !displayResult && (
-        <div className="bb-card" style={{ padding: 80, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🌐</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#e8eeff', marginBottom: 8 }}>Hedge Fund Thematic Dashboard</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12, lineHeight: 1.8 }}>
-            Scans 100+ global stocks · Identifies outperforming themes · Maps to Indian opportunities<br/>
-            Uses <strong style={{ color: 'var(--accent)' }}>yfinance prices</strong> + <strong style={{ color: 'var(--purple)' }}>Claude extended thinking</strong> + <strong style={{ color: 'var(--cyan)' }}>web search</strong>
+      {/* Loading — fetching cached run from backend */}
+      {isLatestLoading && !displayResult && !isGenerating && (
+        <div style={{ textAlign: 'center', padding: 80, color: 'var(--text-muted)' }}>
+          <RefreshCw size={22} style={{ animation: 'spin 1s linear infinite', marginBottom: 12, display: 'block', margin: '0 auto 12px' }} />
+          <div style={{ fontSize: 13 }}>Loading last run…</div>
+        </div>
+      )}
+
+      {/* Empty state — API responded but no runs exist yet */}
+      {!isLatestLoading && !isGenerating && !displayResult && (
+        <div className="bb-card" style={{ padding: 60, textAlign: 'center' }}>
+          <Globe size={36} style={{ marginBottom: 14, opacity: 0.4, display: 'block', margin: '0 auto 14px' }} />
+          <div style={{ fontSize: 15, fontWeight: 700, color: '#e8eeff', marginBottom: 8 }}>No runs yet</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6, lineHeight: 1.7 }}>
+            Click <strong style={{ color: '#a78bfa' }}>Generate Dashboard</strong> (top right) to run the analysis.
           </div>
-          <div style={{ fontSize: 11, color: 'var(--amber)', fontFamily: 'monospace', marginBottom: 20 }}>
-            Cost per run: ~$0.50–1.00 · Results cached for 24h
+          <div style={{ fontSize: 11, color: 'var(--amber)', fontFamily: 'monospace' }}>
+            ~$0.50–1.00 per run · cached for 24h
           </div>
-          <button onClick={() => generateMut.mutate(false)} disabled={generateMut.isPending}
-            style={{ padding: '12px 32px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'linear-gradient(135deg,#4a7af5,#9966ee)', color: '#fff', border: 'none', boxShadow: '0 4px 20px rgba(74,122,245,0.35)' }}>
-            <Zap size={14} style={{ marginRight: 8, verticalAlign: 'middle' }} fill="white" />Generate Dashboard
-          </button>
         </div>
       )}
 
