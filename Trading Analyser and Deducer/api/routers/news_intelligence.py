@@ -54,17 +54,66 @@ SOURCES: List[Dict] = [
     {"name": "Reuters India Business",     "url": "https://news.google.com/rss/search?q=reuters+india+business+markets+economy&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "global"},
     {"name": "Hindu BusinessLine",         "url": "https://www.thehindubusinessline.com/feeder/default.rss",          "type": "rss", "category": "market"},
     {"name": "Moneycontrol Results",       "url": "https://www.moneycontrol.com/rss/results.xml",                    "type": "rss", "category": "earnings"},
-    {"name": "Google News — India Markets","url": "https://news.google.com/rss/search?q=india+NSE+BSE+stock+market&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "market"},
-    {"name": "Google News — RBI Policy",   "url": "https://news.google.com/rss/search?q=RBI+India+monetary+policy+repo+rate&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
-    {"name": "Google News — SEBI",         "url": "https://news.google.com/rss/search?q=SEBI+India+regulation+circular&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
-    {"name": "PIB India Policy",           "url": "https://pib.gov.in/RssMain.aspx?ModID=6&Lang=1&Regid=3",          "type": "rss", "category": "policy"},
-    {"name": "Google News — Global Macro", "url": "https://news.google.com/rss/search?q=fed+rate+oil+price+china+global+markets+economy&hl=en&gl=US&ceid=US:en", "type": "rss", "category": "global"},
-    {"name": "Google News — Brokerage",    "url": "https://news.google.com/rss/search?q=india+stock+target+price+analyst+rating+buy+sell+upgrade+downgrade&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "brokerage"},
-    {"name": "Google News — Govt/Budget",  "url": "https://news.google.com/rss/search?q=india+budget+government+policy+economy+tax+gdp&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
+    {"name": "Google News — Nifty/Sensex",  "url": "https://news.google.com/rss/search?q=nifty+sensex+NSE+BSE+equity+stock+share&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "market"},
+    {"name": "Google News — RBI Policy",    "url": "https://news.google.com/rss/search?q=RBI+repo+rate+CRR+SLR+monetary+policy+India+inflation+liquidity&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
+    {"name": "Google News — SEBI",          "url": "https://news.google.com/rss/search?q=SEBI+circular+regulation+insider+trading+F%26O+derivatives+India&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
+    {"name": "PIB India Policy",            "url": "https://pib.gov.in/RssMain.aspx?ModID=6&Lang=1&Regid=3",          "type": "rss", "category": "policy"},
+    {"name": "Google News — Crude/Commod",  "url": "https://news.google.com/rss/search?q=crude+oil+price+gold+silver+commodity+natural+gas+MCX&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "global"},
+    {"name": "Google News — Global Macro",  "url": "https://news.google.com/rss/search?q=fed+rate+hike+cut+US+GDP+china+economy+dollar+rupee+forex+recession&hl=en&gl=US&ceid=US:en", "type": "rss", "category": "global"},
+    {"name": "Google News — Brokerage",     "url": "https://news.google.com/rss/search?q=india+stock+target+price+analyst+rating+buy+sell+upgrade+downgrade+brokerage&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "brokerage"},
+    {"name": "Google News — IPO/Corp",      "url": "https://news.google.com/rss/search?q=india+IPO+FPO+QIP+merger+acquisition+demerger+corporate+action+NSE+BSE&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "corporate"},
+    {"name": "Google News — Budget/Tax",    "url": "https://news.google.com/rss/search?q=india+budget+GST+income+tax+customs+duty+fiscal+deficit+GDP+finance+ministry&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
     {"name": "NSE Announcements",          "url": "",  "type": "nse",  "category": "corporate"},
     {"name": "SEBI Press Releases",        "url": "https://www.sebi.gov.in/sebiweb/home/HomeFront?actionVal=showAnnual&yearVal=2025", "type": "scrape", "category": "policy"},
     {"name": "RBI Press Releases",         "url": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx", "type": "scrape", "category": "policy"},
 ]
+
+# ── Financial relevance filter — MUST match at least 1 keyword to be stored ───
+# Blocks Bollywood, sports, cricket, politics-without-economy, entertainment
+_FINANCE_MUST = {
+    # Markets
+    "nifty","sensex","nse","bse","stock","share","equity","market cap",
+    "ipo","fpo","qip","listing","demat","trading","intraday","futures","options",
+    # Macro/monetary
+    "rbi","repo rate","inflation","gdp","monetary","fiscal","rupee","forex",
+    "dollar","currency","fed","fomc","interest rate","liquidity","credit",
+    "cpi","wpi","iip","pmi","current account","trade deficit","foreign reserve",
+    # Commodities
+    "crude oil","brent","wti","gold price","silver","copper","aluminium",
+    "natural gas","mcx","commodity","zinc","nickel","steel","iron ore",
+    # Corporate finance
+    "revenue","profit","loss","ebitda","pat","earnings","quarterly result",
+    "annual result","dividend","bonus share","stock split","buyback",
+    "merger","acquisition","demerger","stake","promoter","shareholding",
+    "capex","debt","borrowing","npa","credit rating","downgrade","upgrade",
+    # Regulatory
+    "sebi","irdai","pfrda","rbi circular","finance ministry","budget","tax",
+    "gst","customs duty","import duty","subsidy","disinvestment","psu",
+    # Sectors
+    "banking","nbfc","insurance","mutual fund","hedge fund","fii","dii","fpi",
+    "pharma","it sector","real estate","infrastructure","power sector",
+    "auto sales","cement","fmcg","telecom spectrum","oil and gas",
+    # Analyst
+    "target price","buy rating","sell rating","hold rating","analyst",
+    "brokerage","initiating coverage","price objective",
+}
+
+# Noise blockers — if title contains these AND no finance keyword → skip
+_NOISE_DOMAINS = {
+    "cricket","ipl","bollywood","film","movie","actor","actress","celebrity",
+    "sports","football","tennis","hockey","olympics","entertainment",
+    "recipe","travel","fashion","lifestyle","beauty","health tips",
+}
+
+def _is_financial(title: str, summary: str) -> bool:
+    """Return True only if article is clearly finance/market/macro relevant."""
+    text = (title + " " + summary).lower()
+    # Hard block obvious noise
+    if any(noise in text for noise in _NOISE_DOMAINS):
+        # Only keep if it ALSO mentions a strong finance signal
+        return any(kw in text for kw in _FINANCE_MUST)
+    # For other articles: must mention at least one finance keyword
+    return any(kw in text for kw in _FINANCE_MUST)
 
 # ── Sentiment keywords ─────────────────────────────────────────────────────────
 _POS_WORDS = {"rise","rally","gain","surge","growth","profit","beat","record","strong",
@@ -368,6 +417,10 @@ def _upsert_items(items: List[Dict]) -> int:
                 url     = item.get("url", "")
                 if not title or not url:
                     continue
+                # Skip NSE announcements from the relevance filter (always financial)
+                if item.get("source_name") != "NSE Announcements":
+                    if not _is_financial(title, item.get("summary", "")):
+                        continue  # discard Bollywood / sports / noise
                 cat      = _classify_category(title, item.get("source_category", "market"))
                 tickers  = json.dumps(_detect_tickers(title + " " + item.get("summary", "")))
                 sentiment= _detect_sentiment(title)
