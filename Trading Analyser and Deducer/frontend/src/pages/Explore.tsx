@@ -541,8 +541,12 @@ function CostBadge({ meta, onForce }: { meta: RunMeta; onForce: () => void }) {
   )
 }
 
-// ── Run history panel ──────────────────────────────────────────────────────────
-function HistoryPanel({ onLoad, activeRunId }: { onLoad: (run_id: string) => void; activeRunId?: string | null }) {
+// ── Run history modal ──────────────────────────────────────────────────────────
+function HistoryModal({ onLoad, onClose, activeRunId }: {
+  onLoad: (run_id: string) => void
+  onClose: () => void
+  activeRunId?: string | null
+}) {
   const { data: history = [], isLoading } = useQuery<HistoryRun[]>({
     queryKey: ['explore-history'],
     queryFn:  () => axios.get(`${API}/api/explore/history`).then(r => r.data),
@@ -550,82 +554,132 @@ function HistoryPanel({ onLoad, activeRunId }: { onLoad: (run_id: string) => voi
   })
 
   const totalCost = history.reduce((s, r) => s + (r.cost_usd || 0), 0)
-
   const statusColor = (s: string) =>
     s === 'complete' ? 'var(--green)' : s === 'partial' ? 'var(--amber)' : 'var(--text-muted)'
 
   return (
-    <div className="bb-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border-mid)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Clock size={12} style={{ color: 'var(--purple)' }} />
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#e8eeff' }}>All Stored Runs</span>
-          <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>({history.length} runs · stored permanently)</span>
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 999,
+        background: 'rgba(0,0,0,0.7)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: 24,
+      }}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          background: 'var(--surface)', border: '1px solid var(--border-mid)',
+          borderRadius: 12, width: '100%', maxWidth: 860,
+          maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Header */}
+        <div style={{
+          padding: '14px 20px', borderBottom: '1px solid var(--border-mid)',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Clock size={14} style={{ color: 'var(--purple)' }} />
+            <span style={{ fontSize: 14, fontWeight: 700, color: '#e8eeff' }}>Run History</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {history.length} runs stored permanently
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <span style={{ fontSize: 12, color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
+              Total spend: ${totalCost.toFixed(4)}
+            </span>
+            <button onClick={onClose} style={{
+              background: 'none', border: 'none', color: 'var(--text-muted)',
+              cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0 4px',
+            }}>×</button>
+          </div>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
-          Total API spend: ${totalCost.toFixed(4)}
+
+        {/* Body */}
+        <div style={{ overflowY: 'auto', flex: 1 }}>
+          {isLoading && (
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+              <RefreshCw size={18} style={{ animation: 'spin 1s linear infinite', display: 'block', margin: '0 auto 10px' }} />
+              Loading history…
+            </div>
+          )}
+
+          {!isLoading && history.length === 0 && (
+            <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+              No runs stored yet. Click <strong style={{ color: 'var(--accent)' }}>Generate Dashboard</strong> to create your first run.
+            </div>
+          )}
+
+          {history.length > 0 && (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <thead style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1 }}>
+                <tr style={{ borderBottom: '2px solid var(--border-mid)' }}>
+                  {['Generated At', 'Data Date', 'Status', 'Cost', 'Themes', 'India Plays', 'Age', ''].map(h => (
+                    <th key={h} style={{
+                      padding: '10px 14px', textAlign: 'left',
+                      color: 'var(--text-muted)', fontWeight: 600,
+                      whiteSpace: 'nowrap', fontSize: 11,
+                    }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {history.map(r => {
+                  const isActive = r.run_id === activeRunId
+                  return (
+                    <tr key={r.run_id}
+                      style={{
+                        borderBottom: '1px solid rgba(255,255,255,0.04)',
+                        background: isActive ? 'rgba(74,122,245,0.1)' : 'transparent',
+                      }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.03)' }}
+                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
+                    >
+                      <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: '#e8eeff', fontWeight: isActive ? 700 : 400 }}>
+                        {r.generated_at}
+                      </td>
+                      <td style={{ padding: '10px 14px', color: 'var(--cyan)', fontFamily: 'monospace' }}>{r.data_as_of}</td>
+                      <td style={{ padding: '10px 14px' }}>
+                        <span style={{ color: statusColor(r.status), fontWeight: 700, fontSize: 11 }}>
+                          {r.status === 'complete' ? '✓ Complete' : r.status === 'partial' ? '⚠ Partial' : r.status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 14px', color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
+                        ${(r.cost_usd || 0).toFixed(4)}
+                      </td>
+                      <td style={{ padding: '10px 14px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.global_themes}</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.india_opps}</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--text-muted)' }}>
+                        {r.age_hours < 1 ? '<1h' : r.age_hours < 24 ? `${r.age_hours}h` : `${Math.floor(r.age_hours / 24)}d`} ago
+                      </td>
+                      <td style={{ padding: '10px 14px' }}>
+                        {isActive ? (
+                          <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>← viewing</span>
+                        ) : (
+                          <button
+                            onClick={() => { onLoad(r.run_id); onClose() }}
+                            style={{
+                              fontSize: 11, padding: '4px 14px', borderRadius: 5, cursor: 'pointer',
+                              background: 'rgba(74,122,245,0.15)', color: 'var(--accent)',
+                              border: '1px solid rgba(74,122,245,0.4)', fontWeight: 600,
+                            }}
+                          >
+                            Load
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
-
-      {isLoading && (
-        <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>Loading history…</div>
-      )}
-
-      {!isLoading && history.length === 0 && (
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
-          No runs stored yet. Generate your first dashboard above.
-        </div>
-      )}
-
-      {history.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-mid)', background: 'rgba(255,255,255,0.02)' }}>
-                {['Generated At','Data Date','Status','Cost','Global Themes','India Plays','Age',''].map(h => (
-                  <th key={h} style={{ padding: '7px 12px', textAlign: h === '' ? 'center' : 'left', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {history.map(r => {
-                const isActive = r.run_id === activeRunId
-                return (
-                  <tr key={r.run_id}
-                    style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', background: isActive ? 'rgba(74,122,245,0.08)' : 'transparent' }}
-                    onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.02)' }}
-                    onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
-                  >
-                    <td style={{ padding: '8px 12px', fontFamily: 'monospace', color: '#e8eeff', fontWeight: isActive ? 700 : 400 }}>{r.generated_at}</td>
-                    <td style={{ padding: '8px 12px', color: 'var(--cyan)', fontFamily: 'monospace' }}>{r.data_as_of}</td>
-                    <td style={{ padding: '8px 12px' }}>
-                      <span style={{ color: statusColor(r.status), fontSize: 10, fontWeight: 700 }}>
-                        {r.status === 'complete' ? '✓ Complete' : r.status === 'partial' ? '⚠ Partial' : r.status}
-                      </span>
-                    </td>
-                    <td style={{ padding: '8px 12px', color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>${(r.cost_usd || 0).toFixed(4)}</td>
-                    <td style={{ padding: '8px 12px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.global_themes}</td>
-                    <td style={{ padding: '8px 12px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.india_opps}</td>
-                    <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                      {r.age_hours < 1 ? '<1h' : r.age_hours < 24 ? `${r.age_hours}h` : `${Math.floor(r.age_hours / 24)}d`} ago
-                    </td>
-                    <td style={{ padding: '8px 12px', textAlign: 'center' }}>
-                      {isActive ? (
-                        <span style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>← viewing</span>
-                      ) : (
-                        <button onClick={() => onLoad(r.run_id)}
-                          style={{ fontSize: 10, padding: '3px 12px', borderRadius: 4, cursor: 'pointer', background: 'rgba(74,122,245,0.12)', color: 'var(--accent)', border: '1px solid rgba(74,122,245,0.35)', fontWeight: 600 }}>
-                          Load
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   )
 }
@@ -762,8 +816,14 @@ export default function Explore() {
         </div>
       </div>
 
-      {/* Run history panel */}
-      {showHistory && <div style={{ marginBottom: 14 }}><HistoryPanel onLoad={handleLoad} activeRunId={activeRunId} /></div>}
+      {/* Run history modal */}
+      {showHistory && (
+        <HistoryModal
+          onLoad={handleLoad}
+          onClose={() => setShowHistory(false)}
+          activeRunId={activeRunId}
+        />
+      )}
 
       {/* Error */}
       {(generateMut.isError || runData?.status === 'failed') && (
