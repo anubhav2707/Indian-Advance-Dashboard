@@ -4,8 +4,8 @@
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-echo "Starting FastAPI backend on :8000 ..."
-python3 -m uvicorn api.main:app --reload --port 8000 &
+echo "Starting FastAPI backend on :8001 ..."
+python3 -m uvicorn api.main:app --reload --port 8001 &
 BACKEND_PID=$!
 
 echo "Starting React frontend on :5173 ..."
@@ -14,7 +14,7 @@ npm run dev &
 FRONTEND_PID=$!
 
 echo ""
-echo "  Backend:  http://localhost:8000"
+echo "  Backend:  http://localhost:8001"
 echo "  Frontend: http://localhost:5173"
 echo ""
 echo "Press Ctrl+C to stop both servers."

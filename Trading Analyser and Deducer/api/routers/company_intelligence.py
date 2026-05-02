@@ -1,0 +1,965 @@
+"""
+Company Intelligence — NSE data scraper for Nifty 500 / Nifty 1000 stocks.
+
+Data sources (all confirmed working):
+  • NSE equity-stockIndices  → Nifty500 / MidCap150 / SmallCap250 constituent list
+  • NSE quote-equity          → live price, company info, sector, ISIN
+  • NSE corporate-announcements → filings with PDF links
+  • NSE corporates-corporateActions → dividends, bonuses, splits, rights
+  • NSE results-comparision   → quarterly P&L (last 5 quarters)
+  • NSE annual-reports        → annual report PDF links
+  • pdfplumber                → PDF text extraction (on-demand)
+
+Storage: company_intel.db (SQLite)
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import os
+import re
+import sqlite3
+import threading
+import time
+from datetime import datetime
+from typing import Dict, List, Optional, Tuple, Union
+
+import httpx
+import pdfplumber
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+# ── paths ─────────────────────────────────────────────────────────────────────
+_HERE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(_HERE, "..", "company_intel.db")
+
+# ── NSE endpoints ─────────────────────────────────────────────────────────────
+_NSE_BASE = "https://www.nseindia.com"
+_NSE_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/120.0.0.0 Safari/537.36"
+    ),
+    "Accept": "*/*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.nseindia.com/",
+}
+_NSE_SESSION_TTL = 3600          # re-warm cookies every 1 h
+_PDF_MAX_PAGES   = 15            # pages to extract per PDF
+_PDF_MAX_CHARS   = 15_000        # chars ceiling (≈3750 tokens)
+
+# ── NSE index slugs → human label ─────────────────────────────────────────────
+INDICES = {
+    "NIFTY 500":          "Nifty 500",
+    "NIFTY MIDCAP 150":   "Nifty MidCap 150",
+    "NIFTY SMALLCAP 250": "Nifty SmallCap 250",
+    "NIFTY TOTAL MARKET": "Nifty Total Market",
+    "NIFTY 50":           "Nifty 50",
+    "NIFTY NEXT 50":      "Nifty Next 50",
+    "NIFTY BANK":         "Nifty Bank",
+    "NIFTY IT":           "Nifty IT",
+}
+
+# ── in-memory state ───────────────────────────────────────────────────────────
+_nse_session: Optional[httpx.Client] = None
+_nse_session_ts: float = 0.0
+_session_lock = threading.Lock()
+
+_SCRAPE_JOBS: dict = {}
+_db_lock = threading.Lock()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Database
+# ══════════════════════════════════════════════════════════════════════════════
+def _init_db():
+    with sqlite3.connect(DB_PATH) as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS companies (
+            symbol      TEXT PRIMARY KEY,
+            name        TEXT,
+            isin        TEXT,
+            industry    TEXT,
+            sector      TEXT,
+            market_cap  REAL,
+            cmp         REAL,
+            pe          REAL,
+            pb          REAL,
+            year_high   REAL,
+            year_low    REAL,
+            data_json   TEXT,
+            last_updated TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS announcements (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol      TEXT NOT NULL,
+            seq_id      TEXT UNIQUE,
+            category    TEXT,
+            sub_category TEXT,
+            headline    TEXT,
+            description TEXT,
+            an_dt       TEXT,
+            sort_dt     TEXT,
+            pdf_url     TEXT,
+            pdf_text    TEXT,
+            pdf_pages   INTEGER DEFAULT 0,
+            scraped_at  TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_ann_sym ON announcements(symbol);
+        CREATE INDEX IF NOT EXISTS idx_ann_dt  ON announcements(sort_dt DESC);
+
+        CREATE TABLE IF NOT EXISTS corp_actions (
+            id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol    TEXT,
+            series    TEXT,
+            subject   TEXT,
+            ex_date   TEXT,
+            rec_date  TEXT,
+            face_val  TEXT,
+            amount    TEXT,
+            scraped_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, subject, ex_date)
+        );
+        CREATE INDEX IF NOT EXISTS idx_ca_sym ON corp_actions(symbol);
+
+        CREATE TABLE IF NOT EXISTS financials (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol      TEXT,
+            period_end  TEXT,
+            period_start TEXT,
+            result_type TEXT,
+            revenue     REAL,
+            ebitda      REAL,
+            pat         REAL,
+            eps         REAL,
+            data_json   TEXT,
+            scraped_at  TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, period_end, result_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_fin_sym ON financials(symbol);
+
+        CREATE TABLE IF NOT EXISTS annual_reports (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol       TEXT,
+            company_name TEXT,
+            from_yr      TEXT,
+            to_yr        TEXT,
+            pdf_url      TEXT,
+            pdf_text     TEXT,
+            pdf_pages    INTEGER DEFAULT 0,
+            scraped_at   TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, from_yr, to_yr)
+        );
+
+        CREATE TABLE IF NOT EXISTS scrape_jobs (
+            job_id      TEXT PRIMARY KEY,
+            status      TEXT DEFAULT 'queued',
+            total       INTEGER DEFAULT 0,
+            done        INTEGER DEFAULT 0,
+            errors      INTEGER DEFAULT 0,
+            started_at  TEXT,
+            finished_at TEXT,
+            log         TEXT DEFAULT ''
+        );
+        """)
+
+
+_init_db()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# NSE session management
+# ══════════════════════════════════════════════════════════════════════════════
+def _make_nse_session() -> httpx.Client:
+    client = httpx.Client(
+        headers=_NSE_HEADERS,
+        follow_redirects=True,
+        timeout=20,
+        http2=False,
+    )
+    try:
+        client.get("https://www.nseindia.com", timeout=15)
+    except Exception:
+        pass
+    return client
+
+
+def _nse() -> httpx.Client:
+    global _nse_session, _nse_session_ts
+    with _session_lock:
+        if _nse_session is None or (time.time() - _nse_session_ts) > _NSE_SESSION_TTL:
+            if _nse_session:
+                try:
+                    _nse_session.close()
+                except Exception:
+                    pass
+            _nse_session = _make_nse_session()
+            _nse_session_ts = time.time()
+        return _nse_session
+
+
+def _nse_get(path: str, params: Optional[dict] = None, retries: int = 2) -> Optional[Union[dict, list]]:
+    for attempt in range(retries + 1):
+        try:
+            r = _nse().get(f"{_NSE_BASE}{path}", params=params, timeout=15)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code in (429, 503):
+                time.sleep(3 * (attempt + 1))
+                continue
+            if r.status_code == 401:
+                # force session refresh
+                global _nse_session_ts
+                _nse_session_ts = 0
+                time.sleep(1)
+                continue
+        except Exception as exc:
+            if attempt < retries:
+                time.sleep(2)
+                continue
+            log.warning("NSE %s failed: %s", path, exc)
+    return None
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# NSE data fetchers
+# ══════════════════════════════════════════════════════════════════════════════
+def _fetch_index_stocks(index_slug: str) -> List[dict]:
+    data = _nse_get("/api/equity-stockIndices", {"index": index_slug})
+    if not data or "data" not in data:
+        return []
+    return [
+        {
+            "symbol":     s.get("symbol", ""),
+            "name":       s.get("meta", {}).get("companyName", "") if isinstance(s.get("meta"), dict) else "",
+            "isin":       s.get("meta", {}).get("isin", "") if isinstance(s.get("meta"), dict) else "",
+            "cmp":        float(s.get("lastPrice", 0) or 0),
+            "change_pct": float(s.get("pChange", 0) or 0),
+        }
+        for s in data["data"]
+        # skip the index summary row (it has series=None and priority=1)
+        if s.get("symbol") and s.get("series")
+    ]
+
+
+def _fetch_quote(symbol: str) -> dict:
+    data = _nse_get("/api/quote-equity", {"symbol": symbol})
+    if not data:
+        return {}
+    info = data.get("info", {})
+    pd_  = data.get("priceInfo", {})
+    meta = data.get("metadata", {})
+    ind  = data.get("industryInfo", {})
+    return {
+        "symbol":      symbol,
+        "name":        info.get("companyName", ""),
+        "isin":        info.get("isin", ""),
+        "industry":    ind.get("industry", meta.get("industry", "")),
+        "sector":      ind.get("sector", ""),
+        "market_cap":  float(meta.get("marketCap", 0) or 0),
+        "cmp":         float(pd_.get("lastPrice", 0) or 0),
+        "pe":          float(pd_.get("pePb", {}).get("pe", 0) if isinstance(pd_.get("pePb"), dict) else 0),
+        "pb":          float(pd_.get("pePb", {}).get("pb", 0) if isinstance(pd_.get("pePb"), dict) else 0),
+        "year_high":   float(pd_.get("weekHighLow", {}).get("max", 0) if isinstance(pd_.get("weekHighLow"), dict) else 0),
+        "year_low":    float(pd_.get("weekHighLow", {}).get("min", 0) if isinstance(pd_.get("weekHighLow"), dict) else 0),
+        "data_json":   json.dumps(data),
+    }
+
+
+def _fetch_announcements(symbol: str, issuer: str = "", pages: int = 3) -> List[dict]:
+    results = []
+    for page_n in range(1, pages + 1):
+        params = {
+            "index":    "equities",
+            "symbol":   symbol,
+            "issuer":   issuer,
+            "from_date": "",
+            "to_date":  "",
+        }
+        data = _nse_get("/api/corporate-announcements", params)
+        if not data or not isinstance(data, list):
+            break
+        for a in data:
+            if not a.get("seq_id"):
+                continue
+            results.append({
+                "symbol":      symbol,
+                "seq_id":      str(a.get("seq_id", "")),
+                "category":    a.get("desc", ""),
+                "sub_category": "",
+                "headline":    a.get("attchmntText", "")[:500],
+                "description": a.get("attchmntText", ""),
+                "an_dt":       a.get("an_dt", ""),
+                "sort_dt":     a.get("sort_date", ""),
+                "pdf_url":     a.get("attchmntFile", ""),
+            })
+        # NSE returns all in one call for this endpoint
+        break
+    return results
+
+
+def _fetch_corp_actions(symbol: str) -> List[dict]:
+    data = _nse_get("/api/corporates-corporateActions",
+                    {"index": "equities", "symbol": symbol})
+    if not data or not isinstance(data, list):
+        return []
+    out = []
+    for a in data:
+        out.append({
+            "symbol":   symbol,
+            "series":   a.get("series", "EQ"),
+            "subject":  a.get("subject", ""),
+            "ex_date":  a.get("exDate", ""),
+            "rec_date": a.get("recDate", ""),
+            "face_val": str(a.get("faceVal", "")),
+            "amount":   str(a.get("subject", "")),
+        })
+    return out
+
+
+def _fetch_financials(symbol: str) -> List[dict]:
+    data = _nse_get("/api/results-comparision", {"symbol": symbol})
+    if not data or "resCmpData" not in data:
+        return []
+    out = []
+    for q in data["resCmpData"]:
+        def _f(k: str) -> float:
+            try:
+                return float(str(q.get(k, 0) or "0").replace(",", "")) / 100  # Lakhs → Crore
+            except Exception:
+                return 0.0
+
+        # Revenue: try several field names (non-bank, bank, insurance)
+        revenue = (
+            _f("re_net_sale")        or _f("re_net_sales")    or
+            _f("re_total_inc")       or _f("re_total_income") or
+            _f("re_tot_inc")         or _f("re_int_earned")   or
+            _f("re_gross_premium_written_net")
+        )
+        pat = _f("re_net_profit") or _f("re_con_pro_loss") or _f("re_proloss_ord_act")
+        def _eps(k: str) -> float:
+            try:
+                return float(str(q.get(k, 0) or "0").replace(",", ""))  # already per share
+            except Exception:
+                return 0.0
+        eps = (
+            _eps("re_diluted_eps")     or _eps("re_basic_eps")    or
+            _eps("re_dilut_eps_for_cont_dic_opr") or
+            _eps("re_basic_eps_for_cont_dic_opr")
+        )
+        # EBITDA: operating profit before tax+interest+dep (non-bank);
+        # for banks use operating profit before provisions
+        ebitda = (
+            _f("re_pbdit")           or _f("re_operating_profit") or
+            _f("re_oper_exp_bef_pro_cont") or
+            (pat + _f("re_tax") + _f("re_depr_und_exp") + _f("re_int_new"))
+        )
+        out.append({
+            "symbol":       symbol,
+            "period_end":   q.get("re_to_dt", ""),
+            "period_start": q.get("re_from_dt", ""),
+            "result_type":  q.get("re_res_type", "Q"),
+            "revenue":      revenue,
+            "ebitda":       ebitda,
+            "pat":          pat,
+            "eps":          eps,
+            "data_json":    json.dumps(q),
+        })
+    return out
+
+
+def _fetch_annual_reports(symbol: str) -> List[dict]:
+    data = _nse_get("/api/annual-reports", {"index": "equities", "symbol": symbol})
+    if not data or "data" not in data:
+        return []
+    out = []
+    for r in data["data"]:
+        out.append({
+            "symbol":       symbol,
+            "company_name": r.get("companyName", ""),
+            "from_yr":      str(r.get("fromYr", "")),
+            "to_yr":        str(r.get("toYr", "")),
+            "pdf_url":      r.get("fileName", ""),
+        })
+    return out
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# PDF extraction
+# ══════════════════════════════════════════════════════════════════════════════
+def _extract_pdf(url: str, max_pages: int = _PDF_MAX_PAGES) -> Tuple[str, int]:
+    if not url:
+        return "", 0
+    try:
+        r = _nse().get(url, timeout=30, follow_redirects=True)
+        if r.status_code != 200 or "pdf" not in r.headers.get("content-type", "").lower():
+            # Try as direct download
+            r2 = httpx.get(url, headers=_NSE_HEADERS, timeout=30, follow_redirects=True)
+            if r2.status_code != 200:
+                return "", 0
+            data = r2.content
+        else:
+            data = r.content
+
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            total = len(pdf.pages)
+            pages_to_read = min(max_pages, total)
+            texts = []
+            for pg in pdf.pages[:pages_to_read]:
+                t = pg.extract_text() or ""
+                texts.append(t)
+            full = "\n\n".join(texts)
+            return full[:_PDF_MAX_CHARS], total
+    except Exception as exc:
+        log.warning("PDF extract failed (%s): %s", url, exc)
+        return "", 0
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Per-company scrape
+# ══════════════════════════════════════════════════════════════════════════════
+def _upsert_company(q: dict):
+    with _db_lock:
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute("""
+                INSERT INTO companies
+                    (symbol, name, isin, industry, sector, market_cap,
+                     cmp, pe, pb, year_high, year_low, data_json, last_updated)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(symbol) DO UPDATE SET
+                    name=excluded.name, isin=excluded.isin,
+                    industry=excluded.industry, sector=excluded.sector,
+                    market_cap=excluded.market_cap, cmp=excluded.cmp,
+                    pe=excluded.pe, pb=excluded.pb,
+                    year_high=excluded.year_high, year_low=excluded.year_low,
+                    data_json=excluded.data_json, last_updated=excluded.last_updated
+            """, (
+                q["symbol"], q.get("name",""), q.get("isin",""),
+                q.get("industry",""), q.get("sector",""),
+                q.get("market_cap",0), q.get("cmp",0),
+                q.get("pe",0), q.get("pb",0),
+                q.get("year_high",0), q.get("year_low",0),
+                q.get("data_json","{}"),
+                datetime.now().isoformat(),
+            ))
+
+
+def _upsert_announcements(rows: List[dict]):
+    if not rows:
+        return
+    with _db_lock:
+        with sqlite3.connect(DB_PATH) as c:
+            for r in rows:
+                c.execute("""
+                    INSERT OR IGNORE INTO announcements
+                        (symbol, seq_id, category, sub_category, headline,
+                         description, an_dt, sort_dt, pdf_url)
+                    VALUES (?,?,?,?,?,?,?,?,?)
+                """, (
+                    r["symbol"], r["seq_id"], r.get("category",""),
+                    r.get("sub_category",""), r.get("headline","")[:500],
+                    r.get("description","")[:2000],
+                    r.get("an_dt",""), r.get("sort_dt",""),
+                    r.get("pdf_url",""),
+                ))
+
+
+def _upsert_corp_actions(rows: List[dict]):
+    if not rows:
+        return
+    with _db_lock:
+        with sqlite3.connect(DB_PATH) as c:
+            for r in rows:
+                c.execute("""
+                    INSERT OR IGNORE INTO corp_actions
+                        (symbol, series, subject, ex_date, rec_date, face_val, amount)
+                    VALUES (?,?,?,?,?,?,?)
+                """, (
+                    r["symbol"], r.get("series","EQ"), r.get("subject",""),
+                    r.get("ex_date",""), r.get("rec_date",""),
+                    r.get("face_val",""), r.get("amount",""),
+                ))
+
+
+def _upsert_financials(rows: List[dict]):
+    if not rows:
+        return
+    with _db_lock:
+        with sqlite3.connect(DB_PATH) as c:
+            for r in rows:
+                c.execute("""
+                    INSERT OR IGNORE INTO financials
+                        (symbol, period_end, period_start, result_type,
+                         revenue, ebitda, pat, eps, data_json)
+                    VALUES (?,?,?,?,?,?,?,?,?)
+                """, (
+                    r["symbol"], r["period_end"], r.get("period_start",""),
+                    r.get("result_type","Q"), r.get("revenue",0),
+                    r.get("ebitda",0), r.get("pat",0), r.get("eps",0),
+                    r.get("data_json","{}"),
+                ))
+
+
+def _upsert_annual_reports(rows: List[dict]):
+    if not rows:
+        return
+    with _db_lock:
+        with sqlite3.connect(DB_PATH) as c:
+            for r in rows:
+                c.execute("""
+                    INSERT OR IGNORE INTO annual_reports
+                        (symbol, company_name, from_yr, to_yr, pdf_url)
+                    VALUES (?,?,?,?,?)
+                """, (
+                    r["symbol"], r.get("company_name",""),
+                    r["from_yr"], r["to_yr"], r.get("pdf_url",""),
+                ))
+
+
+def _scrape_one(symbol: str, scrape_pdfs: bool = False) -> bool:
+    try:
+        # 1. Quote
+        q = _fetch_quote(symbol)
+        if q:
+            _upsert_company(q)
+        time.sleep(0.4)
+
+        # 2. Announcements
+        name = q.get("name", "") if q else ""
+        anns = _fetch_announcements(symbol, issuer=name)
+        _upsert_announcements(anns)
+        time.sleep(0.4)
+
+        # 3. Corp actions
+        acts = _fetch_corp_actions(symbol)
+        _upsert_corp_actions(acts)
+        time.sleep(0.4)
+
+        # 4. Financials
+        fins = _fetch_financials(symbol)
+        _upsert_financials(fins)
+        time.sleep(0.4)
+
+        # 5. Annual reports (metadata only)
+        ars = _fetch_annual_reports(symbol)
+        _upsert_annual_reports(ars)
+        time.sleep(0.2)
+
+        # 6. Optional: extract text from 5 most recent announcement PDFs
+        if scrape_pdfs and anns:
+            recent_pdfs = [a for a in anns[:10] if a.get("pdf_url")][:5]
+            for a in recent_pdfs:
+                text, pages = _extract_pdf(a["pdf_url"])
+                if text:
+                    with _db_lock:
+                        with sqlite3.connect(DB_PATH) as c:
+                            c.execute(
+                                "UPDATE announcements SET pdf_text=?, pdf_pages=? WHERE seq_id=?",
+                                (text, pages, a["seq_id"])
+                            )
+                time.sleep(0.5)
+
+        return True
+    except Exception as exc:
+        log.error("_scrape_one(%s) error: %s", symbol, exc)
+        return False
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Bulk scraper job
+# ══════════════════════════════════════════════════════════════════════════════
+def _run_bulk_scrape(job_id: str, symbols: list[str], scrape_pdfs: bool):
+    job = _SCRAPE_JOBS[job_id]
+    job["status"]     = "running"
+    job["started_at"] = datetime.now().isoformat()
+    job["total"]      = len(symbols)
+    job["done"]       = 0
+    job["errors"]     = 0
+
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "INSERT OR REPLACE INTO scrape_jobs (job_id,status,total,started_at) VALUES (?,?,?,?)",
+            (job_id, "running", len(symbols), job["started_at"])
+        )
+
+    for sym in symbols:
+        ok = _scrape_one(sym, scrape_pdfs=scrape_pdfs)
+        if ok:
+            job["done"] += 1
+        else:
+            job["errors"] += 1
+        job["log"] = f"Processed {job['done']}/{job['total']} | errors: {job['errors']}"
+
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE scrape_jobs SET done=?, errors=?, log=? WHERE job_id=?",
+                (job["done"], job["errors"], job["log"], job_id)
+            )
+
+    job["status"]      = "done"
+    job["finished_at"] = datetime.now().isoformat()
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "UPDATE scrape_jobs SET status=?, finished_at=? WHERE job_id=?",
+            ("done", job["finished_at"], job_id)
+        )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Helper: load company list for an index (cached in DB)
+# ══════════════════════════════════════════════════════════════════════════════
+def _get_index_symbols(index_slug: str) -> List[str]:
+    stocks = _fetch_index_stocks(index_slug)
+    if stocks:
+        return [s["symbol"] for s in stocks if s.get("symbol")]
+    # fallback: from DB
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute("SELECT symbol FROM companies LIMIT 500").fetchall()
+    return [r[0] for r in rows]
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# API endpoints
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── 1. List index stocks ──────────────────────────────────────────────────────
+@router.get("/list")
+def list_index_stocks(index: str = "NIFTY 500"):
+    stocks = _fetch_index_stocks(index)
+    if not stocks:
+        # return from DB
+        with sqlite3.connect(DB_PATH) as c:
+            rows = c.execute(
+                "SELECT symbol, name, cmp, market_cap, industry, sector FROM companies ORDER BY market_cap DESC LIMIT 500"
+            ).fetchall()
+        return [
+            {"symbol": r[0], "name": r[1], "cmp": r[2],
+             "market_cap": r[3], "industry": r[4], "sector": r[5]}
+            for r in rows
+        ]
+    return stocks
+
+
+# ── 2. Search ──────────────────────────────────────────────────────────────────
+@router.get("/search")
+def search_companies(q: str = Query(..., min_length=1)):
+    q_upper = f"%{q.upper()}%"
+    q_title = f"%{q.title()}%"
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute("""
+            SELECT symbol, name, cmp, market_cap, industry, sector
+            FROM companies
+            WHERE UPPER(symbol) LIKE ? OR name LIKE ?
+            ORDER BY market_cap DESC
+            LIMIT 20
+        """, (q_upper, q_title)).fetchall()
+    return [
+        {"symbol": r[0], "name": r[1], "cmp": r[2],
+         "market_cap": r[3], "industry": r[4], "sector": r[5]}
+        for r in rows
+    ]
+
+
+# ── 3. Company overview ───────────────────────────────────────────────────────
+@router.get("/{symbol}")
+def get_company(symbol: str, refresh: bool = False):
+    symbol = symbol.upper()
+    if refresh:
+        _scrape_one(symbol, scrape_pdfs=False)
+
+    with sqlite3.connect(DB_PATH) as c:
+        row = c.execute(
+            "SELECT symbol, name, isin, industry, sector, market_cap, cmp, pe, pb, "
+            "year_high, year_low, last_updated FROM companies WHERE symbol=?",
+            (symbol,)
+        ).fetchone()
+
+    if not row:
+        # live fetch
+        q = _fetch_quote(symbol)
+        if not q:
+            raise HTTPException(404, f"Symbol {symbol} not found")
+        _upsert_company(q)
+        return {k: q.get(k) for k in
+                ["symbol","name","isin","industry","sector",
+                 "market_cap","cmp","pe","pb","year_high","year_low"]}
+
+    return {
+        "symbol":      row[0], "name":     row[1], "isin":       row[2],
+        "industry":    row[3], "sector":   row[4], "market_cap": row[5],
+        "cmp":         row[6], "pe":       row[7], "pb":         row[8],
+        "year_high":   row[9], "year_low": row[10],"last_updated": row[11],
+    }
+
+
+# ── 4. Announcements ──────────────────────────────────────────────────────────
+@router.get("/{symbol}/announcements")
+def get_announcements(
+    symbol: str,
+    page: int = 1,
+    limit: int = 30,
+    category: str = "",
+    refresh: bool = False,
+):
+    symbol = symbol.upper()
+    if refresh:
+        q = _fetch_quote(symbol)
+        name = q.get("name", "") if q else ""
+        anns = _fetch_announcements(symbol, issuer=name)
+        _upsert_announcements(anns)
+
+    offset = (page - 1) * limit
+    cat_filter = f"AND LOWER(category) LIKE '%{category.lower()}%'" if category else ""
+
+    with sqlite3.connect(DB_PATH) as c:
+        total = c.execute(
+            f"SELECT COUNT(*) FROM announcements WHERE symbol=? {cat_filter}",
+            (symbol,)
+        ).fetchone()[0]
+        rows = c.execute(
+            f"""SELECT id, symbol, seq_id, category, sub_category, headline,
+                       description, an_dt, sort_dt, pdf_url, pdf_text, pdf_pages
+                FROM announcements
+                WHERE symbol=? {cat_filter}
+                ORDER BY sort_dt DESC
+                LIMIT ? OFFSET ?""",
+            (symbol, limit, offset)
+        ).fetchall()
+
+    cols = ["id","symbol","seq_id","category","sub_category","headline",
+            "description","an_dt","sort_dt","pdf_url","pdf_text","pdf_pages"]
+    items = [dict(zip(cols, r)) for r in rows]
+    return {"total": total, "page": page, "limit": limit, "items": items}
+
+
+# ── 5. Corporate actions ──────────────────────────────────────────────────────
+@router.get("/{symbol}/actions")
+def get_actions(symbol: str, refresh: bool = False):
+    symbol = symbol.upper()
+    if refresh:
+        _upsert_corp_actions(_fetch_corp_actions(symbol))
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute(
+            "SELECT series, subject, ex_date, rec_date, face_val, amount "
+            "FROM corp_actions WHERE symbol=? ORDER BY ex_date DESC LIMIT 100",
+            (symbol,)
+        ).fetchall()
+    return [
+        {"series": r[0], "subject": r[1], "ex_date": r[2],
+         "rec_date": r[3], "face_val": r[4], "amount": r[5]}
+        for r in rows
+    ]
+
+
+# ── 6. Financials ─────────────────────────────────────────────────────────────
+@router.get("/{symbol}/financials")
+def get_financials(symbol: str, refresh: bool = False):
+    symbol = symbol.upper()
+    if refresh:
+        _upsert_financials(_fetch_financials(symbol))
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute(
+            "SELECT period_end, period_start, result_type, revenue, ebitda, pat, eps, data_json "
+            "FROM financials WHERE symbol=? ORDER BY period_end DESC LIMIT 20",
+            (symbol,)
+        ).fetchall()
+    out = []
+    for r in rows:
+        try:
+            raw = json.loads(r[7])
+        except Exception:
+            raw = {}
+        out.append({
+            "period_end":   r[0], "period_start": r[1], "result_type": r[2],
+            "revenue":      r[3], "ebitda":        r[4], "pat":         r[5],
+            "eps":          r[6], "raw":           raw,
+        })
+    return out
+
+
+# ── 7. Annual reports ─────────────────────────────────────────────────────────
+@router.get("/{symbol}/annual-reports")
+def get_annual_reports(symbol: str):
+    symbol = symbol.upper()
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute(
+            "SELECT company_name, from_yr, to_yr, pdf_url, pdf_text, pdf_pages "
+            "FROM annual_reports WHERE symbol=? ORDER BY to_yr DESC LIMIT 10",
+            (symbol,)
+        ).fetchall()
+    if not rows:
+        ars = _fetch_annual_reports(symbol)
+        _upsert_annual_reports(ars)
+        with sqlite3.connect(DB_PATH) as c:
+            rows = c.execute(
+                "SELECT company_name, from_yr, to_yr, pdf_url, pdf_text, pdf_pages "
+                "FROM annual_reports WHERE symbol=? ORDER BY to_yr DESC LIMIT 10",
+                (symbol,)
+            ).fetchall()
+    return [
+        {"company_name": r[0], "from_yr": r[1], "to_yr": r[2],
+         "pdf_url": r[3], "has_text": bool(r[4]), "pdf_pages": r[5]}
+        for r in rows
+    ]
+
+
+# ── 8. On-demand PDF extraction ───────────────────────────────────────────────
+@router.get("/{symbol}/pdf")
+def get_pdf_text(symbol: str, seq_id: str = "", url: str = "", report_yr: str = ""):
+    """Extract text from an announcement PDF or annual report PDF."""
+    symbol = symbol.upper()
+
+    if seq_id:
+        with sqlite3.connect(DB_PATH) as c:
+            row = c.execute(
+                "SELECT pdf_url, pdf_text, pdf_pages FROM announcements WHERE seq_id=?",
+                (seq_id,)
+            ).fetchone()
+        if row:
+            if row[1]:  # already extracted
+                return {"text": row[1], "pages": row[2], "cached": True}
+            pdf_url = row[0]
+        else:
+            raise HTTPException(404, "Announcement not found")
+
+    elif report_yr:
+        with sqlite3.connect(DB_PATH) as c:
+            row = c.execute(
+                "SELECT pdf_url, pdf_text, pdf_pages FROM annual_reports "
+                "WHERE symbol=? AND to_yr=?",
+                (symbol, report_yr)
+            ).fetchone()
+        if not row:
+            raise HTTPException(404, "Annual report not found")
+        if row[1]:
+            return {"text": row[1], "pages": row[2], "cached": True}
+        pdf_url = row[0]
+    elif url:
+        pdf_url = url
+    else:
+        raise HTTPException(400, "Provide seq_id, report_yr, or url")
+
+    text, pages = _extract_pdf(pdf_url, max_pages=20)
+    if not text:
+        raise HTTPException(502, "Could not extract PDF text")
+
+    # cache it
+    if seq_id:
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE announcements SET pdf_text=?, pdf_pages=? WHERE seq_id=?",
+                (text, pages, seq_id)
+            )
+    elif report_yr:
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE annual_reports SET pdf_text=?, pdf_pages=? WHERE symbol=? AND to_yr=?",
+                (text, pages, symbol, report_yr)
+            )
+
+    return {"text": text, "pages": pages, "cached": False}
+
+
+# ── 9. Latest feed (across all companies) ────────────────────────────────────
+@router.get("/feed/latest")
+def get_latest_feed(limit: int = 50, category: str = ""):
+    cat_filter = f"AND LOWER(category) LIKE '%{category.lower()}%'" if category else ""
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute(f"""
+            SELECT a.symbol, c.name, a.category, a.headline, a.an_dt, a.sort_dt, a.pdf_url, a.seq_id
+            FROM announcements a
+            LEFT JOIN companies c ON a.symbol = c.symbol
+            WHERE a.sort_dt != '' {cat_filter}
+            ORDER BY a.sort_dt DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+    return [
+        {
+            "symbol":   r[0], "company": r[1] or r[0],
+            "category": r[2], "headline": r[3],
+            "an_dt":    r[4], "sort_dt":  r[5],
+            "pdf_url":  r[6], "seq_id":   r[7],
+        }
+        for r in rows
+    ]
+
+
+# ── 10. Bulk scrape ────────────────────────────────────────────────────────────
+class ScrapeRequest(BaseModel):
+    index:        str  = "NIFTY 500"
+    symbols:      List[str] = []
+    scrape_pdfs:  bool = False
+
+
+@router.post("/scrape/start")
+def start_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
+    import uuid
+    job_id = str(uuid.uuid4())[:8]
+
+    if req.symbols:
+        symbols = [s.upper() for s in req.symbols]
+    else:
+        symbols = _get_index_symbols(req.index)
+
+    if not symbols:
+        raise HTTPException(400, "No symbols found for index")
+
+    _SCRAPE_JOBS[job_id] = {
+        "job_id": job_id, "status": "queued",
+        "total": len(symbols), "done": 0, "errors": 0, "log": "",
+    }
+    background_tasks.add_task(_run_bulk_scrape, job_id, symbols, req.scrape_pdfs)
+    return {"job_id": job_id, "total": len(symbols), "message": f"Scraping {len(symbols)} stocks"}
+
+
+@router.get("/scrape/{job_id}")
+def get_scrape_status(job_id: str):
+    job = _SCRAPE_JOBS.get(job_id)
+    if not job:
+        # try DB
+        with sqlite3.connect(DB_PATH) as c:
+            row = c.execute(
+                "SELECT job_id, status, total, done, errors, started_at, finished_at, log "
+                "FROM scrape_jobs WHERE job_id=?",
+                (job_id,)
+            ).fetchone()
+        if not row:
+            raise HTTPException(404, "Job not found")
+        cols = ["job_id","status","total","done","errors","started_at","finished_at","log"]
+        return dict(zip(cols, row))
+    return job
+
+
+@router.get("/scrape-jobs/all")
+def list_scrape_jobs():
+    with sqlite3.connect(DB_PATH) as c:
+        rows = c.execute(
+            "SELECT job_id, status, total, done, errors, started_at, finished_at "
+            "FROM scrape_jobs ORDER BY started_at DESC LIMIT 10"
+        ).fetchall()
+    cols = ["job_id","status","total","done","errors","started_at","finished_at"]
+    return [dict(zip(cols, r)) for r in rows]
+
+
+# ── 11. DB stats ──────────────────────────────────────────────────────────────
+@router.get("/stats/db")
+def db_stats():
+    with sqlite3.connect(DB_PATH) as c:
+        return {
+            "companies":       c.execute("SELECT COUNT(*) FROM companies").fetchone()[0],
+            "announcements":   c.execute("SELECT COUNT(*) FROM announcements").fetchone()[0],
+            "corp_actions":    c.execute("SELECT COUNT(*) FROM corp_actions").fetchone()[0],
+            "financials":      c.execute("SELECT COUNT(*) FROM financials").fetchone()[0],
+            "annual_reports":  c.execute("SELECT COUNT(*) FROM annual_reports").fetchone()[0],
+            "pdfs_extracted":  c.execute(
+                "SELECT COUNT(*) FROM announcements WHERE pdf_text != '' AND pdf_text IS NOT NULL"
+            ).fetchone()[0],
+        }

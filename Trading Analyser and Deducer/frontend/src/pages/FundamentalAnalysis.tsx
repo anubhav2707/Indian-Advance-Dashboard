@@ -5,7 +5,7 @@ import axios from 'axios'
 import { PlotlyChart } from '@/components/charts/PlotlyChart'
 import { Search, AlertCircle, RefreshCw } from 'lucide-react'
 
-const API = 'http://localhost:8001'
+const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface CompanySymbol { symbol: string; name: string; sector: string; market_cap: number }

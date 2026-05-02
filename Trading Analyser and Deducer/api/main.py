@@ -33,14 +33,24 @@ from macro_engine import (
 
 # ── app ────────────────────────────────────────────────────────────────────────
 app = FastAPI(title="AlgoEdge API", version="2.0")
+_CORS_ORIGINS = os.environ.get(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173"
+).split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"], allow_headers=["*"],
+    allow_origins=_CORS_ORIGINS,
+    allow_origin_regex=r"https://.*\.vercel\.app",  # allow any Vercel preview URL
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 from api.routers.explore import router as explore_router
 app.include_router(explore_router, prefix="/api/explore", tags=["explore"])
+
+from api.routers.company_intelligence import router as company_router
+app.include_router(company_router, prefix="/api/company", tags=["company"])
 
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)

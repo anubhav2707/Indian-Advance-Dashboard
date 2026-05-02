@@ -1,8 +1,30 @@
-streamlit>=1.35.0
-anthropic>=0.40.0
-python-dotenv>=1.0.0
-reportlab>=4.2.0
-Pillow>=10.0.0
-plotly>=5.18.0
+# FastAPI backend (Railway)
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9
+
+# Data science
 pandas>=2.0.0
 numpy>=1.26.0
+
+# HTTP + scraping
+httpx>=0.25.0
+requests>=2.31.0
+
+# PDF extraction
+pdfplumber>=0.10.0
+
+# AI + env
+anthropic>=0.40.0
+python-dotenv>=1.0.0
+
+# Finance data
+yfinance>=0.2.38
+
+# Reporting / charts
+plotly>=5.18.0
+Pillow>=10.0.0
+reportlab>=4.2.0
+
+# Local Streamlit app (not needed on Railway but harmless to list)
+streamlit>=1.35.0

@@ -5,7 +5,7 @@ import axios from 'axios'
 import { PlotlyChart } from '@/components/charts/PlotlyChart'
 import { RefreshCw, Zap, Globe, TrendingUp, Map, BookOpen, Clock, DollarSign, Database } from 'lucide-react'
 
-const API = 'http://localhost:8001'
+const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface GlobalStock {
