@@ -37,6 +37,13 @@ data/*.zip
 *.zip
 *.pkl
 
+# Exceptions — these specific DBs ARE tracked (small or via LFS)
+!explore_history.db
+!data/deals.db
+!DATA/deals.db
+!data/NIFTY_DAILY_DATA.db
+!DATA/NIFTY_DAILY_DATA.db
+
 # Generated outputs
 outputs/
 
