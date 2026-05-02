@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Brain, BarChart2, GitCompare,
-  Layers, TrendingUp, Globe, Zap,
+  Layers, TrendingUp, Globe, Zap, FileBarChart2, Telescope,
 } from 'lucide-react'
 
 const NAV = [
@@ -11,7 +11,9 @@ const NAV = [
   { to: '/compare',  icon: GitCompare,      label: 'Comparator',          color: 'var(--cyan)',    shortcut: '4' },
   { to: '/deals',    icon: Layers,          label: 'Deals Intelligence',  color: 'var(--amber)',   shortcut: '5' },
   { to: '/options',  icon: TrendingUp,      label: 'Options Builder',     color: 'var(--orange)',  shortcut: '6' },
-  { to: '/macro',    icon: Globe,           label: 'Macro Intelligence',  color: 'var(--red)',     shortcut: '7' },
+  { to: '/macro',       icon: Globe,           label: 'Macro Intelligence',  color: 'var(--red)',     shortcut: '7' },
+  { to: '/fundamental', icon: FileBarChart2,   label: 'Fundamental Analyser',color: 'var(--green)',   shortcut: '8' },
+  { to: '/explore',     icon: Telescope,       label: 'Thematic Explorer',   color: 'var(--purple)',  shortcut: '9' },
 ]
 
 export function Sidebar() {

@@ -39,6 +39,9 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
+from api.routers.explore import router as explore_router
+app.include_router(explore_router, prefix="/api/explore", tags=["explore"])
+
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
 DEALS_DB    = os.path.join(ROOT, "DATA", "deals.db")
@@ -473,6 +476,7 @@ def deals_short_selling(limit: int = 200):
 # ══════════════════════════════════════════════════════════════════════════════
 class SimulateRequest(BaseModel):
     factor_changes: Dict[str, float]
+    scenario_mode: str = "immediate"
 
 
 @app.post("/api/macro/simulate")
@@ -745,3 +749,73 @@ async def analyze_endpoint(
     if result.get("error"):
         raise HTTPException(status_code=400, detail=result["error"])
     return result
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Fundamental Analysis
+# ══════════════════════════════════════════════════════════════════════════════
+
+@app.get("/api/fundamental/symbols")
+def fundamental_symbols():
+    """Return all company symbols with metadata for search autocomplete."""
+    return [
+        {
+            "symbol":     sym,
+            "name":       prof.get("name", sym),
+            "sector":     prof.get("sector", ""),
+            "market_cap": prof.get("market_cap", 0),
+        }
+        for sym, prof in COMPANY_PROFILES.items()
+    ]
+
+
+@app.get("/api/fundamental/{symbol}")
+def get_fundamental(symbol: str, refresh: bool = False):
+    """Fetch P&L, Balance Sheet, Cash Flow for a company (screener.in → yfinance)."""
+    try:
+        from financial_service import get_financials
+        data = get_financials(symbol.upper(), force_refresh=refresh)
+        if "error" in data:
+            raise HTTPException(400, data["error"])
+        return data
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Fundamental fetch error: {e}")
+
+
+@app.post("/api/fundamental/{symbol}/impact")
+def fundamental_impact(symbol: str, req: SimulateRequest):
+    """Run macro scenario through actual financial statements and return line-by-line P&L impact."""
+    try:
+        from financial_service import get_financials, compute_pl_impact
+        fin    = get_financials(symbol.upper())
+        result = compute_pl_impact(symbol.upper(), req.factor_changes, fin, req.scenario_mode)
+        if "error" in result:
+            raise HTTPException(400, result["error"])
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Impact computation error: {e}")
+
+
+@app.get("/api/fundamental/{symbol}/quarters")
+def get_quarterly(symbol: str):
+    """Return last 5 quarters of P&L from NSE (₹ Crore)."""
+    try:
+        from bse_service import nse_recent_quarters
+        quarters = nse_recent_quarters(symbol.upper())
+        return quarters
+    except Exception as e:
+        raise HTTPException(500, f"Quarterly fetch error: {e}")
+
+
+@app.get("/api/fundamental/{symbol}/peers")
+def fundamental_peers(symbol: str):
+    """Return sector peers ranked by neutral macro scenario PAT impact."""
+    try:
+        from financial_service import get_peer_comparison
+        return get_peer_comparison(symbol.upper(), {})
+    except Exception as e:
+        raise HTTPException(500, f"Peer comparison error: {e}")

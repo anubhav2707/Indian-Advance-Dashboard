@@ -8,6 +8,8 @@ import StrategyComparator from '@/pages/StrategyComparator'
 import DealsIntelligence  from '@/pages/DealsIntelligence'
 import OptionsBuilder     from '@/pages/OptionsBuilder'
 import MacroIntelligence  from '@/pages/MacroIntelligence'
+import FundamentalAnalysis from '@/pages/FundamentalAnalysis'
+import Explore             from '@/pages/Explore'
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -26,6 +28,8 @@ export default function App() {
             <Route path="deals"       element={<DealsIntelligence/>}/>
             <Route path="options"     element={<OptionsBuilder/>}/>
             <Route path="macro"       element={<MacroIntelligence/>}/>
+            <Route path="fundamental" element={<FundamentalAnalysis/>}/>
+            <Route path="explore"     element={<Explore/>}/>
           </Route>
         </Routes>
       </BrowserRouter>
