@@ -11,6 +11,7 @@ import MacroIntelligence  from '@/pages/MacroIntelligence'
 import FundamentalAnalysis    from '@/pages/FundamentalAnalysis'
 import Explore                from '@/pages/Explore'
 import CompanyIntelligence    from '@/pages/CompanyIntelligence'
+import NewsIntelligence       from '@/pages/NewsIntelligence'
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="fundamental" element={<FundamentalAnalysis/>}/>
             <Route path="explore"     element={<Explore/>}/>
             <Route path="company"     element={<CompanyIntelligence/>}/>
+            <Route path="news"        element={<NewsIntelligence/>}/>
           </Route>
         </Routes>
       </BrowserRouter>

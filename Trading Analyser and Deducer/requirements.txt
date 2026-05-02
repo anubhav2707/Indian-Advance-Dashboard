@@ -9,6 +9,7 @@ numpy>=1.26.0
 
 # HTTP + scraping
 httpx>=0.25.0
+feedparser>=6.0.11
 requests>=2.31.0
 
 # PDF extraction

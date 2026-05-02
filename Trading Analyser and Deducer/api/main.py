@@ -52,6 +52,9 @@ app.include_router(explore_router, prefix="/api/explore", tags=["explore"])
 from api.routers.company_intelligence import router as company_router
 app.include_router(company_router, prefix="/api/company", tags=["company"])
 
+from api.routers.news_intelligence import router as news_router
+app.include_router(news_router, prefix="/api/news", tags=["news"])
+
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
 DEALS_DB    = os.path.join(ROOT, "DATA", "deals.db")
