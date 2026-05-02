@@ -46,13 +46,13 @@ _HTTP_HEADERS = {
 # ── RSS + scrape sources ───────────────────────────────────────────────────────
 SOURCES: List[Dict] = [
     # name, url, type, category
-    {"name": "Economic Times Markets",     "url": "https://economictimes.indiatimes.com/markets/rss.cms",             "type": "rss", "category": "market"},
+    {"name": "Economic Times Markets",     "url": "https://economictimes.indiatimes.com/rssfeedsdefault.cms?channel=markets", "type": "rss", "category": "market"},
     {"name": "Business Standard Markets",  "url": "https://www.business-standard.com/rss/markets-106.rss",            "type": "rss", "category": "market"},
     {"name": "LiveMint Markets",           "url": "https://www.livemint.com/rss/markets",                             "type": "rss", "category": "market"},
-    {"name": "Financial Express Market",   "url": "https://www.financialexpress.com/market/feed/",                    "type": "rss", "category": "market"},
+    {"name": "Financial Express Market",   "url": "https://news.google.com/rss/search?q=site:financialexpress.com+market+stocks+india&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "market"},
     {"name": "NDTV Profit",                "url": "https://feeds.feedburner.com/ndtvprofit-latest",                   "type": "rss", "category": "market"},
-    {"name": "Reuters India Business",     "url": "https://feeds.reuters.com/reuters/INbusinessNews",                 "type": "rss", "category": "global"},
-    {"name": "Hindu BusinessLine",         "url": "https://www.thehindubusinessline.com/markets/feed/",               "type": "rss", "category": "market"},
+    {"name": "Reuters India Business",     "url": "https://news.google.com/rss/search?q=reuters+india+business+markets+economy&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "global"},
+    {"name": "Hindu BusinessLine",         "url": "https://www.thehindubusinessline.com/feeder/default.rss",          "type": "rss", "category": "market"},
     {"name": "Moneycontrol Results",       "url": "https://www.moneycontrol.com/rss/results.xml",                    "type": "rss", "category": "earnings"},
     {"name": "Google News — India Markets","url": "https://news.google.com/rss/search?q=india+NSE+BSE+stock+market&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "market"},
     {"name": "Google News — RBI Policy",   "url": "https://news.google.com/rss/search?q=RBI+India+monetary+policy+repo+rate&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
