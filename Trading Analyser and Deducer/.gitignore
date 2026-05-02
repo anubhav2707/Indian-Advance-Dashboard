@@ -43,6 +43,7 @@ data/*.zip
 !DATA/deals.db
 !data/NIFTY_DAILY_DATA.db
 !DATA/NIFTY_DAILY_DATA.db
+!api/company_intel.db
 
 # Generated outputs
 outputs/
