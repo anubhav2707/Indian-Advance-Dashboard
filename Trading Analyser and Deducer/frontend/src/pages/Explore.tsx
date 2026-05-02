@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -61,10 +61,15 @@ interface DashboardResult {
   emerging_themes: EmergingTheme[]
   india_opportunities: IndiaOpportunity[]
   theme_summary: ThemeSummary[]
-  price_data_snapshot?: { as_of: string; tickers_loaded: number; benchmarks: Record<string, any> }
+  price_data_snapshot?: { as_of: string; tickers_loaded: number; benchmarks: Record<string, unknown> }
   run_meta?: RunMeta
   raw_response?: string
   parse_error?: string
+  // Pipeline polling fields (present on /run/{id} responses)
+  status?: string
+  run_id?: string
+  current_stage?: string
+  elapsed_s?: number
 }
 
 interface HistoryRun {
@@ -634,18 +639,22 @@ export default function Explore() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
   // Auto-load most recent stored run on page open (no TTL — always shows last run)
-  useQuery<DashboardResult>({
+  const { data: latestData } = useQuery<DashboardResult>({
     queryKey: ['explore-latest'],
     queryFn:  () => axios.get(`${API}/api/explore/latest`).then(r => r.data),
     staleTime: Infinity,
     retry: false,
-    onSuccess: data => {
-      if (!result && !jobId) {
-        setResult(data)
-        setActiveRunId(data.run_id || null)
-      }
-    },
   })
+
+  // onSuccess was removed in TanStack Query v5 — use useEffect instead
+  const latestApplied = useRef(false)
+  useEffect(() => {
+    if (latestData && !latestApplied.current && !jobId) {
+      latestApplied.current = true
+      setResult(latestData)
+      setActiveRunId(latestData.run_id ?? null)
+    }
+  }, [latestData])
 
   // ── Kick off a generate request (returns immediately) ──────────────────────
   const generateMut = useMutation<{ run_id?: string } & Partial<DashboardResult>, Error, boolean>({
@@ -661,13 +670,15 @@ export default function Explore() {
   })
 
   // ── Poll /run/{run_id} every 3s — partial results appear as stages complete ─
-  const { data: runData } = useQuery<DashboardResult & { elapsed_s?: number }>({
+  // In TanStack Query v5, refetchInterval receives a Query object (not the data directly)
+  const { data: runData } = useQuery<DashboardResult>({
     queryKey: ['explore-run', jobId],
     queryFn:  () => axios.get(`${API}/api/explore/run/${jobId}`).then(r => r.data),
     enabled:  !!jobId,
-    refetchInterval: (data) => {
-      if (!data) return 3000
-      if (data.status === 'complete' || data.status === 'failed' || data.status === 'partial') return false
+    refetchInterval: (query) => {
+      const d = query.state.data
+      if (!d) return 3000
+      if (d.status === 'complete' || d.status === 'failed' || d.status === 'partial') return false
       return 3000
     },
   })
