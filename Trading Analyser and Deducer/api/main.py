@@ -41,7 +41,7 @@ _CORS_ORIGINS = os.environ.get(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_CORS_ORIGINS,
-    allow_origin_regex=r"https://.*\.vercel\.app",  # allow any Vercel preview URL
+    allow_origin_regex=r"https://.*\.(vercel\.app|netlify\.app)",
     allow_methods=["*"],
     allow_headers=["*"],
 )
