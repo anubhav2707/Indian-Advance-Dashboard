@@ -8,6 +8,7 @@ import {
   Building2, FileText, BarChart3, Zap
 } from 'lucide-react'
 import MacroDataPanel from '@/components/MacroDataPanel'
+import MacroAnalysisPanel from '@/components/MacroAnalysisPanel'
 
 const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
@@ -371,6 +372,9 @@ export default function NewsIntelligence() {
 
       {/* Macro Data Panel */}
       <MacroDataPanel/>
+
+      {/* Macro Analysis */}
+      <MacroAnalysisPanel/>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
