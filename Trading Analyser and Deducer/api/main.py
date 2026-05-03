@@ -60,7 +60,9 @@ app.include_router(macro_data_router, prefix="/api/macro-data", tags=["macro-dat
 
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
-DEALS_DB    = os.path.join(ROOT, "DATA", "deals.db")
+DEALS_DB = os.path.join(ROOT, "data", "deals.db")
+if not os.path.exists(DEALS_DB):
+    DEALS_DB = os.path.join(ROOT, "DATA", "deals.db")
 if not os.path.exists(DEALS_DB):
     DEALS_DB = os.path.join(ROOT, "deals.db")
 
