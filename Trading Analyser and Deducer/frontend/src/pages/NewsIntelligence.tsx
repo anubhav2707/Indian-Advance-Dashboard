@@ -135,21 +135,18 @@ function ScrapeButton({ onDone }: { onDone: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 200 }}>
       <button
-        onClick={start}
-        disabled={loading}
+        disabled
+        title="Scraping disabled to conserve API quota"
         style={{
           display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-          background: loading ? '#0d1b2a' : '#1a2740',
-          border: `1px solid ${loading ? '#1e2d3d' : '#2d4a7a'}`,
-          color: loading ? '#475569' : '#60a5fa',
-          borderRadius: 8, cursor: loading ? 'not-allowed' : 'pointer',
+          background: '#0d1b2a',
+          border: '1px solid #1e2d3d',
+          color: '#334155',
+          borderRadius: 8, cursor: 'not-allowed',
           fontSize: 12, fontWeight: 600,
         }}
       >
-        {loading
-          ? <><Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }}/> Scraping…</>
-          : <><RefreshCw size={13}/> Scrape All Sources</>
-        }
+        <RefreshCw size={13}/> Scrape All Sources
       </button>
       {job && (
         <div style={{ fontSize: 11 }}>

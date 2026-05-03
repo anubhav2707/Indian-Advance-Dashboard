@@ -884,11 +884,15 @@ export default function CompanyIntelligence() {
               <div>{dbStats.pdfs_extracted.toLocaleString()} PDFs extracted</div>
             </div>
           )}
-          <button onClick={() => setShowScrape(true)} style={{
-            background: '#1a2740', border: '1px solid #2d4a7a',
-            color: '#60a5fa', borderRadius: 8, padding: '8px 14px',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13
-          }}>
+          <button
+            disabled
+            title="Bulk Scrape disabled to conserve API quota"
+            style={{
+              background: '#0d1b2a', border: '1px solid #1e2d3d',
+              color: '#334155', borderRadius: 8, padding: '8px 14px',
+              cursor: 'not-allowed', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13
+            }}
+          >
             <Database size={14}/> Bulk Scrape
           </button>
         </div>

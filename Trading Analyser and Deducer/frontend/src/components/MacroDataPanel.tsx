@@ -110,18 +110,18 @@ export default function MacroDataPanel() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} onClick={e => e.stopPropagation()}>
           <button
-            onClick={handleRefresh}
-            disabled={refreshing}
+            disabled
+            title="Refresh disabled to conserve API quota"
             style={{
               display: 'flex', alignItems: 'center', gap: 5,
-              background: refreshing ? '#0d1b2a' : '#1a2740', border: '1px solid #2d4a7a',
-              color: refreshing ? '#475569' : '#60a5fa',
+              background: '#0d1b2a', border: '1px solid #1e2d3d',
+              color: '#334155',
               borderRadius: 6, padding: '4px 10px',
-              cursor: refreshing ? 'not-allowed' : 'pointer', fontSize: 11,
+              cursor: 'not-allowed', fontSize: 11,
             }}
           >
-            <RefreshCw size={11} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }}/>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+            <RefreshCw size={11}/>
+            Refresh
           </button>
           <span style={{ color: '#475569' }}>
             {open ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}
