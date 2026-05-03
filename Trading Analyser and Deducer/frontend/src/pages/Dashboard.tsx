@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import api from '@/api/client'
+import MacroDataPanel from '@/components/MacroDataPanel'
 
 // ── Static snapshot data ──────────────────────────────────────────────────────
 const INDICES = [
@@ -61,6 +62,9 @@ export default function Dashboard() {
 
   return (
     <div className="p-3 space-y-3 animate-fade-up" style={{ maxWidth: 1700 }}>
+
+      {/* ── Macro Data Dashboard ─────────────────────────────────────────── */}
+      <MacroDataPanel/>
 
       {/* ── Row 1: Index quotes ───────────────────────────────────────────── */}
       <div className="bb-kpi-strip">
