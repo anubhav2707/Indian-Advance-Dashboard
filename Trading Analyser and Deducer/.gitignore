@@ -45,6 +45,7 @@ data/*.zip
 !DATA/NIFTY_DAILY_DATA.db
 !api/company_intel.db
 !api/news_intel.db
+!api/macro_data.db
 
 # Generated outputs
 outputs/
