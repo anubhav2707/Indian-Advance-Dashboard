@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import {
   Search, RefreshCw, Download, FileText, ChevronDown, ChevronRight,
   TrendingUp, TrendingDown, Building2, AlertCircle, Loader2,
   ArrowUpRight, ArrowDownRight, Minus, BarChart3, BookOpen,
   Calendar, DollarSign, Layers, ExternalLink, CheckCircle2,
-  Clock, Database
+  Clock, Database, FileBarChart2, Activity, GitBranch, Eye
 } from 'lucide-react'
 
 const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
@@ -806,12 +807,1203 @@ function ScrapePanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+// ── Dependency tab ─────────────────────────────────────────────────────────────
+const FACTOR_META: Record<string, { icon: string; color: string; label: string }> = {
+  crude_oil:    { icon: '🛢', color: '#f97316', label: 'Crude Oil' },
+  usd_inr:      { icon: '💱', color: '#60a5fa', label: 'USD/INR' },
+  natural_gas:  { icon: '⛽', color: '#a78bfa', label: 'Natural Gas' },
+  gold:         { icon: '🥇', color: '#fbbf24', label: 'Gold' },
+  steel_hrc:    { icon: '⚙️',  color: '#94a3b8', label: 'Steel HRC' },
+  aluminum:     { icon: '🔩', color: '#64748b', label: 'Aluminum' },
+  interest_rate:{ icon: '📈', color: '#34d399', label: 'Interest Rate' },
+  none:         { icon: '—',  color: '#475569', label: 'Other' },
+}
+const DIR_CFG = {
+  positive: { color: '#4ade80', bg: 'rgba(74,222,128,0.08)', border: 'rgba(74,222,128,0.25)', arrow: '▲' },
+  negative: { color: '#f87171', bg: 'rgba(248,113,113,0.08)', border: 'rgba(248,113,113,0.25)', arrow: '▼' },
+  neutral:  { color: '#fbbf24', bg: 'rgba(251,191,36,0.08)',  border: 'rgba(251,191,36,0.25)',  arrow: '●' },
+}
+const MAG_COLOR = { high: '#f87171', medium: '#fbbf24', low: '#4ade80' }
+
+function DependencyTab({ symbol }: { symbol: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['company-dependency', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/dependency`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+  })
+
+  // Trader-grade extracted intelligence (real BoM in ₹ Cr, customers, segments,
+  // capex, guidance, risks, market share, etc.) — populated by extraction job
+  const { data: intel } = useQuery({
+    queryKey: ['company-intelligence', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/intelligence`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+
+  if (isLoading) return (
+    <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+      <Loader2 size={20} style={{ animation: 'spin 1s linear infinite', display: 'block', margin: '0 auto 8px' }}/>
+      Loading dependency profile…
+    </div>
+  )
+  if (!data) return <div style={{ color: '#475569', padding: 20 }}>No dependency data available.</div>
+
+  const rms: any[]    = data.raw_materials || []
+  const micro: any[]  = data.micro_factors || []
+  const watchpoints: string[] = data.watchpoints || []
+  const upstream: string[]    = data.upstream || []
+  const downstream: string[]  = data.downstream || []
+  const rules: Record<string, any> = data.rules_of_thumb || {}
+  const isDefault: boolean = data._is_sector_default === true
+
+  // Group RM by factor
+  const factorTotals: Record<string, number> = {}
+  rms.forEach((r: any) => {
+    const f = r.factor || 'none'
+    factorTotals[f] = (factorTotals[f] || 0) + (r.pct_cogs || 0)
+  })
+  const maxPct = Math.max(...rms.map((r: any) => r.pct_cogs || 0), 1)
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {isDefault && (
+        <div style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 6, padding: '8px 12px', fontSize: 11, color: '#fbbf24' }}>
+          ⚠ Showing sector-level default profile — company-specific mapping not yet available for {symbol}
+        </div>
+      )}
+
+      {/* Business Model */}
+      {data.business_model && (
+        <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+          <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>Business Model</div>
+          <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.6 }}>{data.business_model}</div>
+          {data.revenue_split && Object.keys(data.revenue_split).length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+              {Object.entries(data.revenue_split as Record<string, number>).map(([seg, pct]) => (
+                <div key={seg} style={{ background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 5, padding: '3px 10px', fontSize: 11 }}>
+                  <span style={{ color: '#94a3b8' }}>{seg}</span>
+                  <span style={{ color: '#60a5fa', fontWeight: 700, marginLeft: 5 }}>{pct}%</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        {/* Left: RM BoM */}
+        <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+          <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
+            Raw Material Bill of Materials
+          </div>
+          {rms.length === 0 ? (
+            <div style={{ color: '#334155', fontSize: 12 }}>No RM data available</div>
+          ) : (
+            <>
+              {rms.map((rm: any, i: number) => {
+                const fm = FACTOR_META[rm.factor] || FACTOR_META.none
+                const barW = Math.round((rm.pct_cogs / maxPct) * 100)
+                return (
+                  <div key={i} style={{ marginBottom: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 12 }}>{fm.icon}</span>
+                        <span style={{ color: '#cbd5e1', fontSize: 12 }}>{rm.name}</span>
+                      </div>
+                      <span style={{ color: '#60a5fa', fontWeight: 700, fontSize: 12, fontFamily: 'monospace' }}>{rm.pct_cogs}%</span>
+                    </div>
+                    <div style={{ height: 5, background: '#1e2d3d', borderRadius: 3 }}>
+                      <div style={{ height: '100%', width: `${barW}%`, background: fm.color, borderRadius: 3, opacity: 0.7 }}/>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
+                      <span style={{ color: '#334155', fontSize: 10 }}>{rm.source}</span>
+                      {rm.note && <span style={{ color: '#1e2d3d', fontSize: 9 }}>{rm.note}</span>}
+                    </div>
+                  </div>
+                )
+              })}
+              {/* Factor exposure summary */}
+              {Object.keys(factorTotals).length > 0 && (
+                <div style={{ borderTop: '1px solid #1e2d3d', marginTop: 10, paddingTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {Object.entries(factorTotals).map(([f, pct]) => {
+                    const fm = FACTOR_META[f] || FACTOR_META.none
+                    return (
+                      <span key={f} style={{ background: '#0a1628', border: `1px solid ${fm.color}40`, borderRadius: 4, padding: '2px 8px', fontSize: 10, color: fm.color }}>
+                        {fm.icon} {fm.label}: {pct.toFixed(0)}% COGS
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Right: Macro rules of thumb */}
+        <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+          <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
+            Macro Factor Rules of Thumb
+            <span style={{ color: '#334155', fontSize: 9, marginLeft: 6, fontWeight: 400, textTransform: 'none' }}>(auto-calculated from actual financials)</span>
+          </div>
+          {Object.keys(rules).length === 0 ? (
+            <div style={{ color: '#334155', fontSize: 12 }}>Financials not yet loaded — visit Fundamentals tab first</div>
+          ) : (
+            Object.entries(rules).map(([factor, r]: [string, any]) => {
+              const fm = FACTOR_META[factor] || FACTOR_META.none
+              const dc = DIR_CFG[r.direction as keyof typeof DIR_CFG] || DIR_CFG.neutral
+              return (
+                <div key={factor} style={{
+                  display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 8,
+                  background: dc.bg, border: `1px solid ${dc.border}`, borderRadius: 6, padding: '7px 10px',
+                }}>
+                  <span style={{ fontSize: 13 }}>{fm.icon}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#e2e8f0', fontSize: 11, fontWeight: 600 }}>{fm.label}</span>
+                      <span style={{ color: dc.color, fontSize: 11, fontWeight: 700 }}>
+                        {dc.arrow} {Math.abs(r.pat_impact_cr)} Cr PAT
+                      </span>
+                    </div>
+                    <div style={{ color: '#64748b', fontSize: 10, marginTop: 1 }}>
+                      +{r.shock}{r.unit} → EPS {r.eps_impact >= 0 ? '+' : ''}₹{r.eps_impact}
+                    </div>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Micro factors */}
+      {micro.length > 0 && (
+        <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+          <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
+            Micro / Demand Factors
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 8 }}>
+            {micro.map((m: any, i: number) => {
+              const dc = DIR_CFG[m.direction as keyof typeof DIR_CFG] || DIR_CFG.neutral
+              const mc = MAG_COLOR[m.magnitude as keyof typeof MAG_COLOR] || '#64748b'
+              return (
+                <div key={i} style={{ background: '#0a1628', border: `1px solid #1e2d3d`, borderRadius: 7, padding: '10px 12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: dc.color, fontSize: 12, fontWeight: 600 }}>{dc.arrow} {m.name}</span>
+                    <span style={{ color: mc, fontSize: 10, background: `${mc}15`, border: `1px solid ${mc}30`, borderRadius: 4, padding: '1px 7px' }}>
+                      {m.magnitude?.toUpperCase()}
+                    </span>
+                  </div>
+                  {m.mechanism && <div style={{ color: '#64748b', fontSize: 11, lineHeight: 1.5, marginBottom: 4 }}>{m.mechanism}</div>}
+                  <div style={{ display: 'flex', gap: 12, fontSize: 10 }}>
+                    {m.lag && <span style={{ color: '#334155' }}>⏱ {m.lag}</span>}
+                    {m.proxy && <span style={{ color: '#334155' }}>📊 {m.proxy}</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        {/* Supply chain */}
+        {(upstream.length > 0 || downstream.length > 0) && (
+          <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+            <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
+              Supply Chain
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <div style={{ color: '#475569', fontSize: 10, marginBottom: 6 }}>⬆ UPSTREAM (suppliers)</div>
+                {upstream.map((u, i) => (
+                  <div key={i} style={{ color: '#94a3b8', fontSize: 11, marginBottom: 3 }}>• {u}</div>
+                ))}
+              </div>
+              <div>
+                <div style={{ color: '#475569', fontSize: 10, marginBottom: 6 }}>⬇ DOWNSTREAM (customers)</div>
+                {downstream.map((d, i) => (
+                  <div key={i} style={{ color: '#94a3b8', fontSize: 11, marginBottom: 3 }}>• {d}</div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Watchpoints */}
+        {watchpoints.length > 0 && (
+          <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: '12px 16px' }}>
+            <div style={{ fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
+              <Eye size={10} style={{ marginRight: 5, verticalAlign: 'middle' }}/>Key Watchpoints
+            </div>
+            {watchpoints.map((w, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
+                <span style={{ color: '#60a5fa', fontSize: 12, lineHeight: 1 }}>🔵</span>
+                <span style={{ color: '#94a3b8', fontSize: 12, lineHeight: 1.5 }}>{w}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          REAL EXTRACTED DATA (from screener + LLM extraction over PDFs)
+          ═══════════════════════════════════════════════════════════════════ */}
+      {intel && <ExtractedIntelligenceSections intel={intel}/>}
+    </div>
+  )
+}
+
+// ── Extracted Intelligence (real ₹ Cr from screener + LLM-extracted PDFs) ──
+// ── Style tokens — used throughout the extracted intelligence sections ──
+const SX = {
+  card:        { background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 10, padding: '18px 22px' } as const,
+  sectionHdr:  { fontSize: 13, color: '#cbd5e1',  fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: 0.8, marginBottom: 14, display: 'flex' as const, alignItems: 'center' as const, gap: 8 },
+  hdrCaption:  { color: '#475569', fontSize: 11, marginLeft: 8, fontWeight: 400, textTransform: 'none' as const },
+  colHdr:      { color: '#64748b', fontWeight: 600, fontSize: 11, textTransform: 'uppercase' as const, letterSpacing: 0.5, padding: '10px 14px' },
+  cellName:    { color: '#cbd5e1', fontSize: 14, padding: '11px 14px' },
+  cellNum:     { color: '#e2e8f0', fontSize: 14, padding: '11px 14px', fontFamily: 'monospace' as const, textAlign: 'right' as const, fontWeight: 500 },
+  cellPct:     { color: '#60a5fa', fontSize: 14, padding: '11px 14px', fontFamily: 'monospace' as const, textAlign: 'right' as const, fontWeight: 700 },
+  bullet:      { color: '#cbd5e1', fontSize: 13.5, lineHeight: 1.6, marginBottom: 7, paddingLeft: 18, position: 'relative' as const },
+  miniHdr:     { fontSize: 11, fontWeight: 700, marginBottom: 10, textTransform: 'uppercase' as const, letterSpacing: 0.6 },
+  badge:       { fontSize: 10, fontFamily: 'monospace' as const, borderRadius: 4, padding: '2px 7px', fontWeight: 600 },
+}
+
+function ExtractedIntelligenceSections({ intel }: { intel: any }) {
+  const bom: any[]        = intel.bom || []
+  const customers: any[]  = intel.customers || []
+  const segments: any[]   = intel.segments || []
+  const meta: Record<string, any[]> = intel.metadata || {}
+
+  if (bom.length === 0 && customers.length === 0 && segments.length === 0 && Object.keys(meta).length === 0) {
+    return null
+  }
+
+  const fmtCr = (v: number | null | undefined) => {
+    if (v == null || isNaN(v as number)) return '—'
+    if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)} Lac Cr`
+    if (Math.abs(v) >= 1000)   return `₹${(v / 1000).toFixed(1)}K Cr`
+    if (Math.abs(v) >= 1)      return `₹${v.toFixed(0)} Cr`
+    return `₹${v.toFixed(2)} Cr`
+  }
+  const SourceBadge = ({ src }: { src: string }) => {
+    const cfg: Record<string, [string, string]> = {
+      screener_derived:  ['#4ade80', '✓ screener'],
+      llm_annual_report: ['#60a5fa', 'AR'],
+      llm_inv_pres:      ['#a78bfa', 'IP'],
+      llm_concall:       ['#fbbf24', 'concall'],
+      local_inv_pres:    ['#94a3b8', 'IP*'],
+      local_concall:     ['#94a3b8', 'CC*'],
+      hardcoded:         ['#f97316', 'curated'],
+    }
+    const [c, lbl] = cfg[src] || ['#64748b', src || '—']
+    return <span style={{ color: c, background: `${c}15`, border: `1px solid ${c}40`, ...SX.badge }}>{lbl}</span>
+  }
+
+  // ── DEDUPE helpers — keep highest-confidence/first-seen per item ─────
+  const dedupeMeta = (items: any[], keyFn: (p: any) => string) => {
+    const seen = new Map<string, any>()
+    items.forEach(it => {
+      const p = it.content_parsed || {}
+      const k = keyFn(p).trim().toLowerCase()
+      if (!k) return
+      const existing = seen.get(k)
+      if (!existing || (it.confidence || 0) > (existing.confidence || 0)) {
+        seen.set(k, it)
+      }
+    })
+    return Array.from(seen.values())
+  }
+  const brands       = dedupeMeta(meta.products_brands || [], p => p.name || '')
+  const competitors  = dedupeMeta(meta.competitors    || [], p => p.name || '')
+  const subsidiaries = dedupeMeta(meta.subsidiaries   || [], p => p.name || '')
+  const marketShare  = dedupeMeta(meta.market_share   || [], p => `${p.segment}|${p.geography || ''}`)
+  const capacity     = dedupeMeta(meta.capacity       || [], p => p.what || '')
+  const capex        = dedupeMeta(meta.capex          || [], p => `${p.fiscal_year}|${p.amount_cr}|${p.purpose || ''}`)
+  const guidance     = dedupeMeta(meta.guidance       || [], p => `${p.metric}|${p.fiscal_year}`)
+  const orderBook    = dedupeMeta(meta.order_book     || [], p => `${p.fiscal_year}|${p.value_cr}|${p.segment || ''}`)
+  const rd           = dedupeMeta(meta.rd             || [], p => `${p.fiscal_year}|${p.amount_cr}`)
+  const macroSens    = dedupeMeta(meta.macro_sens     || [], p => `${p.factor}|${p.shock_unit}`)
+  const risks        = dedupeMeta(meta.risks          || [], p => p.description || '')
+  const hedging      = dedupeMeta(meta.hedging        || [], p => p.input || '')
+
+  // Group BoM by fiscal year (latest one only)
+  const bomByYear: Record<string, any[]> = {}
+  bom.forEach(r => { (bomByYear[r.fiscal_year] = bomByYear[r.fiscal_year] || []).push(r) })
+  const latestYear = Object.keys(bomByYear).sort().reverse()[0]
+  const latestRows = bomByYear[latestYear] || []
+
+  // Segments split by type
+  const bizSegments = segments.filter(s => s.segment_type === 'business')
+  const geoSegments = segments.filter(s => s.segment_type === 'geographic')
+
+  return (
+    <>
+      <div style={{ background: 'linear-gradient(90deg, rgba(74,222,128,0.10), rgba(96,165,250,0.10))', border: '1px solid rgba(74,222,128,0.30)', borderRadius: 10, padding: '12px 18px', fontSize: 13, color: '#4ade80', display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+        <CheckCircle2 size={16}/> Trader Intelligence — extracted from screener.in financials + company disclosures
+      </div>
+
+      {/* ── COST STRUCTURE / BoM (real ₹ Cr) ────────────────────────────── */}
+      {latestRows.length > 0 && (
+        <div style={SX.card}>
+          <div style={SX.sectionHdr}>
+            💰 Cost Structure — {latestYear}
+            <span style={SX.hdrCaption}>(real ₹ Cr from financials)</span>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #1e2d3d', background: '#0a1628' }}>
+                <th style={{ ...SX.colHdr, textAlign: 'left' }}>Item</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>₹ Crore</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>% of Total</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {latestRows.sort((a: any, b: any) => (b.pct_cogs || 0) - (a.pct_cogs || 0)).map((r: any, i: number) => {
+                const pct = r.pct_cogs ?? 0
+                return (
+                  <tr key={i} style={{ borderBottom: '1px solid #0f1923' }}>
+                    <td style={SX.cellName}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span>{r.item_name}</span>
+                      </div>
+                      {/* Inline bar */}
+                      <div style={{ height: 4, background: '#1e2d3d', borderRadius: 2, marginTop: 5, width: '85%' }}>
+                        <div style={{ height: '100%', width: `${Math.min(100, pct)}%`, background: 'linear-gradient(90deg, #60a5fa, #3b82f6)', borderRadius: 2 }}/>
+                      </div>
+                    </td>
+                    <td style={SX.cellNum}>{fmtCr(r.amount_cr)}</td>
+                    <td style={SX.cellPct}>{r.pct_cogs != null ? `${r.pct_cogs.toFixed(1)}%` : '—'}</td>
+                    <td style={{ ...SX.cellNum, color: 'inherit' }}><SourceBadge src={r.source}/></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ── BUSINESS / GEOGRAPHIC SEGMENTS ──────────────────────────────── */}
+      {(bizSegments.length > 0 || geoSegments.length > 0) && (
+        <div style={{ display: 'grid', gridTemplateColumns: bizSegments.length && geoSegments.length ? '1fr 1fr' : '1fr', gap: 16 }}>
+          {bizSegments.length > 0 && (
+            <div style={SX.card}>
+              <div style={SX.sectionHdr}>🏭 Business Segments</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #1e2d3d', background: '#0a1628' }}>
+                    <th style={{ ...SX.colHdr, textAlign: 'left' }}>Segment</th>
+                    <th style={{ ...SX.colHdr, textAlign: 'right' }}>₹ Cr</th>
+                    <th style={{ ...SX.colHdr, textAlign: 'right' }}>%</th>
+                    <th style={{ ...SX.colHdr, textAlign: 'right' }}>FY</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bizSegments.slice(0, 10).map((s: any, i: number) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #0f1923' }} title={s.raw_quote}>
+                      <td style={SX.cellName}>{s.segment_name}</td>
+                      <td style={SX.cellNum}>{fmtCr(s.revenue_cr)}</td>
+                      <td style={SX.cellPct}>{s.pct_revenue != null ? `${s.pct_revenue}%` : '—'}</td>
+                      <td style={{ ...SX.cellNum, color: '#475569', fontSize: 12 }}>{s.fiscal_year}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {geoSegments.length > 0 && (
+            <div style={SX.card}>
+              <div style={SX.sectionHdr}>🌍 Geographic Revenue</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #1e2d3d', background: '#0a1628' }}>
+                    <th style={{ ...SX.colHdr, textAlign: 'left' }}>Region</th>
+                    <th style={{ ...SX.colHdr, textAlign: 'right' }}>₹ Cr</th>
+                    <th style={{ ...SX.colHdr, textAlign: 'right' }}>%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {geoSegments.slice(0, 8).map((s: any, i: number) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #0f1923' }} title={s.raw_quote}>
+                      <td style={SX.cellName}>{s.segment_name}</td>
+                      <td style={SX.cellNum}>{fmtCr(s.revenue_cr)}</td>
+                      <td style={SX.cellPct}>{s.pct_revenue != null ? `${s.pct_revenue}%` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── CUSTOMER CONCENTRATION ──────────────────────────────────────── */}
+      {customers.length > 0 && (
+        <div style={SX.card}>
+          <div style={SX.sectionHdr}>
+            👥 Customers / Clients
+            <span style={SX.hdrCaption}>(extracted from disclosures)</span>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #1e2d3d', background: '#0a1628' }}>
+                <th style={{ ...SX.colHdr, textAlign: 'left' }}>Customer</th>
+                <th style={{ ...SX.colHdr, textAlign: 'left' }}>Geography</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>₹ Cr</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>% Rev</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>FY</th>
+                <th style={{ ...SX.colHdr, textAlign: 'right' }}>Src</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customers.slice(0, 12).map((cu: any, i: number) => (
+                <tr key={i} style={{ borderBottom: '1px solid #0f1923' }} title={cu.raw_quote}>
+                  <td style={SX.cellName}>
+                    {cu.is_aggregate ? <span style={{ background: '#1e2d3d', borderRadius: 3, padding: '2px 7px', fontSize: 10, marginRight: 7, color: '#94a3b8', fontWeight: 600 }}>AGG</span> : null}
+                    {cu.customer_name}
+                  </td>
+                  <td style={{ ...SX.cellName, color: '#94a3b8', fontSize: 13 }}>{cu.geography || '—'}</td>
+                  <td style={SX.cellNum}>{fmtCr(cu.revenue_cr)}</td>
+                  <td style={SX.cellPct}>{cu.pct_revenue != null ? `${cu.pct_revenue}%` : '—'}</td>
+                  <td style={{ ...SX.cellNum, color: '#475569', fontSize: 12 }}>{cu.fiscal_year}</td>
+                  <td style={{ ...SX.cellNum }}><SourceBadge src={cu.source}/></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ── METADATA: Outlook + Demand drivers + Catalysts ──────────────── */}
+      {(meta.outlook || meta.demand_drivers || meta.key_catalysts) && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+          {meta.outlook && meta.outlook[0] && (
+            <div style={{ background: 'linear-gradient(160deg, rgba(96,165,250,0.10), rgba(96,165,250,0.03))', border: '1px solid rgba(96,165,250,0.30)', borderRadius: 10, padding: '16px 18px' }}>
+              <div style={{ ...SX.miniHdr, color: '#60a5fa' }}>📋 Mgmt Outlook</div>
+              <div style={{ color: '#e2e8f0', fontSize: 13.5, lineHeight: 1.65 }}>{meta.outlook[0].content}</div>
+            </div>
+          )}
+          {meta.demand_drivers && meta.demand_drivers[0] && (
+            <div style={{ background: 'linear-gradient(160deg, rgba(74,222,128,0.10), rgba(74,222,128,0.03))', border: '1px solid rgba(74,222,128,0.30)', borderRadius: 10, padding: '16px 18px' }}>
+              <div style={{ ...SX.miniHdr, color: '#4ade80' }}>📈 Demand Drivers</div>
+              {(meta.demand_drivers[0].content_parsed || []).map((d: string, i: number) => (
+                <div key={i} style={SX.bullet}>
+                  <span style={{ position: 'absolute', left: 0, color: '#4ade80', fontWeight: 700 }}>▸</span>{d}
+                </div>
+              ))}
+            </div>
+          )}
+          {meta.key_catalysts && meta.key_catalysts[0] && (
+            <div style={{ background: 'linear-gradient(160deg, rgba(251,191,36,0.10), rgba(251,191,36,0.03))', border: '1px solid rgba(251,191,36,0.30)', borderRadius: 10, padding: '16px 18px' }}>
+              <div style={{ ...SX.miniHdr, color: '#fbbf24' }}>⭐ Key Catalysts</div>
+              {(meta.key_catalysts[0].content_parsed || []).map((d: string, i: number) => (
+                <div key={i} style={SX.bullet}>
+                  <span style={{ position: 'absolute', left: 0, color: '#fbbf24' }}>★</span>{d}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── METADATA: Capacity / Capex / Guidance / Order book ──────────── */}
+      {(capacity.length || capex.length || guidance.length || orderBook.length || rd.length) > 0 && (
+        <div style={SX.card}>
+          <div style={SX.sectionHdr}>🚀 Forward-Looking</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
+            {[
+              { cat: 'guidance',   items: guidance,  label: '📊 Guidance',          color: '#60a5fa' },
+              { cat: 'capex',      items: capex,     label: '💼 Capex Plans',       color: '#a78bfa' },
+              { cat: 'capacity',   items: capacity,  label: '🏗️ Capacity Expansion', color: '#fbbf24' },
+              { cat: 'order_book', items: orderBook, label: '📦 Order Book',        color: '#4ade80' },
+              { cat: 'rd',         items: rd,        label: '🔬 R&D Spend',         color: '#f97316' },
+            ].map(({ cat, items, label, color }) => {
+              if (items.length === 0) return null
+              return (
+                <div key={cat} style={{ background: '#0a1628', border: `1px solid ${color}30`, borderRadius: 8, padding: '14px 16px' }}>
+                  <div style={{ ...SX.miniHdr, color }}>{label}</div>
+                  {items.slice(0, 6).map((it: any, i: number) => {
+                    const p = it.content_parsed || {}
+                    return (
+                      <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 7, lineHeight: 1.5 }} title={it.raw_quote}>
+                        {cat === 'guidance'   && <span><strong style={{ color: '#e2e8f0' }}>{p.metric}:</strong> <span style={{ color }}>{p.value}</span> <span style={{ color: '#475569', fontSize: 11 }}>({p.fiscal_year})</span></span>}
+                        {cat === 'capex'      && <span><strong style={{ color }}>{fmtCr(p.amount_cr)}</strong> {p.fiscal_year ? <span style={{ color: '#475569' }}>({p.fiscal_year})</span> : ''} {p.purpose ? <span style={{ color: '#94a3b8' }}>— {p.purpose}</span> : ''}</span>}
+                        {cat === 'capacity'   && <span><strong style={{ color: '#e2e8f0' }}>{p.what}</strong>{p.from_to ? <span style={{ color }}>: {p.from_to}</span> : ''}{p.completion ? <span style={{ color: '#94a3b8' }}> · {p.completion}</span> : ''}{p.utilization_pct ? <span style={{ color }}> · {p.utilization_pct}%</span> : ''}</span>}
+                        {cat === 'order_book' && <span><strong style={{ color }}>{p.value_cr ? fmtCr(p.value_cr) : '—'}</strong> {p.book_to_bill ? <span style={{ color: '#94a3b8' }}>(book-to-bill {p.book_to_bill})</span> : ''} {p.segment ? <span style={{ color: '#475569' }}>· {p.segment}</span> : ''}</span>}
+                        {cat === 'rd'         && <span><strong style={{ color }}>{p.amount_cr ? fmtCr(p.amount_cr) : '—'}</strong> {p.pct_revenue ? <span style={{ color: '#94a3b8' }}>({p.pct_revenue}% rev)</span> : ''} {p.focus ? <span style={{ color: '#94a3b8' }}>— {p.focus}</span> : ''}</span>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── METADATA: Market share + Competitors + Subsidiaries + Brands ─ */}
+      {(brands.length || competitors.length || subsidiaries.length || marketShare.length) > 0 && (
+        <div style={SX.card}>
+          <div style={SX.sectionHdr}>🎯 Competitive Position</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+            {brands.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(167,139,250,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#a78bfa' }}>🏷️ Brands / Products</div>
+                {brands.slice(0, 10).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 6, lineHeight: 1.45 }} title={it.raw_quote}>
+                    <span style={{ color: '#a78bfa', marginRight: 6 }}>•</span>
+                    <strong style={{ color: '#e2e8f0' }}>{p.name}</strong>
+                    {p.market_share_pct != null ? <span style={{ color: '#a78bfa' }}> · {p.market_share_pct}% share</span> : null}
+                    {p.rank ? <span style={{ color: '#fbbf24', fontWeight: 600 }}> (#{p.rank})</span> : null}
+                    {p.category && !p.rank ? <span style={{ color: '#475569', fontSize: 11 }}> · {p.category}</span> : null}
+                  </div>
+                })}
+              </div>
+            )}
+            {marketShare.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(251,191,36,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#fbbf24' }}>📊 Market Share</div>
+                {marketShare.slice(0, 10).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 6 }} title={it.raw_quote}>
+                    <span style={{ color: '#fbbf24', marginRight: 6 }}>•</span>
+                    <strong>{p.segment}</strong>
+                    {p.share_pct ? <span style={{ color: '#fbbf24' }}> · {p.share_pct}%</span> : ''}
+                    {p.rank ? <span style={{ color: '#fbbf24', fontWeight: 600 }}> (#{p.rank})</span> : ''}
+                    {p.geography ? <span style={{ color: '#475569', fontSize: 11 }}> · {p.geography}</span> : ''}
+                  </div>
+                })}
+              </div>
+            )}
+            {competitors.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(248,113,113,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#f87171' }}>⚔️ Competitors</div>
+                {competitors.slice(0, 10).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 6, lineHeight: 1.45 }} title={it.raw_quote}>
+                    <span style={{ color: '#f87171', marginRight: 6 }}>•</span>
+                    <strong style={{ color: '#e2e8f0' }}>{p.name}</strong>
+                    {p.context ? <span style={{ color: '#94a3b8' }}> — {p.context}</span> : ''}
+                  </div>
+                })}
+              </div>
+            )}
+            {subsidiaries.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(74,222,128,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#4ade80' }}>🏢 Subsidiaries / JVs</div>
+                {subsidiaries.slice(0, 10).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 7, lineHeight: 1.5 }} title={it.raw_quote}>
+                    <span style={{ color: '#4ade80', marginRight: 6 }}>•</span>
+                    <strong style={{ color: '#e2e8f0' }}>{p.name}</strong>
+                    {p.ownership_pct ? <span style={{ color: '#4ade80' }}> ({p.ownership_pct}%)</span> : ''}
+                    {p.business ? <div style={{ color: '#94a3b8', fontSize: 12, marginLeft: 14, marginTop: 3, lineHeight: 1.4 }}>{p.business.substring(0, 100)}{p.business.length > 100 ? '…' : ''}</div> : ''}
+                  </div>
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── METADATA: Risks + Macro Sensitivities ───────────────────────── */}
+      {(risks.length || macroSens.length || hedging.length) > 0 && (
+        <div style={SX.card}>
+          <div style={SX.sectionHdr}>⚠️ Risks &amp; Sensitivities</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14 }}>
+            {macroSens.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(251,191,36,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#fbbf24' }}>📐 Macro Sensitivities (Mgmt-Disclosed)</div>
+                {macroSens.slice(0, 8).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 7, lineHeight: 1.5 }} title={it.raw_quote}>
+                    <span style={{ color: '#fbbf24', marginRight: 6 }}>•</span>
+                    <strong style={{ color: '#e2e8f0' }}>{p.factor}</strong>:
+                    <span style={{ color: '#94a3b8' }}> {p.shock_unit}</span>
+                    <span style={{ color: '#fbbf24' }}> → </span>
+                    <span style={{ color: '#fbbf24', fontWeight: 700 }}>{p.impact_value}</span>
+                    <span style={{ color: '#475569', fontSize: 11 }}> {p.impact_metric}</span>
+                  </div>
+                })}
+              </div>
+            )}
+            {risks.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(248,113,113,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#f87171' }}>🚨 Key Risks</div>
+                {risks.slice(0, 10).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  const sevColor = p.severity === 'high' ? '#f87171' : p.severity === 'medium' ? '#fbbf24' : '#4ade80'
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 9, lineHeight: 1.5 }} title={it.raw_quote}>
+                    <span style={{ color: sevColor, fontSize: 10, background: `${sevColor}15`, border: `1px solid ${sevColor}40`, borderRadius: 4, padding: '2px 7px', marginRight: 7, fontWeight: 700 }}>{p.severity?.toUpperCase() || 'INFO'}</span>
+                    <span style={{ color: '#a78bfa', fontSize: 11, marginRight: 7 }}>{p.category}</span>
+                    <div style={{ color: '#cbd5e1', marginTop: 3, marginLeft: 2 }}>{p.description}</div>
+                  </div>
+                })}
+              </div>
+            )}
+            {hedging.length > 0 && (
+              <div style={{ background: '#0a1628', border: '1px solid rgba(96,165,250,0.30)', borderRadius: 8, padding: '14px 16px' }}>
+                <div style={{ ...SX.miniHdr, color: '#60a5fa' }}>🛡️ Hedging Policy</div>
+                {hedging.slice(0, 8).map((it: any, i: number) => {
+                  const p = it.content_parsed || {}
+                  return <div key={i} style={{ color: '#cbd5e1', fontSize: 13, marginBottom: 7 }} title={it.raw_quote}>
+                    <span style={{ color: '#60a5fa', marginRight: 6 }}>•</span>
+                    <strong style={{ color: '#e2e8f0' }}>{p.input}</strong>
+                    {p.pct_hedged ? <span style={{ color: '#60a5fa' }}> · {p.pct_hedged}% hedged</span> : ''}
+                    {p.instrument ? <span style={{ color: '#94a3b8' }}> via {p.instrument}</span> : ''}
+                    {p.horizon ? <span style={{ color: '#475569', fontSize: 11 }}> · {p.horizon}</span> : ''}
+                  </div>
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+
+// ── Fundamentals tab ──────────────────────────────────────────────────────────
+function FundamentalsTab({ symbol }: { symbol: string }) {
+  const [subTab, setSubTab] = useState<'pl'|'bs'|'cf'|'quarterly'|'shareholding'>('pl')
+
+  const { data: payload, isLoading, error } = useQuery({
+    queryKey: ['screener', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/screener`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+
+  if (isLoading) return (
+    <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+      <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }}/>
+      <div style={{ marginTop: 8, fontSize: 12 }}>Loading screener.in financials…</div>
+    </div>
+  )
+  if (error || !payload) return (
+    <div style={{ color: '#f87171', padding: 20, textAlign: 'center' }}>
+      Screener data not yet loaded for {symbol}. Run the bulk screener fetch from the Scraper page,
+      or trigger it via <code style={{ color: '#fbbf24' }}>POST /api/company/scrape/screener/start</code>.
+    </div>
+  )
+
+  const data = payload.data || {}
+  const updated: string = payload.updated || ''
+  const years: string[] = data.years || []
+  const pl: Record<string, (number|null)[]>  = data.pl || {}
+  const bs: Record<string, (number|null)[]>  = data.bs || {}
+  const cf: Record<string, (number|null)[]>  = data.cf || {}
+  const ttm                                  = data.ttm || {}
+  const liveStats: Record<string,string>     = data.live_stats || {}
+  const insights                             = data.insights || { pros: [], cons: [] }
+  const sh                                   = data.shareholding || { periods: [], promoters: [], fii: [], dii: [], public: [] }
+  const qtr                                  = data.quarterly || { periods: [], revenue: [], ebitda: [], net_income: [], interest: [], depreciation: [] }
+
+  // ── helpers ─────────────────────────────────────────────────────────────
+  const fmtCr = (v: number | null | undefined) => {
+    if (v == null || isNaN(v as number)) return '—'
+    if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)} Lac Cr`
+    if (Math.abs(v) >= 1000)   return `₹${(v / 1000).toFixed(1)}K Cr`
+    if (Math.abs(v) >= 100)    return `₹${v.toFixed(0)} Cr`
+    return `₹${v.toFixed(1)} Cr`
+  }
+
+  // ── Live stats KPI strip (from screener.in top-ratios block) ────────────
+  const kpiOrder = ['Current Price','Market Cap','Stock P/E','Book Value','ROCE','ROE','Dividend Yield','Face Value','High / Low']
+  const kpis = kpiOrder
+    .filter(k => liveStats[k])
+    .map(k => ({ label: k, value: liveStats[k] }))
+
+  // ── Sub-tabs ───────────────────────────────────────────────────────────
+  const SUB_TABS: { id: typeof subTab; label: string }[] = [
+    { id: 'pl',           label: 'P&L (Granular)' },
+    { id: 'quarterly',    label: 'Quarterly' },
+    { id: 'bs',           label: 'Balance Sheet' },
+    { id: 'cf',           label: 'Cash Flow' },
+    { id: 'shareholding', label: 'Shareholding' },
+  ]
+
+  // ── Row definitions match keys from financial_service.py screener parser ─
+  const plRows: { label: string; key: string; bold?: boolean; indent?: boolean }[] = [
+    { label: 'Revenue',                   key: 'revenue', bold: true },
+    { label: '  Raw Material Cost',       key: 'raw_material_cost', indent: true },
+    { label: '  Change in Inventory',     key: 'change_in_inventory', indent: true },
+    { label: '  Power & Fuel',            key: 'power_and_fuel', indent: true },
+    { label: '  Other Mfg Expenses',      key: 'other_mfr_exp', indent: true },
+    { label: '  Employee Cost',           key: 'employee_cost', indent: true },
+    { label: '  Selling & Admin',         key: 'selling_and_admin', indent: true },
+    { label: '  Other Expenses',          key: 'other_expenses', indent: true },
+    { label: 'EBITDA',                    key: 'ebitda', bold: true },
+    { label: 'Other Income',              key: 'other_income' },
+    { label: 'Depreciation',              key: 'depreciation' },
+    { label: 'Interest',                  key: 'interest' },
+    { label: 'Profit Before Tax',         key: 'pretax_income', bold: true },
+    { label: 'Net Profit',                key: 'net_income', bold: true },
+    { label: 'Dividend Amount',           key: 'dividend_amount' },
+  ]
+
+  const bsRows: { label: string; key: string; bold?: boolean }[] = [
+    { label: 'EQUITY & LIABILITIES',         key: '_h1' },
+    { label: 'Equity Share Capital',         key: 'equity_share_capital' },
+    { label: 'Reserves',                     key: 'reserves' },
+    { label: 'Borrowings',                   key: 'borrowings' },
+    { label: 'Other Liabilities',            key: 'other_liabilities' },
+    { label: 'Total Liabilities',            key: 'total_liabilities', bold: true },
+    { label: 'ASSETS',                       key: '_h2' },
+    { label: 'Net Block (Fixed Assets)',     key: 'fixed_assets' },
+    { label: 'Capital Work in Progress',     key: 'cwip' },
+    { label: 'Investments',                  key: 'investments' },
+    { label: 'Trade Receivables',            key: 'trade_receivables' },
+    { label: 'Inventories',                  key: 'inventories' },
+    { label: 'Cash & Bank',                  key: 'cash' },
+    { label: 'Other Non-current Assets',     key: 'other_nc_assets' },
+    { label: 'Total Assets',                 key: 'total_assets', bold: true },
+  ]
+
+  const cfRows: { label: string; key: string; bold?: boolean }[] = [
+    { label: 'Operating Cash Flow', key: 'operating_cf', bold: true },
+    { label: 'Investing Cash Flow', key: 'investing_cf' },
+    { label: 'Financing Cash Flow', key: 'financing_cf' },
+  ]
+
+  // ── Generic table renderer ──────────────────────────────────────────────
+  const renderTable = (rows: { label: string; key: string; bold?: boolean; indent?: boolean }[], src: Record<string, (number|null)[]>) => (
+    <div style={{ overflowX: 'auto', background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <thead>
+          <tr style={{ background: '#0a1628', borderBottom: '1px solid #1e2d3d' }}>
+            <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748b', fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, position: 'sticky', left: 0, background: '#0a1628', borderRight: '1px solid #1e2d3d' }}>Metric</th>
+            {years.map(y => (
+              <th key={y} style={{ padding: '10px 14px', textAlign: 'right', color: '#60a5fa', fontWeight: 600, fontSize: 11, minWidth: 95 }}>{y}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, idx) => {
+            // Section headers
+            if (row.key.startsWith('_h')) {
+              return (
+                <tr key={row.key}>
+                  <td colSpan={years.length + 1} style={{ padding: '8px 14px', color: '#475569', fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, background: '#0a1628', borderTop: idx > 0 ? '1px solid #1e2d3d' : 'none' }}>
+                    {row.label}
+                  </td>
+                </tr>
+              )
+            }
+            const vals: (number | null)[] = src[row.key] || []
+            const hasData = vals.some(v => v != null)
+            if (!hasData) return null
+            return (
+              <tr key={row.key} style={{ borderBottom: '1px solid #0f1923', background: row.bold ? 'rgba(96,165,250,0.04)' : 'transparent' }}>
+                <td style={{
+                  padding: '7px 14px',
+                  color: row.bold ? '#cbd5e1' : '#94a3b8',
+                  fontWeight: row.bold ? 600 : 400,
+                  borderRight: '1px solid #1e2d3d',
+                  position: 'sticky', left: 0,
+                  background: row.bold ? 'rgba(96,165,250,0.04)' : '#060d1a',
+                  paddingLeft: row.indent ? 26 : 14,
+                  fontSize: row.indent ? 11.5 : 12.5,
+                }}>{row.label.trim()}</td>
+                {years.map((_, i) => {
+                  const v = vals[i]
+                  const prev = vals[i + 1]
+                  const pct = v != null && prev != null && prev !== 0 ? ((v - prev) / Math.abs(prev)) * 100 : undefined
+                  const up = pct !== undefined && pct >= 0
+                  return (
+                    <td key={i} style={{ padding: '7px 14px', textAlign: 'right', color: row.bold ? '#e2e8f0' : '#cbd5e1', fontWeight: row.bold ? 600 : 400, fontFamily: 'monospace', fontSize: row.indent ? 11 : 12 }}>
+                      {fmtCr(v)}
+                      {pct !== undefined && Math.abs(pct) > 0.5 && (
+                        <span style={{ color: up ? '#4ade80' : '#f87171', fontSize: 9, marginLeft: 5 }}>
+                          {up ? '▲' : '▼'}{Math.abs(pct).toFixed(0)}%
+                        </span>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+
+  // ── Quarterly table — uses qtr.periods + qtr arrays ─────────────────────
+  const renderQuarterly = () => {
+    const periods: string[] = qtr.periods || []
+    const qRows = [
+      { label: 'Revenue (Sales)', key: 'revenue', bold: true },
+      { label: 'EBITDA',          key: 'ebitda', bold: true },
+      { label: 'Net Profit',      key: 'net_income', bold: true },
+      { label: 'Interest',        key: 'interest' },
+      { label: 'Depreciation',    key: 'depreciation' },
+    ]
+    return (
+      <div style={{ overflowX: 'auto', background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <thead>
+            <tr style={{ background: '#0a1628', borderBottom: '1px solid #1e2d3d' }}>
+              <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748b', fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, borderRight: '1px solid #1e2d3d' }}>Metric</th>
+              {periods.map(p => (
+                <th key={p} style={{ padding: '10px 12px', textAlign: 'right', color: '#60a5fa', fontWeight: 600, fontSize: 11, minWidth: 80 }}>{p}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {qRows.map(row => {
+              const vals: (number | null)[] = (qtr[row.key] || []) as (number|null)[]
+              return (
+                <tr key={row.key} style={{ borderBottom: '1px solid #0f1923', background: row.bold ? 'rgba(96,165,250,0.04)' : 'transparent' }}>
+                  <td style={{ padding: '7px 14px', color: row.bold ? '#cbd5e1' : '#94a3b8', fontWeight: row.bold ? 600 : 400, borderRight: '1px solid #1e2d3d' }}>{row.label}</td>
+                  {periods.map((_, i) => {
+                    const v = vals[i]
+                    const prev = vals[i + 1]
+                    const pct = v != null && prev != null && prev !== 0 ? ((v - prev) / Math.abs(prev)) * 100 : undefined
+                    const up = pct !== undefined && pct >= 0
+                    return (
+                      <td key={i} style={{ padding: '7px 12px', textAlign: 'right', color: '#cbd5e1', fontFamily: 'monospace', fontSize: 11.5 }}>
+                        {fmtCr(v)}
+                        {pct !== undefined && Math.abs(pct) > 0.5 && (
+                          <span style={{ color: up ? '#4ade80' : '#f87171', fontSize: 9, marginLeft: 4 }}>
+                            {up ? '▲' : '▼'}{Math.abs(pct).toFixed(0)}%
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  // ── Shareholding stacked bars ───────────────────────────────────────────
+  const renderShareholding = () => {
+    const periods: string[] = sh.periods || []
+    if (periods.length === 0) return <div style={{ color: '#475569', padding: 20, textAlign: 'center' }}>No shareholding data.</div>
+
+    const series = [
+      { label: 'Promoters', vals: sh.promoters || [], color: '#3b82f6' },
+      { label: 'FII',       vals: sh.fii       || [], color: '#10b981' },
+      { label: 'DII',       vals: sh.dii       || [], color: '#a855f7' },
+      { label: 'Public',    vals: sh.public    || [], color: '#f59e0b' },
+    ]
+
+    return (
+      <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 8, padding: 16 }}>
+        {/* Stacked bars */}
+        <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 220, marginBottom: 16 }}>
+          {periods.map((p, i) => (
+            <div key={p} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              <div style={{ width: '100%', height: 200, display: 'flex', flexDirection: 'column-reverse', borderRadius: 4, overflow: 'hidden' }}>
+                {series.map(s => {
+                  const v = s.vals[i] || 0
+                  return (
+                    <div key={s.label} title={`${s.label}: ${v}%`} style={{ height: `${v}%`, background: s.color, borderTop: '1px solid #060d1a' }}/>
+                  )
+                })}
+              </div>
+              <div style={{ color: '#64748b', fontSize: 10, transform: 'rotate(-30deg)', whiteSpace: 'nowrap' }}>{p}</div>
+            </div>
+          ))}
+        </div>
+        {/* Legend + numbers */}
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginTop: 24 }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid #1e2d3d' }}>
+              <th style={{ padding: '8px 12px', textAlign: 'left', color: '#64748b', fontWeight: 500 }}>Holder</th>
+              {periods.map(p => <th key={p} style={{ padding: '8px 12px', textAlign: 'right', color: '#60a5fa', fontWeight: 500, fontSize: 10 }}>{p}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {series.map(s => (
+              <tr key={s.label} style={{ borderBottom: '1px solid #0f1923' }}>
+                <td style={{ padding: '7px 12px', color: '#cbd5e1' }}>
+                  <span style={{ display: 'inline-block', width: 10, height: 10, background: s.color, borderRadius: 2, marginRight: 8, verticalAlign: 'middle' }}/>
+                  {s.label}
+                </td>
+                {periods.map((_, i) => (
+                  <td key={i} style={{ padding: '7px 12px', textAlign: 'right', color: '#e2e8f0', fontFamily: 'monospace' }}>
+                    {s.vals[i] != null ? `${(s.vals[i] as number).toFixed(2)}%` : '—'}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Source line */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, color: '#475569' }}>
+        <span>Source: <strong style={{ color: '#94a3b8' }}>{data.source || 'screener.in'}</strong></span>
+        {updated && <span>Updated: {new Date(updated).toLocaleString()}</span>}
+      </div>
+
+      {/* Live stats KPI strip */}
+      {kpis.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
+          {kpis.map(k => (
+            <div key={k.label} style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 6, padding: '8px 12px' }}>
+              <div style={{ color: '#475569', fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 3 }}>{k.label}</div>
+              <div style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 700, fontFamily: 'monospace' }}>{k.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* TTM strip */}
+      {(ttm.revenue || ttm.net_income || ttm.ebitda) && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          {[
+            { label: 'TTM Revenue', value: ttm.revenue,    color: '#60a5fa' },
+            { label: 'TTM EBITDA',  value: ttm.ebitda,     color: '#a855f7' },
+            { label: 'TTM Net Profit', value: ttm.net_income, color: '#4ade80' },
+          ].map(t => (
+            <div key={t.label} style={{ background: '#0a1628', border: `1px solid ${t.color}30`, borderRadius: 6, padding: '10px 14px' }}>
+              <div style={{ color: t.color, fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>{t.label}</div>
+              <div style={{ color: '#e2e8f0', fontSize: 16, fontWeight: 700, fontFamily: 'monospace' }}>{fmtCr(t.value)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Insights pros/cons */}
+      {(insights.pros?.length || insights.cons?.length) && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ background: 'rgba(34,197,94,0.05)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: 8, padding: 12 }}>
+            <div style={{ color: '#4ade80', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>✓ Pros</div>
+            {(insights.pros || []).slice(0,8).map((p: string, i: number) => (
+              <div key={i} style={{ color: '#cbd5e1', fontSize: 11.5, lineHeight: 1.5, marginBottom: 5, paddingLeft: 12, position: 'relative' }}>
+                <span style={{ position: 'absolute', left: 0, color: '#4ade80' }}>•</span>{p}
+              </div>
+            ))}
+            {(insights.pros || []).length === 0 && <div style={{ color: '#475569', fontSize: 11 }}>None listed</div>}
+          </div>
+          <div style={{ background: 'rgba(248,113,113,0.05)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: 8, padding: 12 }}>
+            <div style={{ color: '#f87171', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>⚠ Cons</div>
+            {(insights.cons || []).slice(0,8).map((c: string, i: number) => (
+              <div key={i} style={{ color: '#cbd5e1', fontSize: 11.5, lineHeight: 1.5, marginBottom: 5, paddingLeft: 12, position: 'relative' }}>
+                <span style={{ position: 'absolute', left: 0, color: '#f87171' }}>•</span>{c}
+              </div>
+            ))}
+            {(insights.cons || []).length === 0 && <div style={{ color: '#475569', fontSize: 11 }}>None listed</div>}
+          </div>
+        </div>
+      )}
+
+      {/* Sub-tabs */}
+      <div style={{ display: 'flex', gap: 2, background: '#060d1a', borderRadius: 6, padding: 3, width: 'fit-content', border: '1px solid #1e2d3d' }}>
+        {SUB_TABS.map(t => (
+          <button key={t.id} onClick={() => setSubTab(t.id)} style={{
+            background: subTab === t.id ? '#1e3a5f' : 'transparent',
+            border: 'none', color: subTab === t.id ? '#60a5fa' : '#64748b',
+            borderRadius: 4, padding: '6px 14px', cursor: 'pointer', fontSize: 12,
+            fontWeight: subTab === t.id ? 600 : 400,
+          }}>{t.label}</button>
+        ))}
+      </div>
+
+      {subTab === 'pl'           && renderTable(plRows, pl)}
+      {subTab === 'bs'           && renderTable(bsRows, bs)}
+      {subTab === 'cf'           && renderTable(cfRows, cf)}
+      {subTab === 'quarterly'    && renderQuarterly()}
+      {subTab === 'shareholding' && renderShareholding()}
+    </div>
+  )
+}
+
+// ── Macro Impact tab ───────────────────────────────────────────────────────────
+function MacroImpactTab({ symbol }: { symbol: string }) {
+  const [factors, setFactors] = useState({
+    crude_oil:     0,
+    usd_inr:       0,
+    natural_gas:   0,
+    gold:          0,
+    interest_rate: 0,
+    steel_hrc:     0,
+    aluminum:      0,
+  })
+  const [scenarioMode, setScenarioMode] = useState<'immediate'|'steady_state'>('immediate')
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      axios.post(`${API}/api/fundamental/${symbol}/impact`, {
+        factor_changes: factors,
+        scenario_mode: scenarioMode,
+      }).then(r => r.data),
+  })
+
+  const FACTOR_LABELS: Record<string, string> = {
+    crude_oil:     'Crude Oil %',
+    usd_inr:       'USD/INR %',
+    natural_gas:   'Natural Gas %',
+    gold:          'Gold %',
+    interest_rate: 'Interest Rate (bps)',
+    steel_hrc:     'Steel HRC %',
+    aluminum:      'Aluminum %',
+  }
+
+  const impact = mutation.data
+
+  const kpis = impact ? [
+    { label: 'Revenue Impact',  value: impact.total_impact?.revenue_cr,  unit: '₹ Cr' },
+    { label: 'EBITDA Impact',   value: impact.total_impact?.ebitda_cr,   unit: '₹ Cr' },
+    { label: 'PAT Impact',      value: impact.total_impact?.pat_cr,      unit: '₹ Cr' },
+    { label: 'EPS Change',      value: impact.total_impact?.eps_change,  unit: '₹' },
+  ] : []
+
+  return (
+    <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+      {/* Left: factor sliders */}
+      <div style={{ flex: '0 0 300px', minWidth: 240 }}>
+        <div style={{ color: '#94a3b8', fontSize: 12, fontWeight: 600, marginBottom: 12 }}>Factor Changes</div>
+
+        {/* Scenario mode */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+          {(['immediate', 'steady_state'] as const).map(m => (
+            <button key={m} onClick={() => setScenarioMode(m)} style={{
+              background: scenarioMode === m ? '#1e3a5f' : '#060d1a',
+              border: `1px solid ${scenarioMode === m ? '#3b82f6' : '#1e2d3d'}`,
+              color: scenarioMode === m ? '#60a5fa' : '#64748b',
+              borderRadius: 4, padding: '4px 10px', cursor: 'pointer', fontSize: 11
+            }}>{m === 'immediate' ? 'Immediate' : 'Steady State'}</button>
+          ))}
+        </div>
+
+        {Object.entries(factors).map(([key, val]) => (
+          <div key={key} style={{ marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+              <span style={{ color: '#94a3b8', fontSize: 11 }}>{FACTOR_LABELS[key]}</span>
+              <span style={{ color: '#60a5fa', fontSize: 12, fontWeight: 600 }}>
+                {val > 0 ? '+' : ''}{val}{key === 'interest_rate' ? ' bps' : '%'}
+              </span>
+            </div>
+            <input
+              type="range" min={-50} max={50} step={1}
+              value={val}
+              onChange={e => setFactors(f => ({ ...f, [key]: Number(e.target.value) }))}
+              style={{ width: '100%', accentColor: '#3b82f6' }}
+            />
+          </div>
+        ))}
+
+        <button
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending}
+          style={{
+            width: '100%', background: mutation.isPending ? '#0d1b2a' : '#1d4ed8',
+            border: 'none', color: mutation.isPending ? '#475569' : '#fff',
+            borderRadius: 6, padding: '9px 0', cursor: mutation.isPending ? 'not-allowed' : 'pointer',
+            fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+          }}
+        >
+          {mutation.isPending ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }}/> Computing…</> : 'Run Scenario'}
+        </button>
+
+        {mutation.isError && (
+          <div style={{ color: '#f87171', fontSize: 12, marginTop: 8 }}>
+            Failed to compute impact. This symbol may not be in the macro model.
+          </div>
+        )}
+      </div>
+
+      {/* Right: results */}
+      <div style={{ flex: 1, minWidth: 200 }}>
+        {!impact && !mutation.isPending && (
+          <div style={{
+            color: '#475569', fontSize: 13, textAlign: 'center', padding: 40,
+            border: '1px dashed #1e2d3d', borderRadius: 8
+          }}>
+            Adjust sliders and click "Run Scenario" to see P&L impact.
+          </div>
+        )}
+
+        {impact && (
+          <>
+            {/* KPI strip */}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+              {kpis.map(k => {
+                const pos = (k.value ?? 0) >= 0
+                return (
+                  <div key={k.label} style={{
+                    background: '#060d1a', border: `1px solid ${pos ? '#1a4a2a' : '#4a1a1a'}`,
+                    borderRadius: 8, padding: '10px 16px', flex: '1 0 120px', textAlign: 'center'
+                  }}>
+                    <div style={{ color: '#64748b', fontSize: 10, marginBottom: 4 }}>{k.label}</div>
+                    <div style={{ color: pos ? '#4ade80' : '#f87171', fontSize: 16, fontWeight: 700 }}>
+                      {k.value != null
+                        ? `${k.value >= 0 ? '+' : ''}${k.unit === '₹' ? `₹${k.value.toFixed(2)}` : `₹${k.value.toFixed(0)} Cr`}`
+                        : '—'}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Factor-level breakdown */}
+            {impact.factor_impacts && impact.factor_impacts.length > 0 && (
+              <div>
+                <div style={{ color: '#94a3b8', fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Factor Breakdown</div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #1e2d3d' }}>
+                      {['Factor', 'Change', 'EBITDA Δ', 'PAT Δ', 'EPS Δ'].map(h => (
+                        <th key={h} style={{ padding: '6px 10px', textAlign: h === 'Factor' ? 'left' : 'right', color: '#64748b', fontWeight: 500 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {impact.factor_impacts.map((f: Record<string, unknown>, i: number) => (
+                      <tr key={i} style={{ borderBottom: '1px solid #0f1923' }}>
+                        <td style={{ padding: '6px 10px', color: '#94a3b8' }}>{String(f.label || f.factor)}</td>
+                        <td style={{ padding: '6px 10px', textAlign: 'right', color: '#64748b' }}>
+                          {(f.change as number) >= 0 ? '+' : ''}{String(f.change)}{String(f.unit || '%')}
+                        </td>
+                        <td style={{ padding: '6px 10px', textAlign: 'right', color: (f.pl_impact as Record<string, number>)?.ebitda_cr >= 0 ? '#4ade80' : '#f87171' }}>
+                          {(f.pl_impact as Record<string, number>)?.ebitda_cr != null
+                            ? `${(f.pl_impact as Record<string, number>).ebitda_cr >= 0 ? '+' : ''}₹${(f.pl_impact as Record<string, number>).ebitda_cr.toFixed(0)} Cr`
+                            : '—'}
+                        </td>
+                        <td style={{ padding: '6px 10px', textAlign: 'right', color: (f.pl_impact as Record<string, number>)?.pat_cr >= 0 ? '#4ade80' : '#f87171' }}>
+                          {(f.pl_impact as Record<string, number>)?.pat_cr != null
+                            ? `${(f.pl_impact as Record<string, number>).pat_cr >= 0 ? '+' : ''}₹${(f.pl_impact as Record<string, number>).pat_cr.toFixed(0)} Cr`
+                            : '—'}
+                        </td>
+                        <td style={{ padding: '6px 10px', textAlign: 'right', color: (f.pl_impact as Record<string, number>)?.eps_change >= 0 ? '#4ade80' : '#f87171' }}>
+                          {(f.pl_impact as Record<string, number>)?.eps_change != null
+                            ? `${(f.pl_impact as Record<string, number>).eps_change >= 0 ? '+' : ''}₹${(f.pl_impact as Record<string, number>).eps_change.toFixed(2)}`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── Main page ──────────────────────────────────────────────────────────────────
 export default function CompanyIntelligence() {
   const [query, setQuery]           = useState('')
   const [results, setResults]       = useState<IndexStock[]>([])
   const [selected, setSelected]     = useState<Company | null>(null)
-  const [activeTab, setActiveTab]   = useState<'announcements'|'financials'|'actions'|'annual'>('announcements')
+  const [activeTab, setActiveTab]   = useState<'dependency'|'announcements'|'financials'|'actions'|'annual'|'fundamentals'|'macro'>('dependency')
   const [loadingComp, setLoadingComp] = useState(false)
   const [showScrape, setShowScrape] = useState(false)
   const [feed, setFeed]             = useState<FeedItem[]>([])
@@ -820,6 +2012,7 @@ export default function CompanyIntelligence() {
   const [showDropdown, setShowDropdown] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const didAutoLoad = useRef(false)
 
   // Load feed + stats on mount
   useEffect(() => {
@@ -827,6 +2020,14 @@ export default function CompanyIntelligence() {
     axios.get(`${API}/api/company/stats/db`).then(r => setDbStats(r.data)).catch(() => null)
     axios.get(`${API}/api/company/list?index=NIFTY%2050`).then(r => setIndexStocks(r.data)).catch(() => null)
   }, [])
+
+  // Auto-load RELIANCE on first mount
+  useEffect(() => {
+    if (!didAutoLoad.current) {
+      didAutoLoad.current = true
+      selectCompany('RELIANCE')
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search with debounce
   useEffect(() => {
@@ -849,8 +2050,11 @@ export default function CompanyIntelligence() {
   }
 
   const TABS = [
+    { id: 'dependency',    label: 'Dependency',    icon: <GitBranch size={13}/> },
     { id: 'announcements', label: 'Announcements', icon: <FileText size={13}/> },
-    { id: 'financials',    label: 'Financials',    icon: <BarChart3 size={13}/> },
+    { id: 'fundamentals',  label: 'Fundamentals',  icon: <FileBarChart2 size={13}/> },
+    { id: 'macro',         label: 'Macro Impact',  icon: <Activity size={13}/> },
+    { id: 'financials',    label: 'NSE Financials',icon: <BarChart3 size={13}/> },
     { id: 'actions',       label: 'Corp Actions',  icon: <Calendar size={13}/> },
     { id: 'annual',        label: 'Annual Reports',icon: <BookOpen size={13}/> },
   ] as const
@@ -884,15 +2088,11 @@ export default function CompanyIntelligence() {
               <div>{dbStats.pdfs_extracted.toLocaleString()} PDFs extracted</div>
             </div>
           )}
-          <button
-            disabled
-            title="Bulk Scrape disabled to conserve API quota"
-            style={{
-              background: '#0d1b2a', border: '1px solid #1e2d3d',
-              color: '#334155', borderRadius: 8, padding: '8px 14px',
-              cursor: 'not-allowed', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13
-            }}
-          >
+          <button onClick={() => setShowScrape(true)} style={{
+            background: '#1a2740', border: '1px solid #2d4a7a',
+            color: '#60a5fa', borderRadius: 8, padding: '8px 14px',
+            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13
+          }}>
             <Database size={14}/> Bulk Scrape
           </button>
         </div>
@@ -1008,10 +2208,13 @@ export default function CompanyIntelligence() {
           </div>
 
           <div style={{ background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 12, padding: '20px' }}>
+            {activeTab === 'dependency'    && <DependencyTab    symbol={selected.symbol}/>}
             {activeTab === 'announcements' && <AnnouncementsTab symbol={selected.symbol}/>}
             {activeTab === 'financials'    && <FinancialsTab    symbol={selected.symbol}/>}
             {activeTab === 'actions'       && <ActionsTab       symbol={selected.symbol}/>}
             {activeTab === 'annual'        && <AnnualReportsTab symbol={selected.symbol}/>}
+            {activeTab === 'fundamentals'  && <FundamentalsTab  symbol={selected.symbol}/>}
+            {activeTab === 'macro'         && <MacroImpactTab   symbol={selected.symbol}/>}
           </div>
         </div>
       )}

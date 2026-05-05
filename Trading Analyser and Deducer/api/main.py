@@ -58,6 +58,9 @@ app.include_router(news_router, prefix="/api/news", tags=["news"])
 from api.routers.macro_data import router as macro_data_router
 app.include_router(macro_data_router, prefix="/api/macro-data", tags=["macro-data"])
 
+from api.routers.live_feed import router as live_feed_router
+app.include_router(live_feed_router, prefix="/api/live-feed", tags=["live-feed"])
+
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
 DEALS_DB = os.path.join(ROOT, "data", "deals.db")

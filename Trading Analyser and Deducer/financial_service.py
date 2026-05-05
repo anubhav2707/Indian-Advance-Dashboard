@@ -428,6 +428,352 @@ def fetch_yfinance_statements(symbol: str) -> dict:
         return {"error": str(e), "symbol": symbol}
 
 
+def _fetch_screener_excel(symbol: str, csrf: str, session: str, headers: dict) -> Optional[dict]:
+    """
+    Download screener.in Excel export and parse from the 'Data Sheet' tab.
+    Data Sheet layout (row indices):
+      0-12:  META (company name, price, market cap)
+      14-37: PROFIT & LOSS (annual, oldest-first col 1-10)
+      39-52: Quarters (quarterly, oldest-first col 1-10)
+      54-77: BALANCE SHEET
+      79-88: CASH FLOW
+    """
+    import io, re as _re
+    from datetime import datetime
+    try:
+        import requests
+        from bs4 import BeautifulSoup
+        import pandas as pd
+    except ImportError:
+        return None
+
+    cookies = {"csrftoken": csrf, "sessionid": session}
+
+    # Step 1: find company ID from page
+    soup = None
+    company_id = None
+    for suffix in ["/consolidated/", "/"]:
+        url = f"https://www.screener.in/company/{symbol}{suffix}"
+        r = requests.get(url, headers=headers, cookies=cookies, timeout=20)
+        if r.status_code == 200 and "profit-loss" in r.text:
+            soup = BeautifulSoup(r.text, "html.parser")
+            btn = soup.find("button", attrs={"aria-label": "Export to Excel"})
+            if btn:
+                m = _re.search(r"/export/(\d+)/", btn.get("formaction", ""))
+                if m:
+                    company_id = m.group(1)
+                    break
+    if not company_id:
+        return None
+
+    # Step 2: POST to download
+    resp = requests.post(
+        f"https://www.screener.in/user/company/export/{company_id}/",
+        headers={**headers, "X-CSRFToken": csrf, "Referer": url,
+                 "Content-Type": "application/x-www-form-urlencoded"},
+        cookies=cookies, data={"csrfmiddlewaretoken": csrf}, timeout=30,
+    )
+    if resp.status_code != 200 or resp.content[:2] != b"PK":
+        return None
+
+    xl = pd.ExcelFile(io.BytesIO(resp.content))
+    ds = xl.parse("Data Sheet", header=None, dtype=str)
+
+    # ── Helper: parse a section from Data Sheet ───────────────────────────────
+    def _parse_section(start_row: int, end_row: int, is_quarterly: bool = False
+                       ) -> tuple[list[str], dict[str, list]]:
+        """
+        Finds 'Report Date' row within [start_row, end_row], builds
+        years list and {label: [values]} dict. Returns newest-first.
+        """
+        date_row_idx = None
+        for i in range(start_row, min(end_row + 1, len(ds))):
+            cell = str(ds.iloc[i, 0]).strip()
+            if "Report Date" in cell or "report date" in cell.lower():
+                date_row_idx = i
+                break
+        if date_row_idx is None:
+            return [], {}
+
+        # Build years from date strings
+        raw_years: list[str] = []
+        year_cols: list[int] = []
+        for col in range(1, ds.shape[1]):
+            v = str(ds.iloc[date_row_idx, col]).strip()
+            if v and v not in ("nan", "None", ""):
+                try:
+                    dt = datetime.fromisoformat(v.split(".")[0].strip())
+                    label = dt.strftime("%b %Y") if not is_quarterly else dt.strftime("%b '%y")
+                    raw_years.append(label)
+                    year_cols.append(col)
+                except Exception:
+                    raw_years.append(v)
+                    year_cols.append(col)
+
+        data: dict[str, list] = {}
+        for i in range(date_row_idx + 1, min(end_row + 1, len(ds))):
+            label = str(ds.iloc[i, 0]).strip()
+            if not label or label.lower() in ("nan", "none", ""):
+                continue
+            vals = []
+            for col in year_cols:
+                raw = str(ds.iloc[i, col]).strip() if col < ds.shape[1] else ""
+                try:
+                    vals.append(float(raw) if raw and raw not in ("nan","None","-","") else None)
+                except ValueError:
+                    vals.append(None)
+            data[label] = vals
+
+        # Reverse to newest-first
+        return list(reversed(raw_years)), {k: list(reversed(v)) for k, v in data.items()}
+
+    # ── Find section start rows by scanning for section header labels ─────────
+    section_rows: dict[str, int] = {}
+    for i in range(len(ds)):
+        label = str(ds.iloc[i, 0]).strip().upper().rstrip(":")
+        if label in ("PROFIT & LOSS", "QUARTERS", "BALANCE SHEET", "CASH FLOW"):
+            section_rows[label] = i
+
+    pl_start  = section_rows.get("PROFIT & LOSS", 14)
+    qtr_start = section_rows.get("QUARTERS", 39)
+    bs_start  = section_rows.get("BALANCE SHEET", 54)
+    cf_start  = section_rows.get("CASH FLOW", 79)
+
+    years_pl,  pl_raw  = _parse_section(pl_start,  qtr_start - 1)
+    years_qtr, qtr_raw = _parse_section(qtr_start, bs_start  - 1, is_quarterly=True)
+    years_bs,  bs_raw  = _parse_section(bs_start,  cf_start  - 1)
+    years_cf,  cf_raw  = _parse_section(cf_start,  len(ds)   - 1)
+
+    def _g(d: dict, *keys: str) -> list:
+        for k in keys:
+            if k in d: return d[k]
+        for k in keys:
+            matches = [dk for dk in d if k.lower() in dk.lower()]
+            if matches: return d[matches[0]]
+        return []
+
+    N = 5
+    def _t(lst): return (lst or [])[:N]
+
+    # Meta from Data Sheet
+    meta: dict[str, str] = {}
+    for i in range(len(ds)):
+        label = str(ds.iloc[i, 0]).strip()
+        val   = str(ds.iloc[i, 1]).strip() if ds.shape[1] > 1 else ""
+        if label and val and val not in ("nan", "None"):
+            meta[label] = val
+
+    # Live stats from HTML (Market Cap, P/E, Book Value, ROCE, ROE)
+    top_stats: dict[str, str] = {
+        "Current Price":    meta.get("Current Price", ""),
+        "Market Cap":       meta.get("Market Capitalization", ""),
+    }
+    if soup:
+        try:
+            tul = soup.find("ul", {"id": "top-ratios"})
+            if tul:
+                for li in tul.find_all("li"):
+                    ne = li.find("span", {"class": "name"})
+                    ve = li.find("span", {"class": "number"})
+                    if ne and ve:
+                        top_stats[ne.get_text(strip=True)] = ve.get_text(strip=True)
+        except Exception:
+            pass
+
+    # Compute derived P&L items from Excel's granular rows
+    sales = _g(pl_raw, "Sales")
+    rm    = _g(pl_raw, "Raw Material Cost")
+    inv_ch = _g(pl_raw, "Change in Inventory")
+    pf    = _g(pl_raw, "Power and Fuel")
+    mfr   = _g(pl_raw, "Other Mfr. Exp")
+    emp   = _g(pl_raw, "Employee Cost")
+    sell  = _g(pl_raw, "Selling and admin")
+    oth   = _g(pl_raw, "Other Expenses")
+
+    # Compute EBITDA = Sales - all operating expenses
+    def _add_lists(*lists):
+        result = []
+        max_len = max((len(l) for l in lists if l), default=0)
+        for i in range(max_len):
+            total = 0.0
+            for l in lists:
+                v = l[i] if l and i < len(l) else None
+                if v is not None:
+                    total += v
+            result.append(round(total, 2))
+        return result
+
+    total_expenses = _add_lists(rm, inv_ch, pf, mfr, emp, sell, oth)
+    ebitda_calc = []
+    for s, e in zip(sales or [], total_expenses or []):
+        ebitda_calc.append(round(s - e, 2) if s is not None and e is not None else None)
+
+    # TTM = most recent quarter sum (last 4 quarters)
+    qtr_sales = _g(qtr_raw, "Sales")
+    qtr_pat   = _g(qtr_raw, "Net profit")
+    qtr_op    = _g(qtr_raw, "Operating Profit")
+    ttm: dict[str, Optional[float]] = {}
+    if qtr_sales and len(qtr_sales) >= 4:
+        valid = [v for v in qtr_sales[:4] if v is not None]
+        ttm["revenue"] = round(sum(valid), 2) if valid else None
+    if qtr_pat and len(qtr_pat) >= 4:
+        valid = [v for v in qtr_pat[:4] if v is not None]
+        ttm["net_income"] = round(sum(valid), 2) if valid else None
+    if qtr_op and len(qtr_op) >= 4:
+        valid = [v for v in qtr_op[:4] if v is not None]
+        ttm["ebitda"] = round(sum(valid), 2) if valid else None
+
+    # Shareholding: from HTML scraping (not in Excel)
+    sh_data: dict = {"periods": [], "promoters": [], "fii": [], "dii": [], "public": []}
+    if soup:
+        try:
+            sh_sec = soup.find("section", id="shareholding")
+            if sh_sec:
+                table = sh_sec.find("table")
+                if table:
+                    hdr = table.find("thead")
+                    sh_data["periods"] = [th.get_text(strip=True) for th in hdr.find_all("th")[1:]][:8] if hdr else []
+                    tbody = table.find("tbody")
+                    if tbody:
+                        for tr in tbody.find_all("tr"):
+                            tds = tr.find_all("td")
+                            if not tds: continue
+                            label = tds[0].get_text(strip=True).lower()
+                            vals_raw = [td.get_text(strip=True).replace("%","") for td in tds[1:9]]
+                            vals = []
+                            for v in vals_raw:
+                                try: vals.append(float(v))
+                                except: vals.append(None)
+                            if "promoter" in label:    sh_data["promoters"] = vals
+                            elif "fii" in label:       sh_data["fii"]       = vals
+                            elif "dii" in label:       sh_data["dii"]       = vals
+                            elif "public" in label:    sh_data["public"]    = vals
+        except Exception:
+            pass
+
+    # Insights from HTML
+    insights: dict = {"pros": [], "cons": []}
+    if soup:
+        try:
+            analysis_sec = soup.find("section", id="analysis")
+            if analysis_sec:
+                txt = analysis_sec.get_text(separator="\n")
+                in_pros = False
+                for line in txt.splitlines():
+                    line = line.strip()
+                    if not line: continue
+                    if line.lower() == "pros": in_pros = True; continue
+                    if line.lower() == "cons": in_pros = False; continue
+                    if in_pros:   insights["pros"].append(line)
+                    else:         insights["cons"].append(line)
+        except Exception:
+            pass
+
+    return {
+        "symbol":   symbol,
+        "source":   "screener.in (Excel)",
+        "years":    _t(years_pl),
+        "currency": "INR Cr",
+        "pl": {
+            "revenue":        _t(sales),
+            "material_cost":  _t(rm),
+            "employee_cost":  _t(emp),
+            "other_expenses": _t(oth),
+            "cogs":           _t(rm),
+            "gross_profit":   [],
+            "ebitda":         _t(ebitda_calc) or _t(_g(pl_raw, "Operating Profit")),
+            "opm_pct":        [],
+            "depreciation":   _t(_g(pl_raw, "Depreciation")),
+            "ebit":           [],
+            "other_income":   _t(_g(pl_raw, "Other Income")),
+            "interest":       _t(_g(pl_raw, "Interest")),
+            "pretax_income":  _t(_g(pl_raw, "Profit before tax")),
+            "tax_rate_pct":   [],
+            "net_income":     _t(_g(pl_raw, "Net profit")),
+            "eps_diluted":    [],
+            # Excel-only granular rows
+            "power_and_fuel":       _t(pf),
+            "raw_material_cost":    _t(rm),
+            "change_in_inventory":  _t(inv_ch),
+            "selling_and_admin":    _t(sell),
+            "other_mfr_exp":        _t(mfr),
+            "dividend_amount":      _t(_g(pl_raw, "Dividend Amount")),
+        },
+        "bs": {
+            "equity_share_capital": _t(_g(bs_raw, "Equity Share Capital")),
+            "reserves":             _t(_g(bs_raw, "Reserves")),
+            "borrowings":           _t(_g(bs_raw, "Borrowings")),
+            "other_liabilities":    _t(_g(bs_raw, "Other Liabilities")),
+            "total_liabilities":    _t(_g(bs_raw, "Total")),
+            "fixed_assets":         _t(_g(bs_raw, "Net Block")),
+            "cwip":                 _t(_g(bs_raw, "Capital Work in Progress")),
+            "investments":          _t(_g(bs_raw, "Investments")),
+            "trade_receivables":    _t(_g(bs_raw, "Receivables")),
+            "inventories":          _t(_g(bs_raw, "Inventory")),
+            "cash":                 _t(_g(bs_raw, "Cash & Bank", "Cash")),
+            "total_assets":         _t(_g(bs_raw, "Total")),
+            "equity_total":         [],
+            "minority_interest":    [],
+            "trade_payables":       [],
+            "other_nc_assets":      _t(_g(bs_raw, "Other Assets")),
+            "other_current_assets": [],
+            "net_debt":             [],
+            "capital_employed":     [],
+            "debt_to_equity":       [],
+            "asset_turnover":       [],
+            "equity_multiplier":    [],
+            "debtor_days":          [],
+            "inventory_days":       [],
+            "creditor_days":        [],
+            "cash_conversion_cycle":[],
+        },
+        "cf": {
+            "operating_cf": _t(_g(cf_raw, "Cash from Operating Activity")),
+            "investing_cf": _t(_g(cf_raw, "Cash from Investing Activity")),
+            "financing_cf": _t(_g(cf_raw, "Cash from Financing Activity")),
+            "capex":        [],
+            "fcf":          [],
+        },
+        "ratios": {
+            "roe_pct": None, "roce_pct": None, "pat_margin_pct": None,
+            "nd_ebitda": None, "icr": None, "debt_to_equity": None,
+            "asset_turnover": None, "eq_multiplier": None, "dupont_roe_check": None,
+            "debtor_days": None, "inventory_days": None, "creditor_days": None, "ccc": None,
+            "pe_ratio": None, "pb_ratio": None, "ev_ebitda": None,
+            "dividend_yield": None, "dividend_payout": None,
+            "book_value_per_share": None, "capital_employed_cr": None,
+        },
+        "quarterly": {
+            "periods":     years_qtr[:8],
+            "revenue":     _g(qtr_raw, "Sales")[:8],
+            "ebitda":      _g(qtr_raw, "Operating Profit")[:8],
+            "opm_pct":     [],
+            "net_income":  _g(qtr_raw, "Net profit")[:8],
+            "eps":         [],
+            "interest":    _g(qtr_raw, "Interest")[:8],
+            "depreciation":_g(qtr_raw, "Depreciation")[:8],
+            "tax_pct":     [],
+        },
+        "ratio_history": {
+            "years": [], "pe": [], "roce_pct": [], "roe_pct": [],
+            "dividend_yield": [], "dividend_payout": [], "ev_ebitda": [],
+            "debtor_days_hist": [], "inventory_days_hist": [],
+            "payable_days_hist": [], "ccc_hist": [], "roce_hist": [],
+        },
+        "ttm": ttm,
+        "shareholding": sh_data,
+        "live_stats": top_stats,
+        "peers": [],
+        "insights": insights,
+        "pl_extra": {
+            "years":           _t(years_pl),
+            "dividend_payout": [],
+            "cfo_op_ratio":    [],
+            "free_cash_flow":  [],
+        },
+    }
+
+
 def fetch_screener_statements(symbol: str) -> dict:
     """
     Scrape annual P&L, Balance Sheet, Cash Flow from Screener.in.
@@ -447,6 +793,19 @@ def fetch_screener_statements(symbol: str) -> dict:
         "Referer":         "https://www.screener.in/",
     }
 
+    # ── Try Excel export first (requires screener.in session cookies in .env) ──
+    import os, re as _re
+    screener_csrf    = os.getenv("SCREENER_CSRF", "").strip()
+    screener_session = os.getenv("SCREENER_SESSION", "").strip()
+    if screener_csrf and screener_session:
+        try:
+            excel_result = _fetch_screener_excel(symbol.upper(), screener_csrf, screener_session, headers)
+            if excel_result and "error" not in excel_result:
+                return excel_result
+        except Exception:
+            pass  # fall through to HTML scraping
+
+    # ── Fallback: HTML scraping ───────────────────────────────────────────────
     # Try consolidated, then standalone
     for suffix in ["/consolidated/", "/"]:
         url = f"https://www.screener.in/company/{symbol.upper()}{suffix}"
@@ -503,10 +862,85 @@ def fetch_screener_statements(symbol: str) -> dict:
     years_pl, pl_raw  = _parse_table("profit-loss")
     years_bs, bs_raw  = _parse_table("balance-sheet")
     years_cf, cf_raw  = _parse_table("cash-flow")
+    years_qtr, qtr_raw = _parse_table("quarters")   # quarterly P&L
+    years_rat, rat_raw = _parse_table("ratios")      # working capital + ROCE history
+
+    # ── Extra data from screener.in page ──────────────────────────────────────
+
+    # Top-level company stats (Market Cap, P/E, Book Value, ROCE, ROE, etc.)
+    top_stats: Dict[str, str] = {}
+    top_ul = soup.find("ul", {"id": "top-ratios"})
+    if top_ul:
+        for li in top_ul.find_all("li"):
+            name_el = li.find("span", {"class": "name"})
+            val_el  = li.find("span", {"class": "number"})
+            if name_el and val_el:
+                top_stats[name_el.get_text(strip=True)] = val_el.get_text(strip=True)
+
+    # Pros / Cons / Insights auto-generated by screener
+    insights: Dict[str, List[str]] = {"pros": [], "cons": []}
+    analysis_sec = soup.find("section", id="analysis")
+    if analysis_sec:
+        for item in analysis_sec.find_all("li"):
+            cls = " ".join(item.get("class", []))
+            text = item.get_text(strip=True)
+            if "pros" in cls.lower() or item.find_parent(class_=lambda c: c and "pros" in c.lower()):
+                insights["pros"].append(text)
+            else:
+                insights["cons"].append(text)
+        # Fallback: split on "Pros" / "Cons" heading text
+        if not insights["pros"] and not insights["cons"]:
+            txt = analysis_sec.get_text(separator="\n")
+            in_pros = False
+            for line in txt.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                if line.lower() == "pros":
+                    in_pros = True; continue
+                if line.lower() == "cons":
+                    in_pros = False; continue
+                if in_pros:
+                    insights["pros"].append(line)
+                elif line:
+                    insights["cons"].append(line)
+
+    # Peer comparison table
+    peers_data: List[Dict[str, str]] = []
+    peers_sec = soup.find("section", id="peers")
+    if peers_sec:
+        table = peers_sec.find("table")
+        if table:
+            header = table.find("thead")
+            cols = [th.get_text(strip=True) for th in header.find_all("th")] if header else []
+            tbody = table.find("tbody")
+            if tbody:
+                for tr in tbody.find_all("tr"):
+                    tds = tr.find_all("td")
+                    if tds and len(tds) == len(cols):
+                        peers_data.append({cols[i]: tds[i].get_text(strip=True) for i in range(len(cols))})
+
+    # Shareholding pattern (most recent 4 quarters)
+    sh_years, sh_raw = _parse_table("shareholding")
 
     # Screener.in columns are oldest→newest; reverse everything to newest-first
     def _rev(d):
         return {k: list(reversed(v)) for k, v in d.items()}
+
+    # TTM: last column of P&L is TTM — separate it before reversing
+    ttm_pl: Dict[str, Optional[float]] = {}
+    if years_pl and years_pl[-1] == "TTM":
+        years_pl = years_pl[:-1]
+        for k, v in pl_raw.items():
+            if v:
+                ttm_pl[k] = v[-1]
+                pl_raw[k] = v[:-1]
+
+    # Quarters are recent-first already; ratios/shareholding are oldest→newest
+    years_rat = list(reversed(years_rat))
+    rat_raw   = _rev(rat_raw)
+    sh_years  = list(reversed(sh_years)) if sh_years else []
+    sh_raw    = _rev(sh_raw) if sh_raw else {}
 
     years_pl = list(reversed(years_pl))
     years_bs = list(reversed(years_bs))
@@ -684,70 +1118,69 @@ def fetch_screener_statements(symbol: str) -> dict:
         if shares_abs > 0:
             bvps = round(equity_l * 1e7 / shares_abs, 2)  # ₹ per share
 
+    # Trim to most recent 5 years for P&L / BS / CF (keeps response compact)
+    N = 5
+    def _trim(lst): return (lst or [])[:N]
+    def _trim_d(d):  return {k: _trim(v) for k, v in d.items()}
+
     return {
         "symbol":  symbol,
         "source":  "screener.in",
-        "years":   years_pl,
+        "years":   _trim(years_pl),
         "currency":"INR Cr",
         "pl": {
-            "revenue":        revenue,
-            "material_cost":  material,
-            "employee_cost":  employee,
-            "other_expenses": other_exp,
-            "cogs":           material,
-            "gross_profit":   gross_profit,
-            "ebitda":         ebitda,
-            "opm_pct":        opm_pct,
-            "depreciation":   depreciation,
-            "ebit":           ebit,
-            "other_income":   other_income,
-            "interest":       interest,
-            "pretax_income":  pretax,
-            "tax_rate_pct":   tax_pct,
-            "net_income":     net_income,
-            "eps_diluted":    eps,
+            "revenue":        _trim(revenue),
+            "material_cost":  _trim(material),
+            "employee_cost":  _trim(employee),
+            "other_expenses": _trim(other_exp),
+            "cogs":           _trim(material),
+            "gross_profit":   _trim(gross_profit),
+            "ebitda":         _trim(ebitda),
+            "opm_pct":        _trim(opm_pct),
+            "depreciation":   _trim(depreciation),
+            "ebit":           _trim(ebit),
+            "other_income":   _trim(other_income),
+            "interest":       _trim(interest),
+            "pretax_income":  _trim(pretax),
+            "tax_rate_pct":   _trim(tax_pct),
+            "net_income":     _trim(net_income),
+            "eps_diluted":    _trim(eps),
         },
         "bs": {
-            # ── Equity & Net Worth ──────────────────────────────────────────
-            "equity_share_capital": equity_cap,
-            "reserves":             reserves,
-            "minority_interest":    minority_int,
-            "equity_total":         equity_total,       # = Net Worth
-            # ── Debt & Liabilities ──────────────────────────────────────────
-            "borrowings":           borrowings,
-            "trade_payables":       trade_payables,
-            "other_liabilities":    other_liab,
-            "total_liabilities":    total_liab,
-            # ── Non-current Assets ──────────────────────────────────────────
-            "fixed_assets":         fixed_assets,
-            "cwip":                 cwip,
-            "goodwill":             goodwill,
-            "investments":          investments,
-            "other_nc_assets":      other_nc,
-            # ── Current Assets ──────────────────────────────────────────────
-            "trade_receivables":    trade_recv,
-            "inventories":          inventories,
-            "cash":                 cash_bs,
-            "other_current_assets": other_curr,
-            "total_assets":         total_liab,
-            # ── Derived Structural ──────────────────────────────────────────
-            "net_debt":             net_debt,
-            "capital_employed":     cap_employed,
-            "debt_to_equity":       debt_to_equity,
-            "asset_turnover":       asset_turnover,
-            "equity_multiplier":    eq_multiplier,
-            # ── Working Capital Days ────────────────────────────────────────
-            "debtor_days":          debtor_days,
-            "inventory_days":       inventory_days,
-            "creditor_days":        creditor_days,
-            "cash_conversion_cycle": ccc,
+            "equity_share_capital": _trim(equity_cap),
+            "reserves":             _trim(reserves),
+            "minority_interest":    _trim(minority_int),
+            "equity_total":         _trim(equity_total),
+            "borrowings":           _trim(borrowings),
+            "trade_payables":       _trim(trade_payables),
+            "other_liabilities":    _trim(other_liab),
+            "total_liabilities":    _trim(total_liab),
+            "fixed_assets":         _trim(fixed_assets),
+            "cwip":                 _trim(cwip),
+            "goodwill":             _trim(goodwill),
+            "investments":          _trim(investments),
+            "other_nc_assets":      _trim(other_nc),
+            "trade_receivables":    _trim(trade_recv),
+            "inventories":          _trim(inventories),
+            "cash":                 _trim(cash_bs),
+            "other_current_assets": _trim(other_curr),
+            "total_assets":         _trim(total_liab),
+            "net_debt":             _trim(net_debt),
+            "capital_employed":     _trim(cap_employed),
+            "debt_to_equity":       _trim(debt_to_equity),
+            "asset_turnover":       _trim(asset_turnover),
+            "equity_multiplier":    _trim(eq_multiplier),
+            "debtor_days":          _trim(debtor_days),
+            "inventory_days":       _trim(inventory_days),
+            "creditor_days":        _trim(creditor_days),
+            "cash_conversion_cycle": _trim(ccc),
         },
         "cf": {
-            "operating_cf": op_cf,
-            "investing_cf": inv_cf,
-            "financing_cf": fin_cf,
-            "capex":        [abs(x) if x else None for x in (capex or [])],
-            "fcf":          fcf,
+            "operating_cf": _trim(op_cf),
+            "investing_cf": _trim(inv_cf),
+            "financing_cf": _trim(fin_cf),
+            "capex":        _trim([abs(x) if x else None for x in (capex or [])]),
+            "fcf":          _trim(fcf),
         },
         "ratios": {
             # Profitability
@@ -769,11 +1202,69 @@ def fetch_screener_statements(symbol: str) -> dict:
             "creditor_days":    _latest(creditor_days),
             "ccc":              _latest(ccc),
             # Valuation / market
-            "pe_ratio":         None,
-            "pb_ratio":         None,
-            "ev_ebitda":        None,
+            "pe_ratio":         _latest(_get(rat_raw, "Price to Earning", "P/E", "PE Ratio")),
+            "pb_ratio":         _latest(_get(rat_raw, "Price to Book value", "P/B", "PB Ratio")),
+            "ev_ebitda":        _latest(_get(rat_raw, "EV/EBITDA", "Enterprise Value/EBITDA")),
+            "dividend_yield":   _latest(_get(rat_raw, "Dividend Yield", "Div Yield")),
+            "dividend_payout":  _latest(_get(rat_raw, "Dividend Payout %", "Payout %")),
             "book_value_per_share": bvps,
             "capital_employed_cr":  cap_emp_l,
+        },
+        # ── Quarterly P&L (most recent 8 quarters, newest-first) ────────────────
+        "quarterly": {
+            "periods":    years_qtr[:8],
+            "revenue":    _get(qtr_raw, "Sales", "Revenue", "Net Sales")[:8] if qtr_raw else [],
+            "ebitda":     _get(qtr_raw, "Operating Profit", "EBITDA")[:8]    if qtr_raw else [],
+            "opm_pct":    _get(qtr_raw, "OPM %")[:8]                         if qtr_raw else [],
+            "net_income": _get(qtr_raw, "Net Profit", "PAT")[:8]             if qtr_raw else [],
+            "eps":        _get(qtr_raw, "EPS in Rs", "EPS")[:8]              if qtr_raw else [],
+            "interest":   _get(qtr_raw, "Interest", "Finance Costs")[:8]     if qtr_raw else [],
+            "depreciation": _get(qtr_raw, "Depreciation")[:8]                if qtr_raw else [],
+            "tax_pct":    _get(qtr_raw, "Tax %")[:8]                         if qtr_raw else [],
+        },
+        # ── Screener key-ratio history (10 years, newest-first) ─────────────────
+        "ratio_history": {
+            "years":            years_rat,
+            "pe":               _get(rat_raw, "Price to Earning", "P/E"),
+            "roce_pct":         _get(rat_raw, "ROCE %", "Return on Capital Employed"),
+            "roe_pct":          _get(rat_raw, "ROE %", "Return on Equity"),
+            "dividend_yield":   _get(rat_raw, "Dividend Yield"),
+            "dividend_payout":  _get(rat_raw, "Dividend Payout %"),
+            "ev_ebitda":        _get(rat_raw, "EV/EBITDA"),
+            "debtor_days_hist": _get(rat_raw, "Debtor Days"),
+            "inventory_days_hist": _get(rat_raw, "Inventory Days"),
+            "payable_days_hist": _get(rat_raw, "Days Payable"),
+            "ccc_hist":         _get(rat_raw, "Cash Conversion Cycle"),
+            "roce_hist":        _get(rat_raw, "ROCE %"),
+        },
+        # ── TTM (Trailing Twelve Months) — most recent estimate ──────────────────
+        "ttm": {
+            "revenue":    ttm_pl.get("Sales", ttm_pl.get("Revenue")),
+            "ebitda":     ttm_pl.get("Operating Profit"),
+            "opm_pct":    ttm_pl.get("OPM %"),
+            "net_income": ttm_pl.get("Net Profit"),
+            "eps":        ttm_pl.get("EPS in Rs", ttm_pl.get("EPS")),
+        },
+        # ── Shareholding pattern (newest first, last 4-8 quarters) ───────────────
+        "shareholding": {
+            "periods":    sh_years[:8],
+            "promoters":  _get(sh_raw, "Promoters")[:8] if sh_raw else [],
+            "fii":        _get(sh_raw, "FIIs")[:8]      if sh_raw else [],
+            "dii":        _get(sh_raw, "DIIs")[:8]      if sh_raw else [],
+            "public":     _get(sh_raw, "Public")[:8]    if sh_raw else [],
+        },
+        # ── Screener live top stats (Market Cap, P/E, Book Value, etc.) ──────────
+        "live_stats": top_stats,
+        # ── Peers comparison ─────────────────────────────────────────────────────
+        "peers": peers_data[:15],
+        # ── Screener insights (auto-generated pros/cons) ─────────────────────────
+        "insights": insights,
+        # ── Extra P&L rows (dividend payout, CFO quality) ────────────────────────
+        "pl_extra": {
+            "years":            years_pl,
+            "dividend_payout":  _get(pl_raw, "Dividend Payout %"),
+            "cfo_op_ratio":     _get(cf_raw, "CFO/OP"),
+            "free_cash_flow":   _get(cf_raw, "Free Cash Flow"),
         },
     }
 

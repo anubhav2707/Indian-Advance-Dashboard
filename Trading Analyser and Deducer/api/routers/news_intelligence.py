@@ -575,6 +575,39 @@ def get_feed(
             "sentiment":       r["sentiment"],
         })
 
+    # Merge NSE announcements from company_intel.db for corporate/unfiltered feeds
+    if os.path.exists(COMPANY_DB) and (not category or category == "corporate"):
+        try:
+            conn2 = sqlite3.connect(COMPANY_DB)
+            ann_rows = conn2.execute("""
+                SELECT symbol, subject, description, timestamp, attachment_url
+                FROM announcements
+                WHERE timestamp >= date('now', '-30 days')
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, (limit,)).fetchall()
+            conn2.close()
+            for ann in ann_rows:
+                nse_item = {
+                    "id":              hash(ann[0] + str(ann[3])) & 0x7FFFFFFF,
+                    "source_name":     "NSE Announcement",
+                    "source_category": "nse",
+                    "title":           f"{ann[0]}: {ann[1]}",
+                    "summary":         ann[2] or "",
+                    "url":             ann[4] or "",
+                    "published_at":    ann[3] or "",
+                    "scraped_at":      ann[3] or "",
+                    "category":        "corporate",
+                    "mentioned_tickers": [ann[0]],
+                    "sentiment":       "neutral",
+                }
+                items.append(nse_item)
+            # Re-sort by published_at desc and trim to limit
+            items.sort(key=lambda x: x.get("published_at", ""), reverse=True)
+            items = items[:limit]
+        except Exception:
+            pass  # silently skip if announcements table doesn't exist
+
     return {"total": total, "page": page, "limit": limit, "items": items}
 
 

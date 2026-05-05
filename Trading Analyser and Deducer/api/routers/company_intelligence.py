@@ -95,6 +95,8 @@ def _init_db():
             year_high   REAL,
             year_low    REAL,
             data_json   TEXT,
+            screener_data TEXT,
+            screener_updated TEXT,
             last_updated TEXT
         );
 
@@ -169,7 +171,88 @@ def _init_db():
             finished_at TEXT,
             log         TEXT DEFAULT ''
         );
+
+        -- Per-line-item cost / BoM (derived from screener OR LLM-extracted)
+        CREATE TABLE IF NOT EXISTS company_bom (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol       TEXT NOT NULL,
+            fiscal_year  TEXT NOT NULL,
+            item_type    TEXT,
+            item_name    TEXT,
+            amount_cr    REAL,
+            pct_cogs     REAL,
+            source       TEXT,
+            source_id    TEXT,
+            confidence   REAL,
+            raw_quote    TEXT,
+            extracted_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, fiscal_year, item_name, source)
+        );
+        CREATE INDEX IF NOT EXISTS idx_bom_sym ON company_bom(symbol);
+
+        -- Customer concentration
+        CREATE TABLE IF NOT EXISTS company_customers (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol        TEXT NOT NULL,
+            fiscal_year   TEXT NOT NULL,
+            customer_name TEXT,
+            is_aggregate  INTEGER DEFAULT 0,
+            revenue_cr    REAL,
+            pct_revenue   REAL,
+            geography     TEXT,
+            source        TEXT,
+            source_id     TEXT,
+            confidence    REAL,
+            raw_quote     TEXT,
+            extracted_at  TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, fiscal_year, customer_name, source)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cust_sym ON company_customers(symbol);
+
+        -- Business / geographic segments (Ind AS 108)
+        CREATE TABLE IF NOT EXISTS company_segments (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol       TEXT NOT NULL,
+            fiscal_year  TEXT NOT NULL,
+            segment_type TEXT,
+            segment_name TEXT,
+            revenue_cr   REAL,
+            pct_revenue  REAL,
+            ebit_cr      REAL,
+            source       TEXT,
+            source_id    TEXT,
+            confidence   REAL,
+            raw_quote    TEXT,
+            extracted_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, fiscal_year, segment_name, segment_type, source)
+        );
+        CREATE INDEX IF NOT EXISTS idx_seg_sym ON company_segments(symbol);
+
+        -- Qualitative metadata: management commentary, risks, capex plans,
+        -- demand drivers, capacity utilization, market share, brands, etc.
+        CREATE TABLE IF NOT EXISTS company_metadata (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol       TEXT NOT NULL,
+            fiscal_year  TEXT,
+            category     TEXT,    -- "demand_drivers" | "risks" | "capex" | "guidance"
+                                  --   | "products_brands" | "capacity" | "market_share"
+                                  --   | "competitor_mention" | "subsidiary" | "other"
+            content      TEXT,    -- the extracted statement/insight
+            source       TEXT,
+            source_id    TEXT,
+            confidence   REAL,
+            raw_quote    TEXT,
+            extracted_at TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_meta_sym ON company_metadata(symbol);
+        CREATE INDEX IF NOT EXISTS idx_meta_cat ON company_metadata(category);
         """)
+        # Migrations for existing DBs
+        existing = {r[1] for r in c.execute("PRAGMA table_info(companies)").fetchall()}
+        if "screener_data" not in existing:
+            c.execute("ALTER TABLE companies ADD COLUMN screener_data TEXT")
+        if "screener_updated" not in existing:
+            c.execute("ALTER TABLE companies ADD COLUMN screener_updated TEXT")
 
 
 _init_db()
@@ -186,7 +269,11 @@ def _make_nse_session() -> httpx.Client:
         http2=False,
     )
     try:
-        client.get("https://www.nseindia.com", timeout=15)
+        # Homepage returns 403; equity page gives proper session cookies
+        client.get("https://www.nseindia.com/get-quotes/equity?symbol=RELIANCE", timeout=15)
+        time.sleep(0.5)
+        client.get("https://www.nseindia.com/market-data/live-equity-market", timeout=15)
+        time.sleep(0.3)
     except Exception:
         pass
     return client
@@ -553,9 +640,9 @@ def _scrape_one(symbol: str, scrape_pdfs: bool = False) -> bool:
         _upsert_annual_reports(ars)
         time.sleep(0.2)
 
-        # 6. Optional: extract text from 5 most recent announcement PDFs
+        # 6. Optional: extract text from 15 most recent announcement PDFs
         if scrape_pdfs and anns:
-            recent_pdfs = [a for a in anns[:10] if a.get("pdf_url")][:5]
+            recent_pdfs = [a for a in anns[:30] if a.get("pdf_url")][:15]
             for a in recent_pdfs:
                 text, pages = _extract_pdf(a["pdf_url"])
                 if text:
@@ -605,6 +692,228 @@ def _run_bulk_scrape(job_id: str, symbols: list[str], scrape_pdfs: bool):
             )
 
     job["status"]      = "done"
+    job["finished_at"] = datetime.now().isoformat()
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "UPDATE scrape_jobs SET status=?, finished_at=? WHERE job_id=?",
+            ("done", job["finished_at"], job_id)
+        )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Trader-grade extraction — derived BoM + LLM extraction of latest disclosures
+# ══════════════════════════════════════════════════════════════════════════════
+def _extract_one_symbol(symbol: str, do_llm: bool = True) -> dict:
+    """
+    Run the full extraction stack for ONE symbol:
+      1. derived_bom from screener.in → company_bom rows
+      2. (if do_llm) LLM extraction over latest AR + latest investor presentation
+         + latest concall transcript
+    Returns counts dict: {derived, ar, ip, concall, errors}.
+    """
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.derived_bom  import compute_derived_bom, upsert_bom_rows  # type: ignore
+
+    sym = symbol.upper()
+    out = {"derived": 0, "ar": 0, "ip": 0, "concall": 0, "errors": 0}
+
+    # 1. Derived BoM (instant, deterministic)
+    try:
+        rows = compute_derived_bom(sym)
+        out["derived"] = upsert_bom_rows(rows)
+    except Exception as e:
+        log.error("derived_bom(%s) failed: %s", sym, e)
+        out["errors"] += 1
+
+    if not do_llm:
+        return out
+
+    # 2. LLM extraction — only the LATEST disclosure of each kind
+    try:
+        from extraction.llm_extractor import extract_and_persist  # type: ignore
+    except Exception as e:
+        log.error("llm_extractor import failed: %s", e)
+        out["errors"] += 1
+        return out
+
+    # Pick the most CONTENT-RICH disclosure of each kind. Order by:
+    #   1. headline keyword (transcript/presentation > vague meeting notices),
+    #   2. text length (longer = more substance),
+    #   3. recency.
+    sources_to_run = [
+        ("annual_report", """
+            SELECT id, to_yr, pdf_text FROM annual_reports
+             WHERE symbol=? AND pdf_text IS NOT NULL AND LENGTH(pdf_text) > 2000
+             ORDER BY to_yr DESC LIMIT 1
+        """, "llm_annual_report", "ar"),
+        ("investor_pres", """
+            SELECT id, an_dt, pdf_text FROM announcements
+             WHERE symbol=? AND pdf_text IS NOT NULL AND LENGTH(pdf_text) > 3000
+               AND (LOWER(category) LIKE '%investor%'
+                    OR LOWER(headline) LIKE '%presentation%'
+                    OR LOWER(headline) LIKE '%investor day%'
+                    OR LOWER(headline) LIKE '%earnings call%'
+                    OR LOWER(headline) LIKE '%earning call%')
+             ORDER BY
+               CASE
+                 WHEN LOWER(headline) LIKE '%presentation%' THEN 1
+                 WHEN LOWER(headline) LIKE '%earnings%'     THEN 2
+                 ELSE 3
+               END,
+               LENGTH(pdf_text) DESC,
+               sort_dt DESC
+             LIMIT 1
+        """, "llm_inv_pres", "ip"),
+        ("concall", """
+            SELECT id, an_dt, pdf_text FROM announcements
+             WHERE symbol=? AND pdf_text IS NOT NULL AND LENGTH(pdf_text) > 3000
+               AND (LOWER(category) LIKE '%analyst%'
+                    OR LOWER(headline) LIKE '%transcript%'
+                    OR LOWER(headline) LIKE '%con. call%'
+                    OR LOWER(headline) LIKE '%concall%'
+                    OR LOWER(headline) LIKE '%conference call%')
+             ORDER BY
+               CASE
+                 WHEN LOWER(headline) LIKE '%transcript%' THEN 1
+                 WHEN LOWER(headline) LIKE '%con%call%'   THEN 2
+                 ELSE 3
+               END,
+               LENGTH(pdf_text) DESC,
+               sort_dt DESC
+             LIMIT 1
+        """, "llm_concall", "concall"),
+    ]
+
+    for label, sql, tag, count_key in sources_to_run:
+        try:
+            with sqlite3.connect(DB_PATH) as c:
+                row = c.execute(sql, (sym,)).fetchone()
+            if not row:
+                continue
+            row_id, fy, text = row
+            if not text or len(text) < 500:
+                continue
+            res = extract_and_persist(
+                symbol=sym,
+                text=text,
+                source=tag,
+                source_id=str(row_id),
+                source_label=f"{sym} {label} {fy}",
+                confidence=0.7,
+            )
+            counts = res.get("counts") or {}
+            out[count_key] = sum(counts.values())
+        except Exception as e:
+            log.error("LLM %s for %s failed: %s", label, sym, e)
+            out["errors"] += 1
+
+    return out
+
+
+def _run_bulk_extraction(job_id: str, symbols: list[str], do_llm: bool):
+    """Background runner for the dependency-extraction job."""
+    job = _SCRAPE_JOBS[job_id]
+    job["status"] = "running"
+    job["started_at"] = datetime.now().isoformat()
+    job["total"] = len(symbols)
+    job["done"] = 0
+    job["errors"] = 0
+
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "INSERT OR REPLACE INTO scrape_jobs (job_id,status,total,started_at) VALUES (?,?,?,?)",
+            (job_id, "running", len(symbols), job["started_at"])
+        )
+
+    totals = {"derived": 0, "ar": 0, "ip": 0, "concall": 0}
+    for sym in symbols:
+        try:
+            r = _extract_one_symbol(sym, do_llm=do_llm)
+            for k in totals:
+                totals[k] += r.get(k, 0)
+            job["errors"] += r.get("errors", 0)
+            job["done"] += 1
+        except Exception as e:
+            log.error("extraction job sym=%s err=%s", sym, e)
+            job["errors"] += 1
+
+        job["log"] = (
+            f"{job['done']}/{job['total']} | derived={totals['derived']} "
+            f"AR={totals['ar']} IP={totals['ip']} concall={totals['concall']} "
+            f"errors={job['errors']}"
+        )
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE scrape_jobs SET done=?, errors=?, log=? WHERE job_id=?",
+                (job["done"], job["errors"], job["log"], job_id)
+            )
+        time.sleep(0.6)  # gentle pacing for Anthropic API
+
+    job["status"] = "done"
+    job["finished_at"] = datetime.now().isoformat()
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "UPDATE scrape_jobs SET status=?, finished_at=? WHERE job_id=?",
+            ("done", job["finished_at"], job_id)
+        )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Screener.in bulk fetch — pre-populate detailed Excel financials for all stocks
+# ══════════════════════════════════════════════════════════════════════════════
+def _fetch_and_store_screener(symbol: str) -> bool:
+    """Fetch screener.in Excel financials for one symbol and persist to DB."""
+    try:
+        import sys, os as _os
+        sys.path.insert(0, _os.path.join(_HERE, "..", ".."))
+        from financial_service import fetch_screener_statements
+
+        data = fetch_screener_statements(symbol)
+        if not data or "error" in data:
+            return False
+
+        with _db_lock, sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE companies SET screener_data=?, screener_updated=? WHERE symbol=?",
+                (json.dumps(data), datetime.now().isoformat(), symbol)
+            )
+        return True
+    except Exception as exc:
+        log.error("_fetch_and_store_screener(%s) error: %s", symbol, exc)
+        return False
+
+
+def _run_bulk_screener(job_id: str, symbols: list[str]):
+    job = _SCRAPE_JOBS[job_id]
+    job["status"] = "running"
+    job["started_at"] = datetime.now().isoformat()
+    job["total"] = len(symbols)
+    job["done"] = 0
+    job["errors"] = 0
+
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "INSERT OR REPLACE INTO scrape_jobs (job_id,status,total,started_at) VALUES (?,?,?,?)",
+            (job_id, "running", len(symbols), job["started_at"])
+        )
+
+    for sym in symbols:
+        ok = _fetch_and_store_screener(sym)
+        if ok:
+            job["done"] += 1
+        else:
+            job["errors"] += 1
+        job["log"] = f"Screener: {job['done']}/{job['total']} | errors: {job['errors']}"
+
+        with sqlite3.connect(DB_PATH) as c:
+            c.execute(
+                "UPDATE scrape_jobs SET done=?, errors=?, log=? WHERE job_id=?",
+                (job["done"], job["errors"], job["log"], job_id)
+            )
+        time.sleep(1.5)  # be polite to screener.in
+
+    job["status"] = "done"
     job["finished_at"] = datetime.now().isoformat()
     with sqlite3.connect(DB_PATH) as c:
         c.execute(
@@ -698,6 +1007,68 @@ def get_company(symbol: str, refresh: bool = False):
         "cmp":         row[6], "pe":       row[7], "pb":         row[8],
         "year_high":   row[9], "year_low": row[10],"last_updated": row[11],
     }
+
+
+# ── Dependency profile ────────────────────────────────────────────────────────
+@router.get("/{symbol}/dependency")
+def get_company_dependency(symbol: str):
+    """
+    Return company dependency profile: RM BoM, macro/micro factors, watchpoints,
+    supply chain, and auto-calculated rules-of-thumb from actual financials.
+    """
+    sym = symbol.upper()
+
+    # Get sector from DB (fallback to empty)
+    with sqlite3.connect(DB_PATH) as c:
+        row = c.execute("SELECT sector FROM companies WHERE symbol=?", (sym,)).fetchone()
+    sector = row[0] if row else ""
+
+    try:
+        import sys, os
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+        from company_dependency import get_dependency_profile
+        profile = get_dependency_profile(sym, sector)
+    except Exception as e:
+        profile = {"sector": sector, "raw_materials": [], "micro_factors": [],
+                   "watchpoints": [], "upstream": [], "downstream": [],
+                   "_is_sector_default": True,
+                   "business_model": f"Profile unavailable: {e}",
+                   "revenue_split": {}}
+
+    # Auto-calculate rules of thumb from actual financials
+    rules_of_thumb: dict = {}
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+        from financial_service import get_financials, compute_pl_impact
+        fins = get_financials(sym)
+        if "error" not in fins:
+            for factor, shock, unit in [
+                ("crude_oil",    10,  "%"),
+                ("usd_inr",       1,  "%"),
+                ("interest_rate", 25, "bps"),
+                ("gold",         10,  "%"),
+                ("steel_hrc",    10,  "%"),
+                ("natural_gas",  10,  "%"),
+            ]:
+                try:
+                    result = compute_pl_impact(sym, {factor: shock}, fins, "immediate")
+                    pat = result.get("total_impact", {}).get("pat_cr", 0) or 0
+                    eps = result.get("total_impact", {}).get("eps_change", 0) or 0
+                    direction = "positive" if pat > 0 else "negative" if pat < 0 else "neutral"
+                    rules_of_thumb[factor] = {
+                        "shock":          shock,
+                        "unit":           unit,
+                        "pat_impact_cr":  round(pat, 1),
+                        "eps_impact":     round(eps, 2),
+                        "direction":      direction,
+                        "label":          f"+{shock}{unit} → {'+' if pat >= 0 else ''}{pat:.0f} Cr PAT",
+                    }
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    return {**profile, "symbol": sym, "sector": sector, "rules_of_thumb": rules_of_thumb}
 
 
 # ── 4. Announcements ──────────────────────────────────────────────────────────
@@ -938,6 +1309,128 @@ def get_scrape_status(job_id: str):
     return job
 
 
+@router.post("/scrape/screener/start")
+def start_screener_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
+    """Bulk-fetch screener.in Excel financials for all stocks in an index."""
+    import uuid
+    job_id = "scr-" + str(uuid.uuid4())[:6]
+
+    if req.symbols:
+        symbols = [s.upper() for s in req.symbols]
+    else:
+        # Pull symbols already in DB (no NSE call needed)
+        with sqlite3.connect(DB_PATH) as c:
+            rows = c.execute("SELECT symbol FROM companies ORDER BY symbol").fetchall()
+        symbols = [r[0] for r in rows]
+        if not symbols:
+            symbols = _get_index_symbols(req.index)
+
+    if not symbols:
+        raise HTTPException(400, "No symbols found")
+
+    _SCRAPE_JOBS[job_id] = {
+        "job_id": job_id, "status": "queued",
+        "total": len(symbols), "done": 0, "errors": 0, "log": "",
+    }
+    background_tasks.add_task(_run_bulk_screener, job_id, symbols)
+    return {"job_id": job_id, "total": len(symbols), "message": f"Screener fetch for {len(symbols)} stocks"}
+
+
+@router.get("/{symbol}/screener")
+def get_screener_data(symbol: str):
+    """Return persisted screener.in financials JSON for a symbol."""
+    sym = symbol.upper()
+    with sqlite3.connect(DB_PATH) as c:
+        row = c.execute(
+            "SELECT screener_data, screener_updated FROM companies WHERE symbol=?",
+            (sym,)
+        ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(404, f"No screener data for {sym}. Run /scrape/screener/start first.")
+    try:
+        return {"symbol": sym, "updated": row[1], "data": json.loads(row[0])}
+    except Exception:
+        raise HTTPException(500, "Corrupt screener_data JSON")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Trader-grade extraction endpoints (Layer 0 + LLM extraction)
+# ══════════════════════════════════════════════════════════════════════════════
+class ExtractionRequest(BaseModel):
+    symbols: List[str] = []
+    do_llm:  bool = True       # set False to only run derived (no Anthropic cost)
+
+
+@router.post("/scrape/extraction/start")
+def start_extraction(req: ExtractionRequest, background_tasks: BackgroundTasks):
+    """Bulk run derived BoM + LLM extraction on selected (or all) stocks."""
+    import uuid
+    job_id = "ex-" + str(uuid.uuid4())[:6]
+
+    if req.symbols:
+        symbols = [s.upper() for s in req.symbols]
+    else:
+        with sqlite3.connect(DB_PATH) as c:
+            symbols = [r[0] for r in c.execute(
+                "SELECT symbol FROM companies ORDER BY symbol"
+            ).fetchall()]
+
+    if not symbols:
+        raise HTTPException(400, "No symbols")
+
+    _SCRAPE_JOBS[job_id] = {
+        "job_id": job_id, "status": "queued",
+        "total": len(symbols), "done": 0, "errors": 0, "log": "",
+    }
+    background_tasks.add_task(_run_bulk_extraction, job_id, symbols, req.do_llm)
+    return {"job_id": job_id, "total": len(symbols),
+            "message": f"Extraction (do_llm={req.do_llm}) for {len(symbols)} stocks"}
+
+
+@router.get("/{symbol}/intelligence")
+def get_intelligence(symbol: str):
+    """Aggregated trader-grade intelligence: BoM, customers, segments, all metadata."""
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.aggregator import get_full_intelligence  # type: ignore
+    return get_full_intelligence(symbol.upper())
+
+
+@router.get("/{symbol}/bom")
+def get_bom_endpoint(symbol: str, fiscal_year: Optional[str] = None):
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.aggregator import get_bom  # type: ignore
+    return get_bom(symbol.upper(), fiscal_year)
+
+
+@router.get("/{symbol}/customers")
+def get_customers_endpoint(symbol: str):
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.aggregator import get_customers  # type: ignore
+    return get_customers(symbol.upper())
+
+
+@router.get("/{symbol}/segments")
+def get_segments_endpoint(symbol: str):
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.aggregator import get_segments  # type: ignore
+    return get_segments(symbol.upper())
+
+
+@router.get("/{symbol}/metadata")
+def get_metadata_endpoint(symbol: str, category: Optional[str] = None):
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.aggregator import get_metadata  # type: ignore
+    grouped = get_metadata(symbol.upper())
+    if category:
+        return {category: grouped.get(category, [])}
+    return grouped
+
+
 @router.get("/scrape-jobs/all")
 def list_scrape_jobs():
     with sqlite3.connect(DB_PATH) as c:
@@ -961,5 +1454,8 @@ def db_stats():
             "annual_reports":  c.execute("SELECT COUNT(*) FROM annual_reports").fetchone()[0],
             "pdfs_extracted":  c.execute(
                 "SELECT COUNT(*) FROM announcements WHERE pdf_text != '' AND pdf_text IS NOT NULL"
+            ).fetchone()[0],
+            "screener_loaded": c.execute(
+                "SELECT COUNT(*) FROM companies WHERE screener_data IS NOT NULL AND screener_data != ''"
             ).fetchone()[0],
         }

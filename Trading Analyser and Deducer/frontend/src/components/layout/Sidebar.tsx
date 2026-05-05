@@ -1,21 +1,21 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Brain, BarChart2, GitCompare,
-  Layers, TrendingUp, Globe, Zap, FileBarChart2, Telescope, Building2, Newspaper,
+  Layers, TrendingUp, Globe, Zap, Telescope, Building2, Newspaper, Radio,
 } from 'lucide-react'
 
 const NAV = [
-  { to: '/',            icon: LayoutDashboard, label: 'Dashboard',                  color: 'var(--accent)',  shortcut: '1' },
-  { to: '/news',        icon: Newspaper,       label: 'News Intelligence',          color: 'var(--amber)',   shortcut: '2' },
-  { to: '/explore',     icon: Telescope,       label: 'Global Thematic Explorer',   color: 'var(--purple)',  shortcut: '3' },
-  { to: '/company',     icon: Building2,       label: 'Company Intelligence',       color: 'var(--cyan)',    shortcut: '4' },
-  { to: '/fundamental', icon: FileBarChart2,   label: 'Fundamental Macro Analyser', color: 'var(--green)',   shortcut: '5' },
-  { to: '/macro',       icon: Globe,           label: 'Macro Intelligence',         color: 'var(--red)',     shortcut: '6' },
-  { to: '/deals',       icon: Layers,          label: 'Deals Intelligence',         color: 'var(--orange)',  shortcut: '7' },
-  { to: '/analyze',     icon: Brain,           label: 'Strategy Analyzer',          color: 'var(--purple)',  shortcut: '8' },
-  { to: '/backtest',    icon: BarChart2,       label: 'Backtester',                 color: 'var(--green)',   shortcut: '9' },
-  { to: '/compare',     icon: GitCompare,      label: 'Comparator',                 color: 'var(--cyan)',    shortcut: '0' },
-  { to: '/options',     icon: TrendingUp,      label: 'Options Builder',            color: 'var(--amber)',   shortcut: 'O' },
+  { to: '/',         icon: LayoutDashboard, label: 'Dashboard',                color: 'var(--accent)',  shortcut: '1' },
+  { to: '/live',     icon: Radio,           label: 'Live Feed',                color: 'var(--green)',   shortcut: '2' },
+  { to: '/news',     icon: Newspaper,       label: 'News Intelligence',        color: 'var(--amber)',   shortcut: '3' },
+  { to: '/explore',  icon: Telescope,       label: 'Global Thematic Explorer', color: 'var(--purple)',  shortcut: '4' },
+  { to: '/company',  icon: Building2,       label: 'Company Intelligence',     color: 'var(--cyan)',    shortcut: '5' },
+  { to: '/macro',    icon: Globe,           label: 'Macro Intelligence',       color: 'var(--red)',     shortcut: '6' },
+  { to: '/deals',    icon: Layers,          label: 'Deals Intelligence',       color: 'var(--orange)',  shortcut: '7' },
+  { to: '/analyze',  icon: Brain,           label: 'Strategy Analyzer',        color: 'var(--purple)',  shortcut: '8' },
+  { to: '/backtest', icon: BarChart2,       label: 'Backtester',               color: 'var(--green)',   shortcut: '9' },
+  { to: '/compare',  icon: GitCompare,      label: 'Comparator',               color: 'var(--cyan)',    shortcut: '0' },
+  { to: '/options',  icon: TrendingUp,      label: 'Options Builder',          color: 'var(--amber)',   shortcut: 'C' },
 ]
 
 export function Sidebar() {
