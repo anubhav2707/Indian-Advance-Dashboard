@@ -102,7 +102,7 @@ export default function RiskAnalyser() {
         mode={importMode}
         onModeChange={setImportMode}
         positions={positions}
-        onPositionsLoaded={(p, name) => {
+        onPositionsLoaded={(p: any[], name?: string) => {
           setPositions(p)
           if (name) setPortfolioName(name)
           setIsDefaultLoaded(false)
@@ -307,7 +307,7 @@ function PortfolioImport({ mode, onModeChange, positions, onPositionsLoaded, onC
                 </tr>
               </thead>
               <tbody>
-                {positions.map((p, i) => (
+                {positions.map((p: any, i: number) => (
                   <tr key={i} style={{ borderBottom: '1px solid #0f1923' }}>
                     <td style={{ padding: '7px 12px', color: '#e2e8f0', fontWeight: 600 }}>{p.symbol}</td>
                     <td style={{ padding: '7px 12px', color: '#94a3b8' }}>{p.sector || '—'}</td>
