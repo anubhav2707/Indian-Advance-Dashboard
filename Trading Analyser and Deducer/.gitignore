@@ -41,10 +41,14 @@ data/*.zip
 !explore_history.db
 !data/deals.db
 !DATA/deals.db
-!api/company_intel.db
 !api/news_intel.db
 !api/macro_data.db
 !api/nifty_daily.db
+
+# company_intel.db is seeded: full DB stays local, only slim seed is committed
+# (code bootstraps the working DB from the seed on first run)
+!api/company_intel.seed.db
+!api/risk/default_portfolio.csv
 
 # Generated outputs
 outputs/

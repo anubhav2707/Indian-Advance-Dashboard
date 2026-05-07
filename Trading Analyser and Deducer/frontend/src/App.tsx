@@ -12,6 +12,7 @@ import Explore                from '@/pages/Explore'
 import CompanyIntelligence    from '@/pages/CompanyIntelligence'
 import NewsIntelligence       from '@/pages/NewsIntelligence'
 import LiveFeed               from '@/pages/LiveFeed'
+import RiskAnalyser           from '@/pages/RiskAnalyser'
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -35,6 +36,7 @@ export default function App() {
             <Route path="company"     element={<CompanyIntelligence/>}/>
             <Route path="news"        element={<NewsIntelligence/>}/>
             <Route path="live"        element={<LiveFeed/>}/>
+            <Route path="risk"        element={<RiskAnalyser/>}/>
           </Route>
         </Routes>
       </BrowserRouter>

@@ -61,6 +61,9 @@ app.include_router(macro_data_router, prefix="/api/macro-data", tags=["macro-dat
 from api.routers.live_feed import router as live_feed_router
 app.include_router(live_feed_router, prefix="/api/live-feed", tags=["live-feed"])
 
+from api.routers.risk import router as risk_router
+app.include_router(risk_router, prefix="/api/risk", tags=["risk"])
+
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
 DEALS_DB = os.path.join(ROOT, "data", "deals.db")

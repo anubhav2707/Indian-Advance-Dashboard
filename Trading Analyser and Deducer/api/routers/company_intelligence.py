@@ -79,7 +79,23 @@ _db_lock = threading.Lock()
 # ══════════════════════════════════════════════════════════════════════════════
 # Database
 # ══════════════════════════════════════════════════════════════════════════════
+def _bootstrap_from_seed():
+    """If the working DB doesn't exist (fresh clone), copy from the bundled
+    slim seed DB so the app starts with sample data immediately."""
+    if os.path.exists(DB_PATH):
+        return
+    seed_path = os.path.join(_HERE, "..", "company_intel.seed.db")
+    if os.path.exists(seed_path):
+        try:
+            import shutil
+            shutil.copy2(seed_path, DB_PATH)
+            log.info("Bootstrapped %s from %s", DB_PATH, seed_path)
+        except Exception as exc:
+            log.warning("Could not bootstrap from seed: %s", exc)
+
+
 def _init_db():
+    _bootstrap_from_seed()
     with sqlite3.connect(DB_PATH) as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS companies (
@@ -246,7 +262,68 @@ def _init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_meta_sym ON company_metadata(symbol);
         CREATE INDEX IF NOT EXISTS idx_meta_cat ON company_metadata(category);
+
+        -- Supply-chain relationships (suppliers + customers, with cross-references
+        -- to Nifty 500 listed counterparties)
+        CREATE TABLE IF NOT EXISTS company_relationships (
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol            TEXT NOT NULL,
+            related_name      TEXT NOT NULL,
+            related_symbol    TEXT,
+            relationship_type TEXT NOT NULL,
+            what              TEXT,
+            pct_business      REAL,
+            tx_amount_cr      REAL,
+            tx_type           TEXT,
+            geography         TEXT,
+            source            TEXT,
+            source_id         TEXT,
+            confidence        REAL,
+            raw_quote         TEXT,
+            extracted_at      TEXT DEFAULT (datetime('now')),
+            UNIQUE(symbol, related_name, relationship_type, source)
+        );
+        CREATE INDEX IF NOT EXISTS idx_rel_sym  ON company_relationships(symbol);
+        CREATE INDEX IF NOT EXISTS idx_rel_rsym ON company_relationships(related_symbol);
+        CREATE INDEX IF NOT EXISTS idx_rel_type ON company_relationships(relationship_type);
+
+        -- Portfolio Risk Analyser tables
+        CREATE TABLE IF NOT EXISTS portfolios (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            name           TEXT NOT NULL,
+            source         TEXT,
+            total_value_cr REAL,
+            position_count INTEGER,
+            created_at     TEXT DEFAULT (datetime('now')),
+            last_analyzed  TEXT
+        );
+        CREATE TABLE IF NOT EXISTS portfolio_positions (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_id INTEGER REFERENCES portfolios(id) ON DELETE CASCADE,
+            symbol       TEXT NOT NULL,
+            quantity     REAL,
+            avg_price    REAL,
+            ltp          REAL,
+            invested_cr  REAL,
+            current_cr   REAL,
+            pnl_cr       REAL,
+            sector       TEXT,
+            notes        TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_pp_pid ON portfolio_positions(portfolio_id);
+        CREATE INDEX IF NOT EXISTS idx_pp_sym ON portfolio_positions(symbol);
+        CREATE TABLE IF NOT EXISTS risk_runs (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_id INTEGER,
+            run_at       TEXT DEFAULT (datetime('now')),
+            report_json  TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_rr_pid ON risk_runs(portfolio_id);
         """)
+        # Migration: stake_pct column for subsidiary/JV ownership %
+        rel_cols = {r[1] for r in c.execute("PRAGMA table_info(company_relationships)").fetchall()}
+        if "stake_pct" not in rel_cols:
+            c.execute("ALTER TABLE company_relationships ADD COLUMN stake_pct REAL")
         # Migrations for existing DBs
         existing = {r[1] for r in c.execute("PRAGMA table_info(companies)").fetchall()}
         if "screener_data" not in existing:
@@ -1394,6 +1471,95 @@ def get_intelligence(symbol: str):
     sys.path.insert(0, os.path.join(_HERE, ".."))
     from extraction.aggregator import get_full_intelligence  # type: ignore
     return get_full_intelligence(symbol.upper())
+
+
+@router.get("/{symbol}/causal-flow")
+def get_causal_flow(symbol: str):
+    """4-step causal chain: business → drivers → P&L cascade → projection + macro what-ifs."""
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.causal_flow import build_causal_flow  # type: ignore
+    return build_causal_flow(symbol.upper())
+
+
+@router.get("/{symbol}/relationships")
+def get_relationships_endpoint(symbol: str):
+    """Suppliers + customers (with Nifty 500 cross-references)."""
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.relationships import get_relationships  # type: ignore
+    return get_relationships(symbol.upper())
+
+
+@router.post("/scrape/relationships/bootstrap")
+def bootstrap_relationships():
+    """Phase-1 idempotent bootstrap: walk curated upstream/downstream + mirror customer
+    rows + reverse inference."""
+    import sys
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from extraction.relationships import (  # type: ignore
+        bootstrap_curated, mirror_company_customers, reverse_inference,
+    )
+    r1 = bootstrap_curated()
+    n  = mirror_company_customers()
+    ri = reverse_inference()
+    return {"curated": r1, "mirrored_customers": n, "reverse_inferred": ri}
+
+
+@router.post("/scrape/contracts/start")
+def start_contracts_extraction(background_tasks: BackgroundTasks):
+    """Phase 2B: mine existing announcements categorized as Contracts/Orders/
+    Acquisitions/Agreements for counterparties."""
+    import sys, uuid
+    job_id = "ann-" + str(uuid.uuid4())[:6]
+
+    def runner():
+        sys.path.insert(0, os.path.join(_HERE, ".."))
+        from extraction.announcement_parser import run_for_all  # type: ignore
+        try:
+            result = run_for_all()
+            with sqlite3.connect(DB_PATH) as c:
+                c.execute(
+                    "UPDATE scrape_jobs SET status=?, finished_at=?, log=? WHERE job_id=?",
+                    ("done", datetime.now().isoformat(), json.dumps(result), job_id))
+        except Exception as e:
+            log.error("contracts job err: %s", e)
+
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "INSERT OR REPLACE INTO scrape_jobs (job_id, status, total, started_at) VALUES (?,?,?,?)",
+            (job_id, "running", 0, datetime.now().isoformat()))
+    background_tasks.add_task(runner)
+    return {"job_id": job_id, "message": "Contracts extraction running"}
+
+
+@router.post("/scrape/ar-recrawl/start")
+def start_ar_recrawl(background_tasks: BackgroundTasks, year_min: int = 2024, workers: int = 4):
+    """Phase 2A: re-fetch AR PDFs (post-FY{year_min}) with full text extraction."""
+    import sys, uuid
+    job_id = "ar-" + str(uuid.uuid4())[:6]
+
+    def runner():
+        sys.path.insert(0, os.path.join(_HERE, ".."))
+        from extraction.ar_recrawler import run as recrawl_run  # type: ignore
+        from extraction.ar_regex_extractor import run_for_all as regex_run  # type: ignore
+        try:
+            r1 = recrawl_run(year_min=year_min, workers=workers)
+            r2 = regex_run()
+            with sqlite3.connect(DB_PATH) as c:
+                c.execute(
+                    "UPDATE scrape_jobs SET status=?, finished_at=?, log=? WHERE job_id=?",
+                    ("done", datetime.now().isoformat(),
+                     json.dumps({"recrawl": r1, "regex": r2}), job_id))
+        except Exception as e:
+            log.error("ar-recrawl job err: %s", e)
+
+    with sqlite3.connect(DB_PATH) as c:
+        c.execute(
+            "INSERT OR REPLACE INTO scrape_jobs (job_id, status, total, started_at) VALUES (?,?,?,?)",
+            (job_id, "running", 0, datetime.now().isoformat()))
+    background_tasks.add_task(runner)
+    return {"job_id": job_id, "message": f"AR re-crawl + regex extraction (FY≥{year_min}) running"}
 
 
 @router.get("/{symbol}/bom")

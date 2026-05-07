@@ -331,96 +331,6 @@ function AnnouncementsTab({ symbol }: { symbol: string }) {
   )
 }
 
-// ── Financials tab ────────────────────────────────────────────────────────────
-function FinancialsTab({ symbol }: { symbol: string }) {
-  const [fins, setFins] = useState<Financial[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    setLoading(true)
-    axios.get(`${API}/api/company/${symbol}/financials`)
-      .then(r => setFins(r.data))
-      .finally(() => setLoading(false))
-  }, [symbol])
-
-  if (loading) return (
-    <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
-      <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }}/>
-    </div>
-  )
-  if (!fins.length) return (
-    <div style={{ color: '#64748b', padding: 20, textAlign: 'center' }}>
-      No financial data available. Run a scrape first.
-    </div>
-  )
-
-  const quarterly = fins.filter(f => f.result_type !== 'A').slice(0, 8)
-  const annual    = fins.filter(f => f.result_type === 'A').slice(0, 5)
-
-  const MetricRow = ({ label, values, fmt }: {
-    label: string; values: (number | undefined)[];
-    fmt: (v: number) => string
-  }) => (
-    <tr>
-      <td style={{ padding: '8px 12px', color: '#94a3b8', fontSize: 12.5, borderRight: '1px solid #1e2d3d' }}>
-        {label}
-      </td>
-      {values.map((v, i) => {
-        const prev = values[i + 1]
-        const pct  = v && prev ? ((v - prev) / Math.abs(prev)) * 100 : undefined
-        const up   = pct !== undefined && pct >= 0
-        return (
-          <td key={i} style={{ padding: '8px 12px', textAlign: 'right', color: '#e2e8f0', fontSize: 13 }}>
-            {v ? fmt(v) : '—'}
-            {pct !== undefined && (
-              <span style={{ color: up ? '#4ade80' : '#f87171', fontSize: 10, marginLeft: 4 }}>
-                {up ? '▲' : '▼'}{Math.abs(pct).toFixed(1)}%
-              </span>
-            )}
-          </td>
-        )
-      })}
-    </tr>
-  )
-
-  const TableSection = ({ title, data }: { title: string; data: Financial[] }) => {
-    if (!data.length) return null
-    return (
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ color: '#94a3b8', fontSize: 12, fontWeight: 600, marginBottom: 8 }}>{title}</div>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid #1e2d3d' }}>
-                <th style={{ padding: '8px 12px', textAlign: 'left', color: '#64748b', fontWeight: 500, borderRight: '1px solid #1e2d3d' }}>
-                  Metric
-                </th>
-                {data.map(f => (
-                  <th key={f.period_end} style={{ padding: '8px 12px', textAlign: 'right', color: '#60a5fa', fontWeight: 500, minWidth: 100 }}>
-                    {fmtDate(f.period_end)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <MetricRow label="Revenue (₹ Cr)" values={data.map(f => f.revenue)} fmt={v => fmtCr(v)}/>
-              <MetricRow label="EBITDA (₹ Cr)"  values={data.map(f => f.ebitda)}  fmt={v => fmtCr(v)}/>
-              <MetricRow label="PAT (₹ Cr)"      values={data.map(f => f.pat)}     fmt={v => fmtCr(v)}/>
-              <MetricRow label="EPS (₹)"         values={data.map(f => f.eps)}     fmt={v => `₹${v.toFixed(2)}`}/>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div>
-      <TableSection title="Quarterly Results (₹ Crore)" data={quarterly}/>
-      <TableSection title="Annual Results (₹ Crore)" data={annual}/>
-    </div>
-  )
-}
 
 // ── Corp actions tab ──────────────────────────────────────────────────────────
 function ActionsTab({ symbol }: { symbol: string }) {
@@ -825,7 +735,11 @@ const DIR_CFG = {
 }
 const MAG_COLOR = { high: '#f87171', medium: '#fbbf24', low: '#4ade80' }
 
-function DependencyTab({ symbol }: { symbol: string }) {
+function DependencyTab({ symbol, onNavigate, onOpenFlow }: {
+  symbol: string;
+  onNavigate?: (sym: string) => void;
+  onOpenFlow?: () => void;
+}) {
   const { data, isLoading } = useQuery({
     queryKey: ['company-dependency', symbol],
     queryFn: () => axios.get(`${API}/api/company/${symbol}/dependency`).then(r => r.data),
@@ -867,6 +781,12 @@ function DependencyTab({ symbol }: { symbol: string }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Compact causal-flow chain at the very top */}
+      <CausalFlowSummary symbol={symbol} onOpenFull={onOpenFlow}/>
+
+      {/* Supplier/customer chips with cross-company navigation */}
+      <SupplyChainSection symbol={symbol} onNavigate={onNavigate}/>
+
       {isDefault && (
         <div style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 6, padding: '8px 12px', fontSize: 11, color: '#fbbf24' }}>
           ⚠ Showing sector-level default profile — company-specific mapping not yet available for {symbol}
@@ -1466,6 +1386,662 @@ function ExtractedIntelligenceSections({ intel }: { intel: any }) {
 }
 
 
+// ════════════════════════════════════════════════════════════════════════════
+// CAUSAL FLOW + SUPPLY CHAIN COMPONENTS
+// ════════════════════════════════════════════════════════════════════════════
+
+// Helper used by all three components
+function _fmtCr(v: number | null | undefined): string {
+  if (v == null || isNaN(v as number)) return '—'
+  if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)} Lac Cr`
+  if (Math.abs(v) >= 1000)   return `₹${(v / 1000).toFixed(1)}K Cr`
+  if (Math.abs(v) >= 1)      return `₹${v.toFixed(0)} Cr`
+  return `₹${v.toFixed(2)} Cr`
+}
+
+const DIR_COLOR: Record<string, string> = {
+  positive: '#4ade80', negative: '#f87171', neutral: '#fbbf24',
+  high: '#f87171',     medium: '#fbbf24',    low: '#94a3b8',
+}
+
+// ─── Compact 4-step causal-flow chain at the top of Dependency tab ─────────
+function CausalFlowSummary({ symbol, onOpenFull }: { symbol: string; onOpenFull?: () => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['causal-flow', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/causal-flow`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+  if (isLoading || !data) return null
+
+  const seg: any[] = data.step1_business || []
+  const drv: any[] = data.step2_drivers || []
+  const pl       = data.step3_pl_cascade
+  const proj     = data.step5_projection
+
+  const stepStyle: any = {
+    flex: 1, minWidth: 200, background: '#0a1628',
+    border: '1px solid #1e2d3d', borderRadius: 10, padding: '14px 16px',
+    display: 'flex', flexDirection: 'column', gap: 6,
+  }
+  const labelStyle: any = {
+    fontSize: 10, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6,
+  }
+  const Arrow = () => (
+    <div style={{ display: 'flex', alignItems: 'center', color: '#475569', fontSize: 22, fontWeight: 700 }}>→</div>
+  )
+
+  return (
+    <div style={{ background: 'linear-gradient(90deg, rgba(96,165,250,0.06), rgba(74,222,128,0.06))', border: '1px solid rgba(96,165,250,0.2)', borderRadius: 12, padding: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <div style={{ fontSize: 13, color: '#cbd5e1', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Activity size={14}/> Causal Flow
+        </div>
+        {onOpenFull && (
+          <button onClick={onOpenFull} style={{ background: 'transparent', border: '1px solid #1e3a5f', color: '#60a5fa', borderRadius: 6, padding: '4px 12px', cursor: 'pointer', fontSize: 11 }}>
+            Open full view →
+          </button>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', flexWrap: 'wrap' }}>
+        {/* Step 1 — Business mix */}
+        <div style={stepStyle}>
+          <div style={labelStyle}>1. Business</div>
+          {seg.length === 0 ? (
+            <div style={{ color: '#475569', fontSize: 12 }}>No segment data</div>
+          ) : seg.slice(0, 4).map((s: any, i: number) => (
+            <div key={i} style={{ color: '#cbd5e1', fontSize: 12.5, lineHeight: 1.4 }}>
+              <span style={{ color: '#60a5fa', fontWeight: 600 }}>{s.pct_revenue ? `${Math.round(s.pct_revenue)}%` : '—'}</span>
+              <span style={{ marginLeft: 6 }}>{(s.segment || '').substring(0, 28)}</span>
+            </div>
+          ))}
+        </div>
+        <Arrow/>
+
+        {/* Step 2 — Drivers */}
+        <div style={stepStyle}>
+          <div style={labelStyle}>2. Drivers</div>
+          {drv.length === 0 ? (
+            <div style={{ color: '#475569', fontSize: 12 }}>No driver data</div>
+          ) : drv.slice(0, 4).map((d: any, i: number) => {
+            const c = DIR_COLOR[d.direction] || '#94a3b8'
+            const sign = d.direction === 'positive' ? '↑' : d.direction === 'negative' ? '↓' : '·'
+            return (
+              <div key={i} style={{ color: '#cbd5e1', fontSize: 12.5, lineHeight: 1.4 }}>
+                <span style={{ color: c, fontWeight: 700, marginRight: 5 }}>{sign}</span>
+                <span>{(d.factor || '').substring(0, 28)}</span>
+                {d.pct_cogs ? <span style={{ color: '#475569', marginLeft: 6, fontSize: 11 }}>{Math.round(d.pct_cogs)}%</span> : null}
+              </div>
+            )
+          })}
+        </div>
+        <Arrow/>
+
+        {/* Step 3 — P&L Cascade */}
+        <div style={stepStyle}>
+          <div style={labelStyle}>3. P&amp;L cascade</div>
+          {!pl ? (
+            <div style={{ color: '#475569', fontSize: 12 }}>No financials</div>
+          ) : (
+            <>
+              <div style={{ color: '#cbd5e1', fontSize: 12 }}>Rev <span style={{ color: '#60a5fa', fontWeight: 600 }}>{_fmtCr(pl.revenue_cr)}</span></div>
+              <div style={{ color: '#cbd5e1', fontSize: 12 }}>EBITDA <span style={{ color: '#a78bfa', fontWeight: 600 }}>{_fmtCr(pl.ebitda_cr)}</span> <span style={{ color: '#475569' }}>({pl.ebitda_margin}%)</span></div>
+              <div style={{ color: '#cbd5e1', fontSize: 12 }}>PAT <span style={{ color: '#4ade80', fontWeight: 600 }}>{_fmtCr(pl.pat_cr)}</span> <span style={{ color: '#475569' }}>({pl.pat_margin}%)</span></div>
+              <div style={{ color: '#475569', fontSize: 10 }}>{pl.fiscal_year}</div>
+            </>
+          )}
+        </div>
+        <Arrow/>
+
+        {/* Step 4 — Projection */}
+        <div style={stepStyle}>
+          <div style={labelStyle}>4. Projection</div>
+          {!proj ? (
+            <div style={{ color: '#475569', fontSize: 12 }}>No projection</div>
+          ) : (
+            <>
+              <div style={{ color: '#cbd5e1', fontSize: 12 }}>{proj.next_fy}: <span style={{ color: '#4ade80', fontWeight: 700 }}>{_fmtCr(proj.next_revenue_cr)}</span></div>
+              <div style={{ color: '#fbbf24', fontSize: 12, fontWeight: 600 }}>+{proj.growth_pct}% YoY</div>
+              <div style={{ color: '#475569', fontSize: 10 }}>via {proj.method}</div>
+              {proj.method === 'guidance' && (
+                <div style={{ color: '#4ade80', fontSize: 9, background: 'rgba(74,222,128,0.1)', borderRadius: 3, padding: '2px 6px', alignSelf: 'flex-start' }}>MGMT GUIDED</div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Full Causal Flow tab — vertical, with reasoning ────────────────────────
+function CausalFlowTab({ symbol, onNavigate: _ }: { symbol: string; onNavigate?: (sym: string) => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['causal-flow-full', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/causal-flow`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+  if (isLoading) return <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}><Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }}/></div>
+  if (!data) return <div style={{ color: '#475569', padding: 20 }}>No causal-flow data.</div>
+
+  const seg: any[] = data.step1_business || []
+  const drv: any[] = data.step2_drivers || []
+  const pl       = data.step3_pl_cascade
+  const whatifs: any[] = data.step4_macro_whatifs || []
+  const proj     = data.step5_projection
+
+  // Group drivers by type
+  const drvByType: Record<string, any[]> = {}
+  drv.forEach((d: any) => { (drvByType[d.type || 'other'] = drvByType[d.type || 'other'] || []).push(d) })
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {/* HEADER */}
+      <div style={{ background: 'linear-gradient(90deg, rgba(96,165,250,0.10), rgba(74,222,128,0.10))', border: '1px solid rgba(96,165,250,0.30)', borderRadius: 12, padding: '14px 18px' }}>
+        <div style={{ fontSize: 14, color: '#e2e8f0', fontWeight: 700, marginBottom: 4 }}>
+          {data.name || symbol} — Causal Chain
+        </div>
+        <div style={{ fontSize: 12, color: '#94a3b8' }}>
+          Business mix → Cost &amp; demand drivers → Profit cascade → Macro what-ifs → Sales projection
+        </div>
+      </div>
+
+      {/* STEP 1 — Business */}
+      <FlowStepCard num={1} title="Business Mix" icon="🏭">
+        {seg.length === 0 ? (
+          <div style={{ color: '#64748b', fontSize: 13 }}>Segment breakdown not yet available — run extraction.</div>
+        ) : (
+          <>
+            {/* Stacked horizontal bar */}
+            <div style={{ display: 'flex', height: 32, borderRadius: 6, overflow: 'hidden', marginBottom: 14 }}>
+              {seg.slice(0, 6).map((s: any, i: number) => {
+                const colors = ['#60a5fa', '#a78bfa', '#fbbf24', '#4ade80', '#f97316', '#94a3b8']
+                const w = s.pct_revenue || (100 / seg.length)
+                return <div key={i} title={`${s.segment}: ${s.pct_revenue}%`} style={{ width: `${w}%`, background: colors[i % colors.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0a1628', fontSize: 11, fontWeight: 700 }}>
+                  {w >= 8 ? `${Math.round(w)}%` : ''}
+                </div>
+              })}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+              {seg.slice(0, 8).map((s: any, i: number) => {
+                const colors = ['#60a5fa', '#a78bfa', '#fbbf24', '#4ade80', '#f97316', '#94a3b8']
+                return <div key={i} style={{ background: '#0a1628', borderLeft: `3px solid ${colors[i % colors.length]}`, padding: '10px 12px', borderRadius: 4 }}>
+                  <div style={{ color: '#e2e8f0', fontSize: 13, fontWeight: 600 }}>{s.segment}</div>
+                  <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 3 }}>
+                    {s.pct_revenue != null ? `${s.pct_revenue}% rev` : ''}
+                    {s.revenue_cr ? ` · ${_fmtCr(s.revenue_cr)}` : ''}
+                  </div>
+                  {s.ebit_margin_pct != null && <div style={{ color: '#4ade80', fontSize: 11, marginTop: 2 }}>EBIT margin {s.ebit_margin_pct.toFixed(1)}%</div>}
+                </div>
+              })}
+            </div>
+          </>
+        )}
+      </FlowStepCard>
+
+      {/* STEP 2 — Drivers */}
+      <FlowStepCard num={2} title="Drivers" icon="⚙️">
+        {drv.length === 0 ? (
+          <div style={{ color: '#64748b', fontSize: 13 }}>No drivers identified.</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+            {drv.map((d: any, i: number) => {
+              const c = DIR_COLOR[d.direction] || '#94a3b8'
+              const mc = DIR_COLOR[d.magnitude] || '#94a3b8'
+              const sign = d.direction === 'positive' ? '▲' : d.direction === 'negative' ? '▼' : '·'
+              return <div key={i} style={{ background: '#0a1628', border: `1px solid ${c}40`, borderRadius: 8, padding: '12px 14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ color: c, fontSize: 14, fontWeight: 700 }}>{sign}</span>
+                    <span style={{ color: '#e2e8f0', fontSize: 13.5, fontWeight: 600 }}>{d.factor}</span>
+                  </div>
+                  <span style={{ color: mc, fontSize: 9, background: `${mc}15`, border: `1px solid ${mc}40`, borderRadius: 3, padding: '2px 7px', fontWeight: 700 }}>
+                    {(d.magnitude || '').toUpperCase()}
+                  </span>
+                </div>
+                <div style={{ color: '#94a3b8', fontSize: 11.5, lineHeight: 1.5, marginBottom: 6 }}>{d.rationale}</div>
+                <div style={{ display: 'flex', gap: 10, fontSize: 10, color: '#475569' }}>
+                  <span style={{ background: '#1e2d3d', borderRadius: 3, padding: '1px 6px' }}>{d.type}</span>
+                  {d.lag && <span>⏱ {d.lag}</span>}
+                  {d.proxy && <span>📊 {(d.proxy || '').substring(0, 28)}</span>}
+                </div>
+              </div>
+            })}
+          </div>
+        )}
+      </FlowStepCard>
+
+      {/* STEP 3 — P&L Waterfall */}
+      <FlowStepCard num={3} title="P&L Cascade" icon="💰">
+        {!pl ? (
+          <div style={{ color: '#64748b', fontSize: 13 }}>No financials available.</div>
+        ) : (
+          <>
+            <div style={{ color: '#94a3b8', fontSize: 11, marginBottom: 10 }}>Latest fiscal year: <strong style={{ color: '#cbd5e1' }}>{pl.fiscal_year}</strong></div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <PLWaterfallRow label="Revenue"            value={pl.revenue_cr}   isMain color="#60a5fa" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="− Operating Expenses" value={-(pl.revenue_cr - pl.ebitda_cr)} color="#f87171" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="EBITDA"             value={pl.ebitda_cr}    isMain color="#a78bfa" max={pl.revenue_cr} margin={pl.ebitda_margin}/>
+              <PLWaterfallRow label="− Depreciation"     value={-pl.depreciation_cr} color="#f87171" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="EBIT"               value={pl.ebit_cr}      color="#fbbf24" max={pl.revenue_cr} margin={pl.ebit_margin}/>
+              <PLWaterfallRow label="+ Other Income"     value={pl.other_income_cr} color="#4ade80" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="− Interest"         value={-pl.interest_cr} color="#f87171" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="PBT"                value={pl.pretax_cr}    color="#fbbf24" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="− Tax"              value={-pl.tax_cr}      color="#f87171" max={pl.revenue_cr}/>
+              <PLWaterfallRow label="PAT"                value={pl.pat_cr}       isMain color="#4ade80" max={pl.revenue_cr} margin={pl.pat_margin}/>
+            </div>
+          </>
+        )}
+      </FlowStepCard>
+
+      {/* STEP 4 — Macro What-Ifs */}
+      <FlowStepCard num={4} title="Macro What-Ifs" icon="📐">
+        {whatifs.length === 0 ? (
+          <div style={{ color: '#64748b', fontSize: 13 }}>No macro sensitivities computed.</div>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #1e2d3d' }}>
+                <th style={{ textAlign: 'left',  padding: '8px 10px', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>Shock</th>
+                <th style={{ textAlign: 'right', padding: '8px 10px', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>EBITDA Δ</th>
+                <th style={{ textAlign: 'right', padding: '8px 10px', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>PAT Δ</th>
+                <th style={{ textAlign: 'left',  padding: '8px 10px', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>Mag</th>
+                <th style={{ textAlign: 'left',  padding: '8px 10px', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>Reasoning</th>
+              </tr>
+            </thead>
+            <tbody>
+              {whatifs.map((w: any, i: number) => {
+                const c = DIR_COLOR[w.direction] || '#94a3b8'
+                const mc = DIR_COLOR[w.magnitude] || '#94a3b8'
+                return <tr key={i} style={{ borderBottom: '1px solid #0f1923' }} title={w.rationale}>
+                  <td style={{ padding: '10px 10px', color: '#cbd5e1' }}>{w.label}</td>
+                  <td style={{ padding: '10px 10px', textAlign: 'right', color: c, fontFamily: 'monospace', fontWeight: 700 }}>{w.ebitda_delta_cr != null ? (w.ebitda_delta_cr > 0 ? '+' : '') + _fmtCr(w.ebitda_delta_cr) : '—'}</td>
+                  <td style={{ padding: '10px 10px', textAlign: 'right', color: c, fontFamily: 'monospace', fontWeight: 700 }}>{w.pat_delta_cr != null ? (w.pat_delta_cr > 0 ? '+' : '') + _fmtCr(w.pat_delta_cr) : '—'}</td>
+                  <td style={{ padding: '10px 10px' }}>
+                    <span style={{ color: mc, fontSize: 9, background: `${mc}15`, border: `1px solid ${mc}40`, borderRadius: 3, padding: '2px 7px', fontWeight: 700 }}>{(w.magnitude || '').toUpperCase()}</span>
+                  </td>
+                  <td style={{ padding: '10px 10px', color: '#94a3b8', fontSize: 12 }}>{(w.rationale || '').substring(0, 80)}</td>
+                </tr>
+              })}
+            </tbody>
+          </table>
+        )}
+      </FlowStepCard>
+
+      {/* STEP 5 — Projection */}
+      <FlowStepCard num={5} title="Sales Projection" icon="🎯">
+        {!proj ? (
+          <div style={{ color: '#64748b', fontSize: 13 }}>No projection available.</div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 30, padding: 14, background: '#0a1628', borderRadius: 8 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ color: '#475569', fontSize: 11, marginBottom: 4 }}>{proj.current_fy}</div>
+              <div style={{ color: '#cbd5e1', fontSize: 22, fontWeight: 700 }}>{_fmtCr(proj.current_revenue_cr)}</div>
+            </div>
+            <div style={{ color: '#fbbf24', fontSize: 28, fontWeight: 700 }}>→</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ color: '#475569', fontSize: 11, marginBottom: 4 }}>{proj.next_fy}</div>
+              <div style={{ color: '#4ade80', fontSize: 22, fontWeight: 700 }}>{_fmtCr(proj.next_revenue_cr)}</div>
+              <div style={{ color: '#fbbf24', fontSize: 13, marginTop: 3, fontWeight: 600 }}>+{proj.growth_pct}% YoY</div>
+            </div>
+            <div style={{ flex: 2, paddingLeft: 20, borderLeft: '1px solid #1e2d3d' }}>
+              <div style={{ display: 'inline-block', color: proj.method === 'guidance' ? '#4ade80' : '#94a3b8', fontSize: 10, background: proj.method === 'guidance' ? 'rgba(74,222,128,0.1)' : '#1e2d3d', borderRadius: 4, padding: '3px 10px', fontWeight: 700, marginBottom: 8 }}>
+                {proj.method === 'guidance' ? '✓ MGMT GUIDED' : proj.method === 'trend' ? 'TREND CAGR' : 'NONE'}
+              </div>
+              <div style={{ color: '#cbd5e1', fontSize: 13, lineHeight: 1.5, marginBottom: 6 }}>{proj.rationale}</div>
+              {proj.source_quote && <div style={{ color: '#475569', fontSize: 11, fontStyle: 'italic', borderLeft: '2px solid #1e2d3d', paddingLeft: 10 }}>"{proj.source_quote.substring(0, 220)}{proj.source_quote.length > 220 ? '…' : ''}"</div>}
+            </div>
+          </div>
+        )}
+      </FlowStepCard>
+    </div>
+  )
+}
+
+function FlowStepCard({ num, title, icon, children }: { num: number; title: string; icon?: string; children: React.ReactNode }) {
+  return (
+    <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 12, padding: '18px 22px', position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+        <div style={{ background: '#1e3a5f', color: '#60a5fa', borderRadius: 999, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>{num}</div>
+        <div style={{ color: '#e2e8f0', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {icon && <span style={{ fontSize: 18 }}>{icon}</span>}
+          {title}
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function PLWaterfallRow({ label, value, color, max, isMain, margin }: { label: string; value: number | null | undefined; color: string; max: number; isMain?: boolean; margin?: number | null }) {
+  const v = value ?? 0
+  const w = max > 0 ? Math.min(100, Math.abs(v) / max * 100) : 0
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ width: 200, color: isMain ? '#e2e8f0' : '#94a3b8', fontSize: isMain ? 13.5 : 12.5, fontWeight: isMain ? 700 : 400, textAlign: 'right' }}>{label}</div>
+      <div style={{ flex: 1, height: isMain ? 22 : 18, background: '#1e2d3d', borderRadius: 4, position: 'relative' }}>
+        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${w}%`, background: color, opacity: isMain ? 0.85 : 0.55, borderRadius: 4 }}/>
+      </div>
+      <div style={{ width: 130, color: color, fontSize: isMain ? 13.5 : 12.5, fontFamily: 'monospace', fontWeight: isMain ? 700 : 500, textAlign: 'right' }}>
+        {v >= 0 ? '' : '-'}{_fmtCr(Math.abs(v))}
+      </div>
+      <div style={{ width: 60, color: '#94a3b8', fontSize: 11, textAlign: 'right' }}>
+        {margin != null ? `${margin}%` : ''}
+      </div>
+    </div>
+  )
+}
+
+// ─── Supply Chain section: 4 boxes (Suppliers / Customers / Holdings / Partners) + Parent callout ──
+function SupplyChainSection({ symbol, onNavigate }: { symbol: string; onNavigate?: (sym: string) => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['relationships', symbol],
+    queryFn: () => axios.get(`${API}/api/company/${symbol}/relationships`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+  if (isLoading || !data) return null
+
+  const suppliers: any[] = data.suppliers || []
+  const customers: any[] = data.customers || []
+  const holdings:  any[] = data.holdings  || []
+  const partners:  any[] = data.partners  || []
+  const parent           = data.parent
+  const totalCount = suppliers.length + customers.length + holdings.length + partners.length
+
+  if (totalCount === 0 && !parent) return null
+
+  // Sub-bucket holdings by type for visual grouping
+  const subs = holdings.filter(h => h.relationship_type === 'subsidiary')
+  const jvs  = holdings.filter(h => h.relationship_type === 'associate_jv')
+  const inv  = holdings.filter(h => h.relationship_type === 'investment')
+  const grp  = holdings.filter(h => h.relationship_type === 'group_company')
+
+  return (
+    <div style={{
+      background: 'linear-gradient(180deg, #060d1a 0%, #050b14 100%)',
+      border: '1px solid #1e2d3d', borderRadius: 14,
+      padding: '20px 24px',
+      boxShadow: '0 4px 18px rgba(0,0,0,0.4)',
+    }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 18 }}>🔗</span>
+          <span style={{ fontSize: 14, color: '#e2e8f0', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+            Supply Chain &amp; Holdings Map
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 14, fontSize: 11, color: '#475569' }}>
+          <span>📦 <span style={{ color: '#a78bfa' }}>{suppliers.length}</span> suppliers</span>
+          <span>👥 <span style={{ color: '#4ade80' }}>{customers.length}</span> customers</span>
+          <span>🏢 <span style={{ color: '#60a5fa' }}>{holdings.length}</span> holdings</span>
+          <span>🤝 <span style={{ color: '#fbbf24' }}>{partners.length}</span> partners</span>
+        </div>
+      </div>
+
+      {/* Parent callout */}
+      {parent && (
+        <ParentCallout parent={parent} onNavigate={onNavigate}/>
+      )}
+
+      {/* 4-bucket grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
+        <RelBucket
+          title="Suppliers"
+          subtitle="cost-side · raw materials &amp; services we buy"
+          icon="📦"
+          color="#a78bfa"
+          items={suppliers}
+          role="supplier"
+          onNavigate={onNavigate}
+          empty="No supplier data — Schedule III RPT extraction may add this."
+        />
+        <RelBucket
+          title="Customers"
+          subtitle="revenue-side · who buys from us"
+          icon="👥"
+          color="#4ade80"
+          items={customers}
+          role="customer"
+          onNavigate={onNavigate}
+          empty="No customer data disclosed."
+        />
+        <RelBucket
+          title="Holdings &amp; Group"
+          subtitle="entities we own · subsidiaries · JVs · investments"
+          icon="🏢"
+          color="#60a5fa"
+          items={holdings}
+          role="holding"
+          onNavigate={onNavigate}
+          empty="No holdings disclosed."
+          subBuckets={[
+            { label: 'Subsidiaries', items: subs,  color: '#60a5fa' },
+            { label: 'JVs / Associates', items: jvs, color: '#a78bfa' },
+            { label: 'Investments', items: inv, color: '#94a3b8' },
+            { label: 'Group Companies', items: grp, color: '#fbbf24' },
+          ]}
+        />
+        <RelBucket
+          title="Partners"
+          subtitle="strategic alliances · MoUs · co-lending"
+          icon="🤝"
+          color="#fbbf24"
+          items={partners}
+          role="partner"
+          onNavigate={onNavigate}
+          empty="No partnership disclosures."
+        />
+      </div>
+
+      <div style={{ marginTop: 14, fontSize: 10, color: '#475569', textAlign: 'right' }}>
+        💡 Click any chip with the <strong style={{ color: '#60a5fa' }}>→</strong> arrow to navigate to that company. Hover for source quote &amp; details.
+      </div>
+    </div>
+  )
+}
+
+function ParentCallout({ parent, onNavigate }: { parent: any; onNavigate?: (sym: string) => void }) {
+  const listed = parent.is_listed
+  const stake = parent.stake_pct
+  return (
+    <div
+      onClick={() => listed && onNavigate && onNavigate(parent.related_symbol)}
+      style={{
+        background: 'linear-gradient(90deg, rgba(96,165,250,0.18), rgba(96,165,250,0.04))',
+        border: '1px solid rgba(96,165,250,0.45)',
+        borderRadius: 10, padding: '12px 18px', marginBottom: 16,
+        display: 'flex', alignItems: 'center', gap: 14,
+        cursor: listed ? 'pointer' : 'default',
+        transition: 'all 0.15s',
+      }}
+      onMouseEnter={(e) => { if (listed) (e.currentTarget as HTMLDivElement).style.background = 'linear-gradient(90deg, rgba(96,165,250,0.28), rgba(96,165,250,0.08))' }}
+      onMouseLeave={(e) => { if (listed) (e.currentTarget as HTMLDivElement).style.background = 'linear-gradient(90deg, rgba(96,165,250,0.18), rgba(96,165,250,0.04))' }}
+    >
+      <div style={{ fontSize: 22 }}>🏛️</div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 10, color: '#60a5fa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>
+          Parent Entity
+        </div>
+        <div style={{ fontSize: 15, color: '#e2e8f0', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
+          {parent.related_name}
+          {stake ? <span style={{ background: 'rgba(96,165,250,0.2)', color: '#60a5fa', borderRadius: 5, padding: '2px 10px', fontSize: 12, fontWeight: 700 }}>owns {stake}%</span> : null}
+          {listed ? <span style={{ color: '#60a5fa', fontSize: 14 }}>→</span> : null}
+        </div>
+        {parent.what ? <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>{parent.what}</div> : null}
+      </div>
+      {listed && parent.related_symbol ? (
+        <div style={{ background: '#1e3a5f', color: '#60a5fa', padding: '6px 14px', borderRadius: 6, fontSize: 11, fontWeight: 700, fontFamily: 'monospace' }}>
+          {parent.related_symbol}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+const ROLE_THEME: Record<string, { gradient: string; border: string; accent: string }> = {
+  supplier: { gradient: 'rgba(167,139,250,0.10), rgba(167,139,250,0.02)', border: 'rgba(167,139,250,0.30)', accent: '#a78bfa' },
+  customer: { gradient: 'rgba(74,222,128,0.10), rgba(74,222,128,0.02)',  border: 'rgba(74,222,128,0.30)',  accent: '#4ade80' },
+  holding:  { gradient: 'rgba(96,165,250,0.10), rgba(96,165,250,0.02)',  border: 'rgba(96,165,250,0.30)',  accent: '#60a5fa' },
+  partner:  { gradient: 'rgba(251,191,36,0.10), rgba(251,191,36,0.02)',  border: 'rgba(251,191,36,0.30)',  accent: '#fbbf24' },
+}
+
+function RelBucket({
+  title, subtitle, icon, color, items, role, onNavigate, empty, subBuckets,
+}: {
+  title: string; subtitle: string; icon: string; color: string;
+  items: any[]; role: 'supplier' | 'customer' | 'holding' | 'partner';
+  onNavigate?: (sym: string) => void;
+  empty: string;
+  subBuckets?: { label: string; items: any[]; color: string }[];
+}) {
+  const theme = ROLE_THEME[role] || ROLE_THEME.partner
+  const listedCount = items.filter(i => i.is_listed).length
+
+  return (
+    <div style={{
+      background: `linear-gradient(165deg, ${theme.gradient.split(',')[0]}, ${theme.gradient.split(',')[1]})`,
+      border: `1px solid ${theme.border}`, borderRadius: 12,
+      padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10,
+      minHeight: 180,
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 18 }}>{icon}</span>
+            <span style={{ fontSize: 13, color: theme.accent, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              {title}
+            </span>
+            <span style={{ fontSize: 11, color: theme.accent, background: `${color}20`, borderRadius: 10, padding: '1px 9px', fontWeight: 700 }}>
+              {items.length}
+            </span>
+          </div>
+          <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 3, marginLeft: 26 }}>{subtitle}</div>
+        </div>
+        {listedCount > 0 && (
+          <div style={{ fontSize: 9, color: theme.accent, opacity: 0.8 }}>
+            {listedCount} listed →
+          </div>
+        )}
+      </div>
+
+      {items.length === 0 ? (
+        <div style={{ color: '#475569', fontSize: 12, fontStyle: 'italic', padding: '10px 0' }}>
+          {empty}
+        </div>
+      ) : subBuckets && subBuckets.some(sb => sb.items.length > 0) ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {subBuckets.map((sb, idx) => sb.items.length > 0 && (
+            <div key={idx}>
+              <div style={{ fontSize: 9, color: sb.color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6, opacity: 0.85 }}>
+                {sb.label} <span style={{ color: '#475569' }}>· {sb.items.length}</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {sb.items.slice(0, 12).map((it: any, i: number) => (
+                  <Chip key={i} item={it} role={role} accent={sb.color} onNavigate={onNavigate}/>
+                ))}
+                {sb.items.length > 12 && (
+                  <span style={{ color: '#475569', fontSize: 11, padding: '4px 8px' }}>+{sb.items.length - 12} more</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {items.slice(0, 25).map((it: any, i: number) => (
+            <Chip key={i} item={it} role={role} accent={theme.accent} onNavigate={onNavigate}/>
+          ))}
+          {items.length > 25 && (
+            <span style={{ color: '#475569', fontSize: 11, padding: '4px 8px' }}>+{items.length - 25} more</span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Chip({ item, role, accent, onNavigate }: {
+  item: any; role: string; accent: string; onNavigate?: (sym: string) => void;
+}) {
+  const listed = item.is_listed
+  const onClick = listed && onNavigate ? () => onNavigate(item.related_symbol) : undefined
+  const tooltip = [
+    item.related_name,
+    item.what,
+    item.geography,
+    item.stake_pct ? `${item.stake_pct}% stake` : '',
+    item.tx_amount_cr ? `₹${item.tx_amount_cr.toFixed(0)} Cr` : '',
+    item.pct_business ? `${item.pct_business}% biz` : '',
+    item.raw_quote ? `\n"${(item.raw_quote || '').substring(0, 250)}"` : '',
+    `\n[source: ${item.source}]`,
+  ].filter(Boolean).join(' · ')
+
+  // Ownership type micro-badge for holdings
+  const typeBadge: string | null = role === 'holding' ? ({
+    subsidiary:    'SUB',
+    associate_jv:  'JV',
+    investment:    'INV',
+    group_company: 'GRP',
+  } as Record<string,string>)[item.relationship_type] || null : null
+
+  return (
+    <span
+      onClick={onClick}
+      title={tooltip}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5,
+        background: listed ? `${accent}20` : 'rgba(255,255,255,0.03)',
+        border: `1px solid ${listed ? accent + '70' : '#1e2d3d'}`,
+        borderRadius: 8, padding: '5px 10px',
+        fontSize: 12, color: listed ? '#e2e8f0' : '#94a3b8',
+        cursor: listed ? 'pointer' : 'default',
+        fontWeight: listed ? 600 : 400,
+        transition: 'all 0.15s',
+        whiteSpace: 'nowrap',
+      }}
+      onMouseEnter={(e) => {
+        if (listed) {
+          (e.currentTarget as HTMLSpanElement).style.background = `${accent}38`
+          ;(e.currentTarget as HTMLSpanElement).style.transform = 'translateY(-1px)'
+        }
+      }}
+      onMouseLeave={(e) => {
+        if (listed) {
+          (e.currentTarget as HTMLSpanElement).style.background = `${accent}20`
+          ;(e.currentTarget as HTMLSpanElement).style.transform = 'translateY(0)'
+        }
+      }}
+    >
+      <span>{item.related_name.length > 38 ? item.related_name.substring(0, 36) + '…' : item.related_name}</span>
+      {item.stake_pct ? (
+        <span style={{ background: `${accent}40`, color: accent, fontSize: 10, fontWeight: 700, borderRadius: 4, padding: '0 5px' }}>
+          {item.stake_pct}%
+        </span>
+      ) : null}
+      {typeBadge && !item.stake_pct ? (
+        <span style={{ background: `${accent}30`, color: accent, fontSize: 9, fontWeight: 700, borderRadius: 3, padding: '0 4px' }}>
+          {typeBadge}
+        </span>
+      ) : null}
+      {item.tx_amount_cr ? (
+        <span style={{ color: accent, fontSize: 10.5, fontFamily: 'monospace' }}>
+          {_fmtCr(item.tx_amount_cr)}
+        </span>
+      ) : null}
+      {listed ? (
+        <span style={{ color: accent, fontSize: 11, fontWeight: 700, marginLeft: 1 }}>→</span>
+      ) : (
+        <span style={{ color: '#475569', fontSize: 9 }}>·ext</span>
+      )}
+    </span>
+  )
+}
+
+
 // ── Fundamentals tab ──────────────────────────────────────────────────────────
 function FundamentalsTab({ symbol }: { symbol: string }) {
   const [subTab, setSubTab] = useState<'pl'|'bs'|'cf'|'quarterly'|'shareholding'>('pl')
@@ -2003,7 +2579,7 @@ export default function CompanyIntelligence() {
   const [query, setQuery]           = useState('')
   const [results, setResults]       = useState<IndexStock[]>([])
   const [selected, setSelected]     = useState<Company | null>(null)
-  const [activeTab, setActiveTab]   = useState<'dependency'|'announcements'|'financials'|'actions'|'annual'|'fundamentals'|'macro'>('dependency')
+  const [activeTab, setActiveTab]   = useState<'dependency'|'causal-flow'|'announcements'|'actions'|'annual'|'fundamentals'|'macro'>('dependency')
   const [loadingComp, setLoadingComp] = useState(false)
   const [showScrape, setShowScrape] = useState(false)
   const [feed, setFeed]             = useState<FeedItem[]>([])
@@ -2044,20 +2620,29 @@ export default function CompanyIntelligence() {
     setQuery(''); setResults([]); setShowDropdown(false)
     setLoadingComp(true)
     axios.get(`${API}/api/company/${sym}`)
-      .then(r => { setSelected(r.data); setActiveTab('announcements') })
+      .then(r => { setSelected(r.data); setActiveTab('dependency') })
       .catch(() => null)
       .finally(() => setLoadingComp(false))
   }
 
   const TABS = [
     { id: 'dependency',    label: 'Dependency',    icon: <GitBranch size={13}/> },
+    { id: 'causal-flow',   label: 'Causal Flow',   icon: <Activity size={13}/> },
     { id: 'announcements', label: 'Announcements', icon: <FileText size={13}/> },
     { id: 'fundamentals',  label: 'Fundamentals',  icon: <FileBarChart2 size={13}/> },
     { id: 'macro',         label: 'Macro Impact',  icon: <Activity size={13}/> },
-    { id: 'financials',    label: 'NSE Financials',icon: <BarChart3 size={13}/> },
     { id: 'actions',       label: 'Corp Actions',  icon: <Calendar size={13}/> },
     { id: 'annual',        label: 'Annual Reports',icon: <BookOpen size={13}/> },
   ] as const
+
+  // Navigate to another company by symbol (used by supplier/customer chips)
+  const navigateToCompany = (sym: string) => {
+    if (!sym) return
+    axios.get(`${API}/api/company/${sym}`).then(r => {
+      setSelected(r.data)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }).catch(() => {})
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#060d1a', padding: '24px', color: '#e2e8f0' }}>
@@ -2208,9 +2793,9 @@ export default function CompanyIntelligence() {
           </div>
 
           <div style={{ background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 12, padding: '20px' }}>
-            {activeTab === 'dependency'    && <DependencyTab    symbol={selected.symbol}/>}
+            {activeTab === 'dependency'    && <DependencyTab    symbol={selected.symbol} onNavigate={navigateToCompany} onOpenFlow={() => setActiveTab('causal-flow')}/>}
+            {activeTab === 'causal-flow'   && <CausalFlowTab    symbol={selected.symbol} onNavigate={navigateToCompany}/>}
             {activeTab === 'announcements' && <AnnouncementsTab symbol={selected.symbol}/>}
-            {activeTab === 'financials'    && <FinancialsTab    symbol={selected.symbol}/>}
             {activeTab === 'actions'       && <ActionsTab       symbol={selected.symbol}/>}
             {activeTab === 'annual'        && <AnnualReportsTab symbol={selected.symbol}/>}
             {activeTab === 'fundamentals'  && <FundamentalsTab  symbol={selected.symbol}/>}
