@@ -3,7 +3,7 @@ Macro Intelligence Engine
 Maps commodity / FX / rate changes to sector and company-level P&L impact.
 
 Sensitivity scale: -1.0 (max hurt) … 0.0 (neutral) … +1.0 (max benefit)
-Factors: crude_oil, usd_inr, interest_rate, gold, natural_gas, aluminum, steel_hrc
+Factors: crude_oil, usd_inr, interest_rate, gold, silver, natural_gas, aluminum, steel_hrc
 """
 
 import datetime
@@ -73,6 +73,14 @@ MACRO_FACTORS = {
         "typical_move": 5.0,
         "description":  "Steel price — steelmakers benefit; auto, infra, real-estate hurt",
     },
+    "silver": {
+        "label":        "Silver ($/oz)",
+        "unit":         "% change",
+        "yf_ticker":    "SI=F",
+        "icon":         "🥈",
+        "typical_move": 5.0,
+        "description":  "Silver price — Vedanta/HinduZinc as producers; jewellers + solar cell manufacturers",
+    },
 }
 
 FACTOR_KEYS = list(MACRO_FACTORS.keys())
@@ -86,37 +94,37 @@ COMPANY_PROFILES = {
     "RELIANCE": {
         "sector": "Oil & Gas",
         "crude_oil": +0.60, "usd_inr": +0.30, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": +0.40, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": +0.40, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "O2C refining + upstream; retail/telecom partially offsets crude moves",
     },
     "ONGC": {
         "sector": "Oil & Gas",
         "crude_oil": +0.85, "usd_inr": +0.50, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": +0.60, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": +0.60, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Pure upstream; every $1/bbl crude = ~₹300 cr EBIT uplift",
     },
     "BPCL": {
         "sector": "Oil & Gas",
         "crude_oil": -0.40, "usd_inr": -0.50, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Downstream refiner; high crude = input cost rise + marketing losses",
     },
     "IOC": {
         "sector": "Oil & Gas",
         "crude_oil": -0.35, "usd_inr": -0.45, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Downstream; government-regulated pricing mutes margin pass-through",
     },
     "GAIL": {
         "sector": "Oil & Gas",
         "crude_oil": +0.30, "usd_inr": -0.20, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": +0.70, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": +0.70, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Gas transmission + marketing; NG price is primary EPS driver",
     },
     "PETRONET": {
         "sector": "Oil & Gas",
         "crude_oil": +0.20, "usd_inr": -0.30, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": +0.50, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": +0.50, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "LNG terminal regasification fees; volume-driven, partially insulated",
     },
 
@@ -124,37 +132,37 @@ COMPANY_PROFILES = {
     "TCS": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.70, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "~96% USD/EUR revenue; 1% INR depreciation ≈ 70 bps margin uplift",
     },
     "INFY": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.70, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Export-heavy; forex hedges dampen quarter-to-quarter impact",
     },
     "WIPRO": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.65, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Similar structure to TCS/Infosys; slightly lower USD revenue share",
     },
     "HCLTECH": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.68, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Products + services mix; forex benefit similar to large-cap IT peers",
     },
     "TECHM": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.65, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Telecom vertical exposure; recovering margin profile",
     },
     "LTIM": {
         "sector": "IT",
         "crude_oil": 0.0, "usd_inr": +0.68, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "LTIMindtree; merged entity with strong USD revenue",
     },
 
@@ -162,69 +170,69 @@ COMPANY_PROFILES = {
     "HDFCBANK": {
         "sector": "Banking",
         "crude_oil": -0.15, "usd_inr": -0.10, "interest_rate": +0.30,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Rate rise = NIM expansion; prolonged hike cycle pressures asset quality",
     },
     "ICICIBANK": {
         "sector": "Banking",
         "crude_oil": -0.10, "usd_inr": +0.10, "interest_rate": +0.35,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Retail-focused; forex moderate; NIM highly rate-sensitive",
     },
     "SBIN": {
         "sector": "Banking",
         "crude_oil": -0.10, "usd_inr": -0.05, "interest_rate": +0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "PSU bank; government mandates temper pure rate pass-through",
     },
     "KOTAKBANK": {
         "sector": "Banking",
         "crude_oil": -0.10, "usd_inr": -0.05, "interest_rate": +0.30,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "High-quality book; well-positioned for rate hike cycle",
     },
     "AXISBANK": {
         "sector": "Banking",
         "crude_oil": -0.10, "usd_inr": +0.05, "interest_rate": +0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Improving asset quality; rate-sensitive NIM expansion",
     },
     "BAJFINANCE": {
         "sector": "NBFC",
         "crude_oil": -0.10, "usd_inr": -0.15, "interest_rate": -0.55,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Consumer lending NBFC; rate rise = funding cost rise + demand compression",
     },
     "MUTHOOTFIN": {
         "sector": "NBFC",
         "crude_oil": 0.0, "usd_inr": 0.0, "interest_rate": -0.30,
-        "gold": +0.65, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
-        "note": "Gold loan NBFC; gold price is primary loan-to-value driver",
+        "gold": +0.65, "silver": +0.15, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "note": "Gold loan NBFC; gold price is primary loan-to-value driver; silver loans minor",
     },
 
     # ── Pharma ────────────────────────────────────────────────────────────────
     "SUNPHARMA": {
         "sector": "Pharma",
         "crude_oil": -0.20, "usd_inr": +0.55, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Major US + EM exports; crude affects packaging/API solvent costs",
     },
     "DRREDDY": {
         "sector": "Pharma",
         "crude_oil": -0.15, "usd_inr": +0.60, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "~50% US generics revenue; strong forex tailwind on INR depreciation",
     },
     "CIPLA": {
         "sector": "Pharma",
         "crude_oil": -0.15, "usd_inr": +0.50, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "US + Africa; partial domestic base provides some INR stability",
     },
     "DIVISLAB": {
         "sector": "Pharma",
         "crude_oil": -0.10, "usd_inr": +0.65, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "API/CRAMS exporter; nearly 100% export revenue = max forex benefit",
     },
 
@@ -232,19 +240,19 @@ COMPANY_PROFILES = {
     "ASIANPAINT": {
         "sector": "Paints",
         "crude_oil": -0.75, "usd_inr": -0.40, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "~40% RM from crude derivatives (VAM, TiO2); direct margin compression",
     },
     "BERGER": {
         "sector": "Paints",
         "crude_oil": -0.70, "usd_inr": -0.35, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Similar RM structure to Asian Paints; decorative + industrial mix",
     },
     "KANSAINER": {
         "sector": "Paints",
         "crude_oil": -0.72, "usd_inr": -0.38, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Industrial coatings; crude RM exposure very high",
     },
 
@@ -252,7 +260,7 @@ COMPANY_PROFILES = {
     "INDIGO": {
         "sector": "Aviation",
         "crude_oil": -0.85, "usd_inr": -0.60, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "ATF = 35-40% of costs; aircraft leases in USD; double-whammy on crude+INR",
     },
 
@@ -260,25 +268,25 @@ COMPANY_PROFILES = {
     "MRF": {
         "sector": "Tyres",
         "crude_oil": -0.65, "usd_inr": -0.30, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
         "note": "Natural rubber + synthetic rubber (crude); dual raw-material exposure",
     },
     "APOLLOTYRE": {
         "sector": "Tyres",
         "crude_oil": -0.62, "usd_inr": -0.25, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.15,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.15,
         "note": "European ops add partial forex offset; steel wire also a cost item",
     },
     "BALKRISIND": {
         "sector": "Tyres",
         "crude_oil": -0.55, "usd_inr": +0.30, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
         "note": "Off-highway tyres; major exporter — INR depreciation is net positive",
     },
     "CEATLTD": {
         "sector": "Tyres",
         "crude_oil": -0.60, "usd_inr": -0.20, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.10,
         "note": "Similar to MRF/Apollo; OEM + replacement mix",
     },
 
@@ -286,37 +294,37 @@ COMPANY_PROFILES = {
     "MARUTI": {
         "sector": "Auto",
         "crude_oil": -0.30, "usd_inr": -0.35, "interest_rate": -0.30,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.30,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.30,
         "note": "Royalty in JPY; steel + aluminium in BOM; rates affect buyer EMIs",
     },
     "TATAMOTORS": {
         "sector": "Auto",
         "crude_oil": -0.25, "usd_inr": +0.20, "interest_rate": -0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.25, "steel_hrc": -0.35,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.25, "steel_hrc": -0.35,
         "note": "JLR export revenue offsets INR; but steel + aluminium RM exposure high",
     },
     "BAJAJ-AUTO": {
         "sector": "Auto",
         "crude_oil": -0.20, "usd_inr": +0.25, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.15,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.15,
         "note": "Exports ~40% revenue; forex positive; 2W RM less steel-intensive",
     },
     "M&M": {
         "sector": "Auto",
         "crude_oil": -0.20, "usd_inr": -0.10, "interest_rate": -0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.30,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.30,
         "note": "Farm equipment + SUVs; steel-heavy; tractor finance rate-sensitive",
     },
     "HEROMOTOCO": {
         "sector": "Auto",
         "crude_oil": -0.15, "usd_inr": -0.05, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.15, "steel_hrc": -0.15,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.15, "steel_hrc": -0.15,
         "note": "Domestic 2W leader; rural demand partially insulated from fuel prices",
     },
     "EICHERMOT": {
         "sector": "Auto",
         "crude_oil": -0.15, "usd_inr": +0.10, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.15, "steel_hrc": -0.20,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.15, "steel_hrc": -0.20,
         "note": "Royal Enfield + VECV; premium 2W demand less rate-sensitive",
     },
 
@@ -324,69 +332,75 @@ COMPANY_PROFILES = {
     "TATASTEEL": {
         "sector": "Metals",
         "crude_oil": -0.20, "usd_inr": +0.30, "interest_rate": -0.30,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.80,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.80,
         "note": "Steel producer; coking coal imports partially offset HRC realization gains",
     },
     "JSWSTEEL": {
         "sector": "Metals",
         "crude_oil": -0.25, "usd_inr": +0.20, "interest_rate": -0.35,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.80,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.80,
         "note": "Domestic steel; high debt makes it rate-sensitive; coking coal = crude-linked",
     },
     "HINDALCO": {
         "sector": "Metals",
         "crude_oil": -0.30, "usd_inr": +0.40, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": -0.30, "aluminum": +0.85, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.30, "aluminum": +0.85, "steel_hrc": 0.0,
         "note": "Aluminium producer; gas is key smelting input; Novelis adds USD revenue",
     },
     "VEDL": {
         "sector": "Metals",
         "crude_oil": +0.30, "usd_inr": +0.50, "interest_rate": -0.30,
-        "gold": +0.40, "natural_gas": 0.0, "aluminum": +0.50, "steel_hrc": 0.0,
-        "note": "Diversified: zinc, aluminium, oil — multi-commodity positive exposure",
+        "gold": +0.40, "silver": +0.55, "natural_gas": 0.0, "aluminum": +0.50, "steel_hrc": 0.0,
+        "note": "Vedanta: India's largest silver producer via zinc operations; silver ≈ 15% of metal revenue",
     },
     "SAIL": {
         "sector": "Metals",
         "crude_oil": -0.20, "usd_inr": +0.10, "interest_rate": -0.30,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.70,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": +0.70,
         "note": "PSU steelmaker; large debt; HRC price is primary revenue driver",
+    },
+    "HINDZINC": {
+        "sector": "Metals",
+        "crude_oil": -0.10, "usd_inr": +0.45, "interest_rate": -0.15,
+        "gold": +0.20, "silver": +0.70, "natural_gas": -0.15, "aluminum": 0.0, "steel_hrc": 0.0,
+        "note": "Hindustan Zinc: world's 3rd largest zinc miner; silver is major by-product (~600 MT/yr)",
     },
 
     # ── FMCG ──────────────────────────────────────────────────────────────────
     "HINDUNILVR": {
         "sector": "FMCG",
         "crude_oil": -0.35, "usd_inr": -0.20, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.10, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.10, "steel_hrc": 0.0,
         "note": "Crude derivatives in surfactants + packaging; pricing power moderates hit",
     },
     "ITC": {
         "sector": "FMCG",
         "crude_oil": -0.15, "usd_inr": +0.10, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.05, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.05, "steel_hrc": 0.0,
         "note": "Cigarettes ~85% EBIT; paperboards + hotels add crude sensitivity",
     },
     "NESTLEIND": {
         "sector": "FMCG",
         "crude_oil": -0.20, "usd_inr": -0.15, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.10, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.10, "steel_hrc": 0.0,
         "note": "Packaging + edible oil inputs; strong pricing power limits gross margin risk",
     },
     "BRITANNIA": {
         "sector": "FMCG",
         "crude_oil": -0.25, "usd_inr": -0.20, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.05, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.05, "steel_hrc": 0.0,
         "note": "Wheat + packaging cost pass-through; fuel affects distribution",
     },
     "MARICO": {
         "sector": "FMCG",
         "crude_oil": -0.15, "usd_inr": +0.20, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Copra (Parachute) + VAHO; partial export revenue creates FX lift",
     },
     "DABUR": {
         "sector": "FMCG",
         "crude_oil": -0.15, "usd_inr": +0.15, "interest_rate": -0.10,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Herbal/Ayurvedic; MENA exports provide partial forex hedge",
     },
 
@@ -394,19 +408,19 @@ COMPANY_PROFILES = {
     "PIDILITE": {
         "sector": "Chemicals",
         "crude_oil": -0.65, "usd_inr": -0.30, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "VAM (vinyl acetate monomer) = crude derivative; Fevicol key RM",
     },
     "UPL": {
         "sector": "Chemicals",
         "crude_oil": -0.40, "usd_inr": +0.30, "interest_rate": -0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Agrochemicals; petroleum-based inputs; exports provide FX offset",
     },
     "DEEPAKNTR": {
         "sector": "Chemicals",
         "crude_oil": -0.50, "usd_inr": +0.20, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Phenol + acetone from benzene (crude-linked); downstream specialty chems",
     },
 
@@ -414,19 +428,19 @@ COMPANY_PROFILES = {
     "DLF": {
         "sector": "Real Estate",
         "crude_oil": -0.10, "usd_inr": 0.0, "interest_rate": -0.65,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
         "note": "High debt + buyer EMI sensitivity; rate hike = demand + valuation compression",
     },
     "GODREJPROP": {
         "sector": "Real Estate",
         "crude_oil": -0.10, "usd_inr": 0.0, "interest_rate": -0.60,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
         "note": "Premium residential; buyer EMI very rate-sensitive",
     },
     "PRESTIGE": {
         "sector": "Real Estate",
         "crude_oil": -0.10, "usd_inr": 0.0, "interest_rate": -0.55,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": -0.20,
         "note": "Bangalore-centric; rate sensitivity similar to peers",
     },
 
@@ -434,25 +448,25 @@ COMPANY_PROFILES = {
     "NTPC": {
         "sector": "Power",
         "crude_oil": 0.0, "usd_inr": -0.20, "interest_rate": -0.30,
-        "gold": 0.0, "natural_gas": -0.25, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.25, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Coal-based regulated tariffs; gas plants add NG exposure; high debt",
     },
     "TATAPOWER": {
         "sector": "Power",
         "crude_oil": +0.10, "usd_inr": -0.25, "interest_rate": -0.35,
-        "gold": 0.0, "natural_gas": -0.20, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.20, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Coal + solar mix; renewable growth positive long-term; high leverage",
     },
     "POWERGRID": {
         "sector": "Power",
         "crude_oil": 0.0, "usd_inr": -0.10, "interest_rate": -0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Regulated transmission returns; rate rise increases cost of capital",
     },
     "ADANIGREEN": {
         "sector": "Power",
         "crude_oil": +0.15, "usd_inr": -0.30, "interest_rate": -0.40,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Renewable power; crude rise positive (makes solar competitive); high debt",
     },
 
@@ -460,19 +474,19 @@ COMPANY_PROFILES = {
     "ULTRATECH": {
         "sector": "Cement",
         "crude_oil": -0.30, "usd_inr": -0.15, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": -0.35, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.35, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Power + fuel (pet coke/coal) = 30% cost; natural gas for kiln firing",
     },
     "SHREECEM": {
         "sector": "Cement",
         "crude_oil": -0.28, "usd_inr": -0.15, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": -0.35, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.35, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Pet coke-heavy; energy costs ~35% of total; very gas/coal sensitive",
     },
     "ACC": {
         "sector": "Cement",
         "crude_oil": -0.25, "usd_inr": -0.10, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": -0.30, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": -0.30, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Similar energy structure; part of Adani portfolio",
     },
 
@@ -480,27 +494,27 @@ COMPANY_PROFILES = {
     "TITAN": {
         "sector": "Jewellery",
         "crude_oil": 0.0, "usd_inr": +0.20, "interest_rate": -0.15,
-        "gold": +0.60, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
-        "note": "Watches + jewellery + eyewear; gold price drives jewellery inventory value",
+        "gold": +0.60, "silver": +0.20, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "note": "Watches + jewellery + eyewear; gold/silver drive jewellery inventory value",
     },
     "KALYANKJL": {
         "sector": "Jewellery",
         "crude_oil": 0.0, "usd_inr": 0.0, "interest_rate": -0.20,
-        "gold": +0.70, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
-        "note": "Pure-play jewellery; gold price = primary revenue + inventory driver",
+        "gold": +0.70, "silver": +0.25, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "note": "Pure-play jewellery; gold+silver price = primary revenue + inventory driver",
     },
 
     # ── Logistics ─────────────────────────────────────────────────────────────
     "CONCOR": {
         "sector": "Logistics",
         "crude_oil": -0.40, "usd_inr": +0.20, "interest_rate": -0.15,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Rail container logistics; diesel costs + EXIM volume = forex + crude linked",
     },
     "VRL": {
         "sector": "Logistics",
         "crude_oil": -0.55, "usd_inr": -0.10, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Road logistics; diesel = ~35% of operating cost; pure domestic play",
     },
 
@@ -508,7 +522,7 @@ COMPANY_PROFILES = {
     "BHARTIARTL": {
         "sector": "Telecom",
         "crude_oil": -0.10, "usd_inr": -0.20, "interest_rate": -0.25,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "High USD-denominated debt + spectrum; Africa ops also USD-linked",
     },
 
@@ -516,13 +530,13 @@ COMPANY_PROFILES = {
     "HAVELLS": {
         "sector": "Consumer Durables",
         "crude_oil": -0.20, "usd_inr": -0.20, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.30, "steel_hrc": -0.15,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.30, "steel_hrc": -0.15,
         "note": "Copper + aluminium wiring; USD import exposure; rate affects capex cycle",
     },
     "VOLTAS": {
         "sector": "Consumer Durables",
         "crude_oil": -0.10, "usd_inr": -0.25, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.10,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": -0.20, "steel_hrc": -0.10,
         "note": "AC + cooling; compressors imported; consumer demand rate-sensitive",
     },
 
@@ -530,13 +544,13 @@ COMPANY_PROFILES = {
     "DMART": {
         "sector": "Retail",
         "crude_oil": -0.10, "usd_inr": -0.05, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Consumer wallet affected by fuel; logistics minor crude exposure",
     },
     "TRENT": {
         "sector": "Retail",
         "crude_oil": -0.15, "usd_inr": -0.20, "interest_rate": -0.20,
-        "gold": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
+        "gold": 0.0, "silver": 0.0, "natural_gas": 0.0, "aluminum": 0.0, "steel_hrc": 0.0,
         "note": "Fashion retail; polyester RM = crude derivative; fast-fashion segment",
     },
 }

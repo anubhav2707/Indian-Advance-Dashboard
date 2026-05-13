@@ -34,7 +34,7 @@ SCENARIOS: List[Dict[str, Any]] = [
         "icon":      "📉",
         "severity":  "medium",
         "description": "Broad-market correction triggered by valuation reset, weak earnings, or technical breakdown.",
-        "shocks":    {"equity_index": -10},
+        "shocks":    {"equity_index": -10, "india_vix": +10},
         "watchlist": ["Nifty 200-DMA", "Nifty P/E vs 5Y mean", "VIX",
                       "Earnings revisions ratio", "FII daily flow"],
         "history":   "Common 1-2x per year; March 2020 first leg; Jan 2022 EM-tech sell-off.",

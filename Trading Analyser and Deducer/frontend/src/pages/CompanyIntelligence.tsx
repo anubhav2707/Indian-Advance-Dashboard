@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import { useQuery, useMutation } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import {
   Search, RefreshCw, Download, FileText, ChevronDown, ChevronRight,
   TrendingUp, TrendingDown, Building2, AlertCircle, Loader2,
@@ -489,11 +490,14 @@ function AnnualReportsTab({ symbol }: { symbol: string }) {
 }
 
 // ── Company header ──────────────────────────────────────────────────────────
-function CompanyHeader({ company, onRefresh }: { company: Company; onRefresh: () => void }) {
+function CompanyHeader({ company, onRefresh, onCheckRisk }: {
+  company: Company; onRefresh: () => void; onCheckRisk?: () => void
+}) {
   const pct52h = company.year_high ? ((company.cmp - company.year_high) / company.year_high) * 100 : 0
   const rangePct = company.year_high && company.year_low
     ? ((company.cmp - company.year_low) / (company.year_high - company.year_low)) * 100
     : 0
+  void pct52h
 
   return (
     <div style={{
@@ -516,13 +520,26 @@ function CompanyHeader({ company, onRefresh }: { company: Company; onRefresh: ()
           </div>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ color: '#e2e8f0', fontSize: 28, fontWeight: 700 }}>
-            {fmtPrice(company.cmp)}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ color: '#e2e8f0', fontSize: 28, fontWeight: 700 }}>
+              {fmtPrice(company.cmp)}
+            </div>
+            <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
+              52W: {fmtPrice(company.year_low)} — {fmtPrice(company.year_high)}
+            </div>
           </div>
-          <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
-            52W: {fmtPrice(company.year_low)} — {fmtPrice(company.year_high)}
-          </div>
+          {onCheckRisk && (
+            <button onClick={onCheckRisk} style={{
+              background: 'linear-gradient(135deg, rgba(248,113,113,0.15), rgba(220,38,38,0.1))',
+              border: '1px solid rgba(248,113,113,0.4)',
+              color: '#f87171', borderRadius: 8, padding: '6px 14px',
+              cursor: 'pointer', fontSize: 12, fontWeight: 700,
+              display: 'flex', alignItems: 'center', gap: 6,
+            }}>
+              🔮 Check Risk
+            </button>
+          )}
         </div>
       </div>
 
@@ -2576,6 +2593,7 @@ function MacroImpactTab({ symbol }: { symbol: string }) {
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 export default function CompanyIntelligence() {
+  const navigate = useNavigate()
   const [query, setQuery]           = useState('')
   const [results, setResults]       = useState<IndexStock[]>([])
   const [selected, setSelected]     = useState<Company | null>(null)
@@ -2771,6 +2789,7 @@ export default function CompanyIntelligence() {
               axios.get(`${API}/api/company/${selected.symbol}?refresh=true`)
                 .then(r => setSelected(r.data))
             }}
+            onCheckRisk={() => navigate(`/risk?symbol=${selected.symbol}&action=preview`)}
           />
 
           {/* Tabs */}

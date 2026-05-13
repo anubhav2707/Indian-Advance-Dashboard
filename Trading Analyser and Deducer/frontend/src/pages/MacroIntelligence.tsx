@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Zap, Plus, Minus, Globe, Coffee, BarChart2 } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
@@ -16,9 +16,16 @@ const FACTORS = [
   { key: 'usd_inr',       label: 'USD / INR',          icon: '💱',  unit: '%',   default: 1   },
   { key: 'interest_rate', label: 'RBI Repo Rate',      icon: '🏦',  unit: 'bps', default: 25  },
   { key: 'gold',          label: 'Gold',               icon: '🥇',  unit: '%',   default: 3   },
+  { key: 'silver',        label: 'Silver',             icon: '🥈',  unit: '%',   default: 5   },
   { key: 'natural_gas',   label: 'Natural Gas',        icon: '⚡',  unit: '%',   default: 5   },
   { key: 'aluminum',      label: 'Aluminum (LME)',     icon: '🔩',  unit: '%',   default: 3   },
   { key: 'steel_hrc',     label: 'Steel (HRC)',        icon: '⚙️',  unit: '%',   default: 5   },
+]
+
+const DEFAULT_COMMODITY_SHOCKS = [
+  { factor: 'crude_oil', change: 10 },
+  { factor: 'gold',      change: 10 },
+  { factor: 'silver',    change: 10 },
 ]
 
 const SECTOR_COLORS: Record<string, string> = {
@@ -287,9 +294,7 @@ function CorrelationTab() {
 export default function MacroIntelligence() {
   const { addToast } = useAppStore()
   const [tab, setTab] = useState<Tab>('simulator')
-  const [shocks, setShocks] = useState<Array<{factor: string; change: number}>>([
-    { factor: 'crude_oil', change: 10 }
-  ])
+  const [shocks, setShocks] = useState<Array<{factor: string; change: number}>>(DEFAULT_COMMODITY_SHOCKS)
 
   const simulateMut = useMutation({
     mutationFn: (factor_changes: Record<string, number>) =>
@@ -303,12 +308,19 @@ export default function MacroIntelligence() {
     enabled: tab === 'companies',
   })
 
-  const runSim = () => {
+  const runSim = (customShocks?: Array<{factor: string; change: number}>) => {
+    const activeShocks = customShocks ?? shocks
     const fc: Record<string, number> = {}
-    shocks.forEach(s => { if (s.change !== 0) fc[s.factor] = s.change })
+    activeShocks.forEach(s => { if (s.change !== 0) fc[s.factor] = s.change })
     if (!Object.keys(fc).length) { addToast('Add at least one non-zero shock', 'info'); return }
     simulateMut.mutate(fc)
   }
+
+  // Auto-run default commodity shock on mount
+  useEffect(() => {
+    runSim(DEFAULT_COMMODITY_SHOCKS)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const impacts: MacroImpact[] = simulateMut.data?.impacts ?? []
   const sectors: SectorImpact[] = simulateMut.data?.sectors ?? []
@@ -378,7 +390,7 @@ export default function MacroIntelligence() {
                 Add Factor
               </Button>
               <Button variant="primary" size="md" className="w-full mt-2"
-                loading={simulateMut.isPending} icon={<Zap size={13}/>} onClick={runSim}>
+                loading={simulateMut.isPending} icon={<Zap size={13}/>} onClick={() => runSim()}>
                 Run Simulation
               </Button>
             </div>
@@ -388,6 +400,26 @@ export default function MacroIntelligence() {
           <div className="space-y-3">
             {impacts.length > 0 ? (
               <>
+                {/* Default scenario label */}
+                <div className="flex items-center gap-2 px-1">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-label)]">Active Scenario:</span>
+                  <div className="flex gap-2">
+                    {shocks.map(s => {
+                      const f = FACTORS.find(f => f.key === s.factor)
+                      return (
+                        <span key={s.factor} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold border"
+                          style={{
+                            background: s.change > 0 ? 'rgba(16,217,136,0.1)' : 'rgba(239,68,68,0.1)',
+                            color: s.change > 0 ? 'var(--green)' : 'var(--red)',
+                            borderColor: s.change > 0 ? 'rgba(16,217,136,0.3)' : 'rgba(239,68,68,0.3)',
+                          }}>
+                          {f?.icon} {f?.label ?? s.factor} {s.change > 0 ? '+' : ''}{s.change}{f?.unit}
+                        </span>
+                      )
+                    })}
+                  </div>
+                </div>
+
                 {/* KPI strip */}
                 <div className="bb-kpi-strip">
                   {[
@@ -458,13 +490,15 @@ export default function MacroIntelligence() {
                   </Card>
                 </div>
               </>
+            ) : simulateMut.isPending ? (
+              <div className="flex justify-center py-20"><Spinner size={28}/></div>
             ) : (
               <Card className="flex flex-col items-center justify-center py-24 text-center">
                 <div className="w-14 h-14 rounded-2xl bg-[rgba(249,115,22,0.1)] flex items-center justify-center mb-4">
                   <Globe size={24} style={{ color: 'var(--orange)' }}/>
                 </div>
-                <p className="text-[var(--text-primary)] font-semibold">Define a shock and run simulation</p>
-                <p className="text-[11px] text-[var(--text-muted)] mt-1">Set crude, rates, or FX changes and click Run</p>
+                <p className="text-[var(--text-primary)] font-semibold">Default: Crude +10% · Gold +10% · Silver +10%</p>
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">Adjust sliders and click Run to update</p>
               </Card>
             )}
           </div>
@@ -489,7 +523,7 @@ export default function MacroIntelligence() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    {['Stock','Sector','Crude','USD/INR','Rates','Gold','Gas','Alum','Steel','Note'].map(h => (
+                    {['Stock','Sector','Crude','USD/INR','Rates','Gold','Silver','Gas','Alum','Steel','Note'].map(h => (
                       <th key={h}>{h}</th>
                     ))}
                   </tr>
@@ -504,7 +538,7 @@ export default function MacroIntelligence() {
                           {p.sector}
                         </span>
                       </td>
-                      {['crude_oil','usd_inr','interest_rate','gold','natural_gas','aluminum','steel_hrc'].map(fk => {
+                      {['crude_oil','usd_inr','interest_rate','gold','silver','natural_gas','aluminum','steel_hrc'].map(fk => {
                         const v: number = p[fk] ?? 0
                         return (
                           <td key={fk} className={`text-center font-semibold mono ${v > 0.05 ? 'text-[var(--green)]' : v < -0.05 ? 'text-[var(--red)]' : 'text-[var(--text-muted)]'}`}>

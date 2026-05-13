@@ -334,22 +334,35 @@ body {
 /* Hover tooltip */
 .bb-nav-item .bb-tooltip {
   position: absolute;
-  left: calc(var(--sidebar-w) + 6px);
+  left: calc(var(--sidebar-w) + 8px);
   top: 50%;
   transform: translateY(-50%);
   background: var(--bg-elevated);
   border: 1px solid var(--border-bright);
   color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 3px;
+  padding: 7px 13px;
+  border-radius: 6px;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s;
   z-index: 200;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bb-nav-item .bb-tooltip .tt-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.1px;
+}
+.bb-nav-item .bb-tooltip .tt-shortcut {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
 }
 .bb-nav-item:hover .bb-tooltip { opacity: 1; }
 

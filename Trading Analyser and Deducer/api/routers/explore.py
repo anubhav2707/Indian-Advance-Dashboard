@@ -496,7 +496,7 @@ def _load_latest_run(max_age_hours: Optional[float] = None) -> Optional[dict]:
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT * FROM explore_runs WHERE status != 'failed' AND status != 'running' "
+                "SELECT * FROM explore_runs WHERE status = 'complete' "
                 "ORDER BY started_at DESC LIMIT 1"
             ).fetchone()
         conn.close()
