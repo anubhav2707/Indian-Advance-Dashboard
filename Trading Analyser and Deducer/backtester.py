@@ -252,6 +252,7 @@ def run_backtest(
     capital: float = 1_000_000,
     max_positions: int = 10,
     progress_callback=None,
+    symbols_filter: list = None,
 ) -> dict:
     """
     Full backtest pipeline for one strategy across any timeframe.
@@ -280,6 +281,10 @@ def run_backtest(
 
     all_trades = []
     stocks = df["SC_NAME"].unique()
+    # Apply symbols filter if provided
+    if symbols_filter:
+        filter_upper = [s.upper() for s in symbols_filter]
+        stocks = [s for s in stocks if s.upper() in filter_upper]
     total  = len(stocks)
 
     for idx, symbol in enumerate(stocks):
@@ -302,4 +307,23 @@ def run_backtest(
     metrics["_timeframe"]       = timeframe
     metrics["_start_date"]      = start_date
     metrics["_end_date"]        = end_date
+
+    # Per-stock breakdown
+    from collections import defaultdict
+    per_stock: dict = defaultdict(lambda: {"trades": 0, "wins": 0, "pnl_pct_sum": 0.0})
+    for t in all_trades:
+        s = t.get("symbol", "")
+        per_stock[s]["trades"] += 1
+        if t.get("pnl_pct", 0) > 0:
+            per_stock[s]["wins"] += 1
+        per_stock[s]["pnl_pct_sum"] += t.get("pnl_pct", 0)
+    metrics["_per_stock"] = {
+        sym: {
+            "trades": v["trades"],
+            "win_rate": round(v["wins"] / v["trades"] * 100, 1) if v["trades"] else 0,
+            "total_pnl_pct": round(v["pnl_pct_sum"], 2),
+        }
+        for sym, v in per_stock.items()
+    }
+
     return metrics

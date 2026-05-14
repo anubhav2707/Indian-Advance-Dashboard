@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 from backtester  import run_backtest
 from data_loader import DAILY_DB_PATH, INTRADAY_DB_PATH
-from strategies  import STRATEGIES
+from strategies  import STRATEGIES, MTF_STRATEGY_CONFIGS
 from macro_engine import (
     MACRO_FACTORS, COMPANY_PROFILES,
     simulate_scenario, get_sector_summary, fetch_live_macro,
@@ -109,39 +109,111 @@ def list_strategies():
 # ══════════════════════════════════════════════════════════════════════════════
 # Backtest
 # ══════════════════════════════════════════════════════════════════════════════
+class ConditionIn(BaseModel):
+    timeframe: str = "1d"
+    col: str
+    op: str
+    val: str
+
+
 class BacktestParams(BaseModel):
-    strategy:          str
-    timeframe:         str   = "1d"
-    start_date:        str   = "2022-01-01"
-    end_date:          str   = "2024-12-31"
-    initial_capital:   float = 1_000_000
-    position_size_pct: float = 5.0
-    sl_pct:            Optional[float] = None
-    target_pct:        Optional[float] = None
-    max_hold_bars:     Optional[int]   = None
+    strategy:           str   = ""           # empty string = use custom_conditions
+    timeframe:          str   = "1d"         # base execution timeframe
+    start_date:         str   = "2022-01-01"
+    end_date:           str   = "2024-12-31"
+    initial_capital:    float = 1_000_000
+    position_size_pct:  float = 5.0
+    sl_pct:             Optional[float] = None
+    target_pct:         Optional[float] = None
+    max_hold_days:      Optional[int]   = None
+    # Custom strategy
+    custom_conditions:  Optional[List[ConditionIn]] = None
+    custom_name:        str = "Custom Strategy"
+    # Stock universe
+    universe:           str = "nifty500"     # "nifty500" | "nifty50" | "custom"
+    symbols:            Optional[List[str]] = None   # only used when universe="custom"
 
 
 def _run_backtest_job(job_id: str, params: BacktestParams):
     try:
         _jobs[job_id]["status"] = "running"
-        cfg = STRATEGIES.get(params.strategy)
-        if not cfg:
-            raise ValueError(f"Unknown strategy: {params.strategy}")
 
-        sl_pct     = params.sl_pct       or cfg["sl_pct"]
-        target_pct = params.target_pct   or cfg["target_pct"]
-        max_hold   = params.max_hold_bars or cfg["max_hold_days"]
+        # Resolve strategy and signal function
+        if params.strategy and params.strategy in STRATEGIES:
+            cfg = STRATEGIES[params.strategy]
+            sl_pct     = params.sl_pct     or cfg["sl_pct"]
+            target_pct = params.target_pct or cfg["target_pct"]
+            max_hold   = params.max_hold_days or cfg["max_hold_days"]
+            signal_func = cfg["signal_func"]
+            strategy_name = params.strategy
+            base_tf = params.timeframe
+        elif params.strategy and params.strategy in MTF_STRATEGY_CONFIGS:
+            cfg = MTF_STRATEGY_CONFIGS[params.strategy]
+            sl_pct     = params.sl_pct     or cfg["sl_pct"]
+            target_pct = params.target_pct or cfg["target_pct"]
+            max_hold   = params.max_hold_days or cfg["max_hold_days"]
+            base_tf    = cfg["base_tf"]
+            strategy_name = params.strategy
+            from strategies import build_mtf_signal
+            from mtf_loader import build_htf_cache
+            conditions = cfg["conditions"]
+            htf_tfs = list({c["timeframe"] for c in conditions if c["timeframe"] != base_tf})
+            htf_cache = build_htf_cache(
+                htf_tfs,
+                params.start_date,
+                params.end_date,
+                intraday_db=INTRADAY_DB,
+                daily_db=DAILY_DB,
+            )
+            signal_func = build_mtf_signal(base_tf, conditions, htf_cache)
+        elif params.custom_conditions:
+            from strategies import build_custom_signal, build_mtf_signal
+            conditions = [c.dict() for c in params.custom_conditions]
+            base_tf = params.timeframe
+            is_mtf = any(c["timeframe"] != base_tf for c in conditions)
+            if is_mtf:
+                from mtf_loader import build_htf_cache
+                htf_tfs = list({c["timeframe"] for c in conditions if c["timeframe"] != base_tf})
+                htf_cache = build_htf_cache(
+                    htf_tfs,
+                    params.start_date,
+                    params.end_date,
+                    intraday_db=INTRADAY_DB,
+                    daily_db=DAILY_DB,
+                )
+                signal_func = build_mtf_signal(base_tf, conditions, htf_cache)
+            else:
+                signal_func = build_custom_signal(conditions)
+            sl_pct     = params.sl_pct     or 0.04
+            target_pct = params.target_pct or 0.08
+            max_hold   = params.max_hold_days or 20
+            strategy_name = params.custom_name
+        else:
+            raise ValueError("Provide either a known strategy name or custom_conditions")
+
+        # Resolve universe → max_stocks / symbols_filter
+        if params.universe == "nifty50":
+            max_stocks = 50
+            symbols_filter = None
+        elif params.universe == "custom" and params.symbols:
+            max_stocks = None
+            symbols_filter = params.symbols
+        else:
+            max_stocks = None
+            symbols_filter = None
 
         results = run_backtest(
-            strategy_name = params.strategy,
-            signal_func   = cfg["signal_func"],
+            strategy_name = strategy_name,
+            signal_func   = signal_func,
             sl_pct        = sl_pct,
             target_pct    = target_pct,
             max_hold_days = max_hold,
             start_date    = params.start_date,
             end_date      = params.end_date,
-            timeframe     = params.timeframe,
+            timeframe     = base_tf,
             capital       = params.initial_capital,
+            max_stocks    = max_stocks,
+            symbols_filter = symbols_filter,
         )
 
         if "error" in results:
@@ -176,6 +248,11 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
                     "drawdown": float(drawdown[date]),
                 })
 
+        per_stock_list = [
+            {"symbol": sym, **v}
+            for sym, v in results.get("_per_stock", {}).items()
+        ]
+
         _jobs[job_id].update({
             "status": "done",
             "stats": {
@@ -196,6 +273,7 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
             },
             "equity_curve": equity_list,
             "trades":        trade_list,
+            "per_stock":     per_stock_list,
         })
 
     except Exception as e:
@@ -708,22 +786,41 @@ def options_payoff(req: OptionsPayoffRequest):
 @app.get("/api/strategies/list")
 def list_strategy_names():
     """Return strategy names as a plain list for the React selectors."""
-    return list(STRATEGIES.keys())
+    return list(STRATEGIES.keys()) + list(MTF_STRATEGY_CONFIGS.keys())
 
 
 @app.get("/api/strategies/detail")
 def strategy_detail():
     """Return full strategy metadata dict keyed by name."""
-    return {
-        name: {
+    result: dict = {}
+    for name, cfg in STRATEGIES.items():
+        result[name] = {
             "description":   cfg["description"],
             "sl_pct":        cfg["sl_pct"],
             "target_pct":    cfg["target_pct"],
             "max_hold_days": cfg["max_hold_days"],
             "color":         cfg["color"],
+            "is_mtf":        False,
         }
-        for name, cfg in STRATEGIES.items()
-    }
+    for name, cfg in MTF_STRATEGY_CONFIGS.items():
+        result[name] = {
+            "description":   cfg["description"],
+            "sl_pct":        cfg["sl_pct"],
+            "target_pct":    cfg["target_pct"],
+            "max_hold_days": cfg["max_hold_days"],
+            "color":         cfg["color"],
+            "base_tf":       cfg["base_tf"],
+            "conditions":    cfg["conditions"],
+            "is_mtf":        True,
+        }
+    return result
+
+
+@app.get("/api/strategies/available-columns")
+def available_columns():
+    """Return available columns and operators for custom strategy builder."""
+    from strategies import AVAILABLE_COLUMNS, OPERATORS
+    return {"columns": AVAILABLE_COLUMNS, "operators": OPERATORS}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
