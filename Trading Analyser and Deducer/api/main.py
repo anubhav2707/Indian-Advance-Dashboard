@@ -122,10 +122,11 @@ class ConditionGroup(BaseModel):
 
 
 class FilterAsset(BaseModel):
-    symbol:       str
-    timeframe:    str = "1d"
-    groups:       List[ConditionGroup] = []
-    group_logic:  str = "AND"        # logic BETWEEN groups
+    symbol:           str
+    timeframe:        str = "1d"
+    groups:           List[ConditionGroup] = []
+    group_logic:      str = "AND"           # fallback: logic BETWEEN groups
+    group_operators:  Optional[List[str]] = None  # per-pair: len = len(groups)-1
 
 
 class BacktestParams(BaseModel):
@@ -138,13 +139,14 @@ class BacktestParams(BaseModel):
     sl_pct:             Optional[float] = None
     target_pct:         Optional[float] = None
     max_hold_days:      Optional[int]   = None
-    # Grouped conditions (new)
+    # Grouped conditions
     condition_groups:   Optional[List[ConditionGroup]] = None
-    group_logic:        str = "OR"     # logic BETWEEN condition groups
+    group_logic:        str = "OR"           # fallback operator between groups
+    group_operators:    Optional[List[str]] = None  # per-pair operators (len = n_groups-1)
     # Legacy flat conditions (backward-compat)
     custom_conditions:  Optional[List[ConditionIn]] = None
     custom_name:        str = "Custom Strategy"
-    # Cross-asset filter (new)
+    # Cross-asset filter
     filter_asset:       Optional[FilterAsset] = None
     # Stock universe
     universe:           str = "nifty500"     # "nifty500" | "nifty50" | "custom"
@@ -202,7 +204,10 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
                 # Flatten all conditions for MTF (MTF doesn't support groups natively)
                 signal_func = build_mtf_signal(base_tf, all_conds, htf_cache)
             else:
-                signal_func = build_grouped_signal(groups_raw, params.group_logic)
+                signal_func = build_grouped_signal(
+                    groups_raw, params.group_logic,
+                    group_operators=params.group_operators,
+                )
             sl_pct     = params.sl_pct     or 0.04
             target_pct = params.target_pct or 0.08
             max_hold   = params.max_hold_days or 20
@@ -243,10 +248,11 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
             max_stocks = None
             symbols_filter = None
 
-        filter_symbol  = params.filter_asset.symbol    if params.filter_asset else None
-        filter_tf      = params.filter_asset.timeframe if params.filter_asset else "1d"
-        filter_groups  = [g.dict() for g in params.filter_asset.groups] if params.filter_asset else None
-        filter_gl      = params.filter_asset.group_logic if params.filter_asset else "AND"
+        filter_symbol     = params.filter_asset.symbol       if params.filter_asset else None
+        filter_tf         = params.filter_asset.timeframe    if params.filter_asset else "1d"
+        filter_groups     = [g.dict() for g in params.filter_asset.groups] if params.filter_asset else None
+        filter_gl         = params.filter_asset.group_logic  if params.filter_asset else "AND"
+        filter_operators  = params.filter_asset.group_operators if params.filter_asset else None
 
         results = run_backtest(
             strategy_name      = strategy_name,

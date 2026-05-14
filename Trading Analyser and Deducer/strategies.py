@@ -46,11 +46,14 @@ def _eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     return mask & lhs.notna()
 
 
-def build_grouped_signal(groups: list, group_logic: str = "OR") -> callable:
+def build_grouped_signal(groups: list, group_logic: str = "OR",
+                         group_operators: list = None) -> callable:
     """
     groups: list of {logic: "AND"|"OR", conditions: [condition_dicts]}
-    group_logic: how groups combine — "AND" | "OR"
-    Backward-compatible: if groups has one group with logic="AND", behaves like build_custom_signal.
+    group_logic: fallback operator applied between ALL groups when group_operators is absent
+    group_operators: per-pair operators list (len = len(groups)-1).
+                     group_operators[i] is the operator between groups[i] and groups[i+1].
+                     Enables expressions like ((A OR B) AND (C OR D)).
     """
     def signal_func(df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
@@ -74,9 +77,16 @@ def build_grouped_signal(groups: list, group_logic: str = "OR") -> callable:
             df["signal"] = False
             return df
         final = group_masks[0]
-        for m in group_masks[1:]:
-            if group_logic.upper() == "AND": final &= m
-            else:                            final |= m
+        for i, m in enumerate(group_masks[1:], start=1):
+            # Use per-pair operator if available, else fall back to group_logic
+            if group_operators and (i - 1) < len(group_operators):
+                op = str(group_operators[i - 1]).upper()
+            else:
+                op = group_logic.upper()
+            if op == "AND":
+                final &= m
+            else:
+                final |= m
         df["signal"] = final.fillna(False)
         return df
     return signal_func
