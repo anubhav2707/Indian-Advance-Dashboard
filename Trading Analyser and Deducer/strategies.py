@@ -23,6 +23,65 @@ OPERATORS = [">", "<", ">=", "<=", "crosses_above", "crosses_below"]
 AVAILABLE_TIMEFRAMES = ["1d", "1hr", "30min", "15min", "10min", "5min", "3hr", "6hr", "1min"]
 
 
+def _eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
+    col     = cond.get("col", "")
+    op      = cond.get("op", ">")
+    raw_val = str(cond.get("val", "")).strip()
+    if col not in df.columns:
+        return pd.Series(False, index=df.index)
+    lhs      = df[col]
+    lhs_prev = lhs.shift(1)
+    if raw_val in df.columns:
+        rhs = df[raw_val]; rhs_prev = df[raw_val].shift(1)
+    else:
+        try: rhs = float(raw_val); rhs_prev = float(raw_val)
+        except ValueError: return pd.Series(False, index=df.index)
+    if   op == ">":            mask = lhs > rhs
+    elif op == "<":            mask = lhs < rhs
+    elif op == ">=":           mask = lhs >= rhs
+    elif op == "<=":           mask = lhs <= rhs
+    elif op == "crosses_above":mask = (lhs_prev < rhs_prev) & (lhs >= rhs)
+    elif op == "crosses_below":mask = (lhs_prev > rhs_prev) & (lhs <= rhs)
+    else:                      return pd.Series(False, index=df.index)
+    return mask & lhs.notna()
+
+
+def build_grouped_signal(groups: list, group_logic: str = "OR") -> callable:
+    """
+    groups: list of {logic: "AND"|"OR", conditions: [condition_dicts]}
+    group_logic: how groups combine — "AND" | "OR"
+    Backward-compatible: if groups has one group with logic="AND", behaves like build_custom_signal.
+    """
+    def signal_func(df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        if not groups:
+            df["signal"] = False
+            return df
+        group_masks = []
+        for g in groups:
+            within = g.get("logic", "AND").upper()
+            conds  = g.get("conditions", [])
+            if not conds:
+                continue
+            if within == "OR":
+                gm = pd.Series(False, index=df.index)
+                for c in conds: gm |= _eval_condition(df, c)
+            else:
+                gm = pd.Series(True, index=df.index)
+                for c in conds: gm &= _eval_condition(df, c)
+            group_masks.append(gm)
+        if not group_masks:
+            df["signal"] = False
+            return df
+        final = group_masks[0]
+        for m in group_masks[1:]:
+            if group_logic.upper() == "AND": final &= m
+            else:                            final |= m
+        df["signal"] = final.fillna(False)
+        return df
+    return signal_func
+
+
 def build_custom_signal(conditions: list) -> callable:
     """
     Build a signal function from a list of condition dicts.
@@ -31,52 +90,10 @@ def build_custom_signal(conditions: list) -> callable:
     All conditions are ANDed together.
     crossover ops compare current vs shifted(1) value.
     """
-    def signal_func(df: pd.DataFrame) -> pd.DataFrame:
-        df = df.copy()
-        mask = pd.Series(True, index=df.index)
-
-        for cond in conditions:
-            col = cond["col"]
-            op = cond["op"]
-            raw_val = cond["val"].strip()
-
-            if col not in df.columns:
-                continue
-
-            # Resolve right-hand side
-            if raw_val in df.columns:
-                rhs = df[raw_val]
-                rhs_prev = df[raw_val].shift(1)
-            else:
-                try:
-                    rhs = float(raw_val)
-                    rhs_prev = float(raw_val)
-                except ValueError:
-                    continue  # skip malformed condition
-
-            lhs = df[col]
-            lhs_prev = df[col].shift(1)
-
-            if op == ">":
-                mask &= lhs > rhs
-            elif op == "<":
-                mask &= lhs < rhs
-            elif op == ">=":
-                mask &= lhs >= rhs
-            elif op == "<=":
-                mask &= lhs <= rhs
-            elif op == "crosses_above":
-                mask &= (lhs_prev < rhs_prev) & (lhs >= rhs)
-            elif op == "crosses_below":
-                mask &= (lhs_prev > rhs_prev) & (lhs <= rhs)
-
-            # NaN safety
-            mask &= lhs.notna()
-
-        df["signal"] = mask
-        return df
-
-    return signal_func
+    return build_grouped_signal(
+        [{"logic": "AND", "conditions": conditions}],
+        group_logic="AND"
+    )
 
 
 # ── Strategy 1: EMA 9/20 Crossover ────────────────────────────────────────────

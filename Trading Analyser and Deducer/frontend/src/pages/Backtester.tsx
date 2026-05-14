@@ -51,68 +51,91 @@ const TIMEFRAME_OPTIONS = [
   ['5min',  '5 Min'],
 ]
 
-// ── ConditionRow ─────────────────────────────────────────────────────────────
-interface Condition {
-  timeframe: string
-  col: string
-  op: string
-  val: string
-}
+// ── Types ─────────────────────────────────────────────────────────────────────
+interface ConditionRow { timeframe: string; col: string; op: string; val: string }
+interface CondGroup    { logic: 'AND' | 'OR'; conditions: ConditionRow[] }
 
-function ConditionRow({
-  cond,
-  idx,
-  onChange,
-  onRemove,
-  cols,
-  ops,
-}: {
-  cond: Condition
-  idx: number
-  onChange: (i: number, field: keyof Condition, val: string) => void
-  onRemove: (i: number) => void
+// ── ConditionGroupBox ────────────────────────────────────────────────────────
+function ConditionGroupBox({ group, groupIdx, onUpdate, onRemove, cols, ops, tfs, canRemove }: {
+  group: CondGroup
+  groupIdx: number
+  onUpdate: (gi: number, g: CondGroup) => void
+  onRemove: (gi: number) => void
   cols: string[]
   ops: string[]
+  tfs: string[]
+  canRemove: boolean
 }) {
+  const update = (updated: CondGroup) => onUpdate(groupIdx, updated)
   return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginBottom: 5, flexWrap: 'wrap' }}>
-      <select
-        value={cond.timeframe}
-        onChange={e => onChange(idx, 'timeframe', e.target.value)}
-        style={{ ...selectStyle, minWidth: 60 }}
-      >
-        {TIMEFRAME_OPTIONS.map(([v]) => (
-          <option key={v} value={v}>{v}</option>
-        ))}
-      </select>
-      <select
-        value={cond.col}
-        onChange={e => onChange(idx, 'col', e.target.value)}
-        style={{ ...selectStyle, minWidth: 80 }}
-      >
-        {cols.map(c => <option key={c} value={c}>{c}</option>)}
-      </select>
-      <select
-        value={cond.op}
-        onChange={e => onChange(idx, 'op', e.target.value)}
-        style={{ ...selectStyle, minWidth: 110 }}
-      >
-        {ops.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <input
-        value={cond.val}
-        onChange={e => onChange(idx, 'val', e.target.value)}
-        placeholder="value / col"
-        style={{ ...inputStyle, width: 80 }}
-      />
-      {idx > 0 && (
-        <button
-          onClick={() => onRemove(idx)}
-          style={{ color: '#f87171', background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-        >
-          <Trash2 size={12} />
-        </button>
-      )}
+    <div style={{
+      border: '1px solid #1e3a5f', borderRadius: 8, padding: 12, marginBottom: 6,
+      background: 'rgba(30,58,95,0.12)',
+    }}>
+      {/* Group header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            Group {groupIdx + 1}
+          </span>
+          <button onClick={() => update({ ...group, logic: group.logic === 'AND' ? 'OR' : 'AND' })} style={{
+            fontSize: 9, fontWeight: 800, padding: '2px 7px', borderRadius: 4, cursor: 'pointer', border: 'none',
+            background: group.logic === 'AND' ? 'rgba(96,165,250,0.15)' : 'rgba(251,191,36,0.15)',
+            color: group.logic === 'AND' ? '#60a5fa' : '#fbbf24',
+          }}>
+            {group.logic}
+          </button>
+          <span style={{ fontSize: 9, color: '#334155' }}>within group</span>
+        </div>
+        {canRemove && (
+          <button onClick={() => onRemove(groupIdx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 11 }}>✕</button>
+        )}
+      </div>
+      {/* Condition rows */}
+      {group.conditions.map((cond, ci) => (
+        <div key={ci} style={{ display: 'flex', gap: 5, alignItems: 'center', marginBottom: 5, flexWrap: 'wrap' }}>
+          <select value={cond.timeframe} onChange={e => {
+            const c2 = [...group.conditions]; c2[ci] = { ...c2[ci], timeframe: e.target.value }
+            update({ ...group, conditions: c2 })
+          }} style={selectStyle}>
+            {tfs.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select value={cond.col} onChange={e => {
+            const c2 = [...group.conditions]; c2[ci] = { ...c2[ci], col: e.target.value }
+            update({ ...group, conditions: c2 })
+          }} style={selectStyle}>
+            {cols.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select value={cond.op} onChange={e => {
+            const c2 = [...group.conditions]; c2[ci] = { ...c2[ci], op: e.target.value }
+            update({ ...group, conditions: c2 })
+          }} style={{ ...selectStyle, minWidth: 105 }}>
+            {ops.map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <input value={cond.val} onChange={e => {
+            const c2 = [...group.conditions]; c2[ci] = { ...c2[ci], val: e.target.value }
+            update({ ...group, conditions: c2 })
+          }} placeholder="value/col" style={{ ...inputStyle, width: 80 }} />
+          {group.conditions.length > 1 && (
+            <button onClick={() => {
+              update({ ...group, conditions: group.conditions.filter((_: ConditionRow, i: number) => i !== ci) })
+            }} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>
+              <Trash2 size={12} />
+            </button>
+          )}
+        </div>
+      ))}
+      {/* Add condition button */}
+      <button onClick={() => update({
+        ...group,
+        conditions: [...group.conditions, { timeframe: '1d', col: 'CLOSE', op: '>', val: 'EMA20' }]
+      })} style={{
+        display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600,
+        background: 'transparent', border: '1px dashed #1e3a5f', color: '#475569',
+        borderRadius: 4, padding: '4px 10px', cursor: 'pointer', marginTop: 4,
+      }}>
+        <Plus size={10} /> Add Condition
+      </button>
     </div>
   )
 }
@@ -181,26 +204,33 @@ function PrebuiltPanel({
 function CustomBuilderPanel({
   name, setName,
   baseTf, setBaseTf,
-  conditions, setConditions,
+  condGroups, setCondGroups,
+  groupLogic, setGroupLogic,
   sl, setSl,
   target, setTarget,
   hold, setHold,
+  filterEnabled, setFilterEnabled,
+  filterSymbol, setFilterSymbol,
+  filterTf, setFilterTf,
+  filterGroups, setFilterGroups,
+  filterGroupLogic, setFilterGroupLogic,
   cols, ops,
 }: {
   name: string; setName: (v: string) => void
   baseTf: string; setBaseTf: (v: string) => void
-  conditions: Condition[]; setConditions: (c: Condition[]) => void
+  condGroups: CondGroup[]; setCondGroups: (c: CondGroup[]) => void
+  groupLogic: 'AND' | 'OR'; setGroupLogic: (v: 'AND' | 'OR') => void
   sl: string; setSl: (v: string) => void
   target: string; setTarget: (v: string) => void
   hold: string; setHold: (v: string) => void
+  filterEnabled: boolean; setFilterEnabled: (v: boolean) => void
+  filterSymbol: string; setFilterSymbol: (v: string) => void
+  filterTf: string; setFilterTf: (v: string) => void
+  filterGroups: CondGroup[]; setFilterGroups: (v: CondGroup[]) => void
+  filterGroupLogic: 'AND' | 'OR'; setFilterGroupLogic: (v: 'AND' | 'OR') => void
   cols: string[]; ops: string[]
 }) {
-  const onChange = (i: number, field: keyof Condition, val: string) => {
-    const next = conditions.map((c, idx) => idx === i ? { ...c, [field]: val } : c)
-    setConditions(next)
-  }
-  const onRemove = (i: number) => setConditions(conditions.filter((_, idx) => idx !== i))
-  const onAdd = () => setConditions([...conditions, { timeframe: baseTf, col: cols[0] ?? 'CLOSE', op: '>', val: '0' }])
+  const tfs = TIMEFRAME_OPTIONS.map(([v]: string[]) => v)
 
   return (
     <div>
@@ -218,37 +248,52 @@ function CustomBuilderPanel({
       <div style={{ marginBottom: 10 }}>
         <label style={labelStyle}>Base Execution Timeframe</label>
         <select value={baseTf} onChange={e => setBaseTf(e.target.value)} style={selectStyle}>
-          {TIMEFRAME_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {TIMEFRAME_OPTIONS.map(([v, l]: string[]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
 
-      {/* Conditions */}
+      {/* Entry Condition Groups */}
       <div style={{ marginBottom: 8 }}>
-        <label style={labelStyle}>Entry Conditions (AND)</label>
-        {conditions.map((c, i) => (
-          <ConditionRow
-            key={i}
-            cond={c}
-            idx={i}
-            onChange={onChange}
-            onRemove={onRemove}
-            cols={cols}
-            ops={ops}
-          />
+        <label style={labelStyle}>Entry Conditions</label>
+        {condGroups.map((g, idx) => (
+          <div key={idx}>
+            <ConditionGroupBox
+              group={g}
+              groupIdx={idx}
+              onUpdate={(i: number, updated: CondGroup) => {
+                const next = [...condGroups]; next[i] = updated; setCondGroups(next)
+              }}
+              onRemove={(i: number) => setCondGroups(condGroups.filter((_: CondGroup, x: number) => x !== i))}
+              cols={cols}
+              ops={ops}
+              tfs={tfs}
+              canRemove={condGroups.length > 1}
+            />
+            {condGroups.length > 1 && idx < condGroups.length - 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0' }}>
+                <div style={{ flex: 1, height: 1, background: '#1e2d3d' }} />
+                <button onClick={() => setGroupLogic(groupLogic === 'AND' ? 'OR' : 'AND')} style={{
+                  fontSize: 10, fontWeight: 800, padding: '3px 12px', borderRadius: 20, cursor: 'pointer', border: 'none',
+                  background: groupLogic === 'AND' ? 'rgba(96,165,250,0.15)' : 'rgba(167,139,250,0.15)',
+                  color: groupLogic === 'AND' ? '#60a5fa' : '#a78bfa',
+                }}>
+                  {groupLogic}
+                </button>
+                <div style={{ flex: 1, height: 1, background: '#1e2d3d' }} />
+              </div>
+            )}
+          </div>
         ))}
         <button
-          onClick={onAdd}
+          onClick={() => setCondGroups([...condGroups, { logic: 'AND', conditions: [{ timeframe: baseTf, col: cols[0] ?? 'CLOSE', op: '>', val: '0' }] }])}
           style={{
-            display: 'flex', alignItems: 'center', gap: 5, marginTop: 4,
+            display: 'flex', alignItems: 'center', gap: 5, marginTop: 6,
             background: 'rgba(79,126,248,0.1)', border: '1px dashed rgba(79,126,248,0.4)',
             color: '#60a5fa', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', fontSize: 10, fontWeight: 700,
           }}
         >
-          <Plus size={10} /> Add Condition
+          <Plus size={10} /> Add Group
         </button>
-        <p style={{ fontSize: 9, color: '#475569', marginTop: 6, lineHeight: 1.5 }}>
-          All conditions are ANDed. Use column names (e.g. EMA20) as values for comparisons.
-        </p>
       </div>
 
       {/* SL / Target / Hold */}
@@ -268,6 +313,68 @@ function CustomBuilderPanel({
           <input type="number" value={hold} step={1} min={1} max={200}
             onChange={e => setHold(e.target.value)} style={{ ...inputStyle, width: '100%', boxSizing: 'border-box' }} />
         </div>
+      </div>
+
+      {/* Market Filter section */}
+      <div style={{ marginTop: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span style={{ fontSize: 10, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            Market Filter
+          </span>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+            <input type="checkbox" checked={filterEnabled} onChange={e => setFilterEnabled(e.target.checked)} style={{ accentColor: '#60a5fa' }} />
+            <span style={{ fontSize: 10, color: filterEnabled ? '#60a5fa' : '#475569' }}>Enable</span>
+          </label>
+          {filterEnabled && (
+            <span style={{ fontSize: 9, color: '#334155', marginLeft: 'auto' }}>
+              Entries only when filter asset matches
+            </span>
+          )}
+        </div>
+
+        {filterEnabled && (
+          <div style={{ background: 'rgba(96,165,250,0.05)', border: '1px solid rgba(96,165,250,0.15)', borderRadius: 8, padding: 12 }}>
+            {/* Filter asset config */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'flex-end' }}>
+              <div style={{ flex: 1 }}>
+                <label style={labelStyle}>Filter Asset (SC_NAME)</label>
+                <input value={filterSymbol} onChange={e => setFilterSymbol(e.target.value)}
+                  placeholder="e.g. Nifty Bank, RELIANCE" style={{ ...inputStyle, width: '100%', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={labelStyle}>Timeframe</label>
+                <select value={filterTf} onChange={e => setFilterTf(e.target.value)} style={selectStyle}>
+                  {TIMEFRAME_OPTIONS.map(([v, l]: string[]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div style={{ fontSize: 9, color: '#475569', marginBottom: 8 }}>
+              When the above asset matches these conditions, allow entries in the trade universe:
+            </div>
+            {/* Filter condition groups */}
+            {filterGroups.map((g: CondGroup, gi: number) => (
+              <ConditionGroupBox
+                key={gi}
+                group={g}
+                groupIdx={gi}
+                onUpdate={(i: number, updated: CondGroup) => {
+                  const fg = [...filterGroups]; fg[i] = updated; setFilterGroups(fg)
+                }}
+                onRemove={(i: number) => setFilterGroups(filterGroups.filter((_: CondGroup, idx: number) => idx !== i))}
+                cols={cols}
+                ops={ops}
+                tfs={tfs}
+                canRemove={filterGroups.length > 1}
+              />
+            ))}
+            <button onClick={() => setFilterGroups([...filterGroups, { logic: 'AND', conditions: [{ timeframe: filterTf, col: 'CLOSE', op: '>', val: 'EMA20' }] }])}
+              style={{ fontSize: 10, fontWeight: 600, background: 'transparent', border: '1px dashed #1e3a5f', color: '#475569', borderRadius: 4, padding: '4px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+              <Plus size={10} /> Add Filter Group
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -361,13 +468,13 @@ function TradeLog({ trades }: { trades: any[] }) {
         <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>Trade Log — {trades.length} trades</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 9, color: '#475569' }}>
           <span style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', borderRadius: 4, padding: '2px 6px' }}>
-            SL {trades.filter(t => t.exit_reason === 'SL').length}
+            SL {trades.filter((t: any) => t.exit_reason === 'SL').length}
           </span>
           <span style={{ background: 'rgba(74,222,128,0.15)', color: '#4ade80', borderRadius: 4, padding: '2px 6px' }}>
-            TARGET {trades.filter(t => t.exit_reason === 'TARGET').length}
+            TARGET {trades.filter((t: any) => t.exit_reason === 'TARGET').length}
           </span>
           <span style={{ background: 'rgba(148,163,184,0.1)', color: '#94a3b8', borderRadius: 4, padding: '2px 6px' }}>
-            TIME {trades.filter(t => t.exit_reason === 'TIME').length}
+            TIME {trades.filter((t: any) => t.exit_reason === 'TIME').length}
           </span>
           <span style={{ color: show ? '#60a5fa' : '#475569', fontSize: 14, marginLeft: 4 }}>{show ? '▲' : '▼'}</span>
         </div>
@@ -582,12 +689,22 @@ export default function Backtester() {
   // Custom strategy builder
   const [customName, setCustomName] = useState('My Strategy')
   const [baseTf, setBaseTf] = useState('1d')
-  const [conditions, setConditions] = useState<Condition[]>([
-    { timeframe: '1d', col: 'EMA9', op: 'crosses_above', val: 'EMA20' },
+  const [condGroups, setCondGroups] = useState<CondGroup[]>([
+    { logic: 'AND', conditions: [{ timeframe: '1d', col: 'EMA9', op: 'crosses_above', val: 'EMA20' }] }
   ])
+  const [groupLogic, setGroupLogic] = useState<'AND' | 'OR'>('OR')
   const [customSL, setCustomSL] = useState('4')
   const [customTarget, setCustomTarget] = useState('8')
   const [customHold, setCustomHold] = useState('20')
+
+  // Filter asset state
+  const [filterEnabled, setFilterEnabled] = useState(false)
+  const [filterSymbol, setFilterSymbol] = useState('Nifty Bank')
+  const [filterTf, setFilterTf] = useState('1d')
+  const [filterGroups, setFilterGroups] = useState<CondGroup[]>([
+    { logic: 'AND', conditions: [{ timeframe: '1d', col: 'EMA20', op: '>', val: 'EMA44' }] }
+  ])
+  const [filterGroupLogic, setFilterGroupLogic] = useState<'AND' | 'OR'>('AND')
 
   // Run params
   const [timeframe, setTimeframe] = useState('1d')
@@ -646,10 +763,24 @@ export default function Backtester() {
       } else {
         body.strategy = ''
         body.custom_name = customName
-        body.custom_conditions = conditions
+        body.condition_groups = condGroups.map((g: CondGroup) => ({
+          logic: g.logic,
+          conditions: g.conditions.map((c: ConditionRow) => ({
+            timeframe: c.timeframe, col: c.col, op: c.op, val: c.val
+          }))
+        }))
+        body.group_logic = groupLogic
         body.sl_pct = parseFloat(customSL) / 100
         body.target_pct = parseFloat(customTarget) / 100
         body.max_hold_days = parseInt(customHold)
+        if (filterEnabled && filterSymbol) {
+          body.filter_asset = {
+            symbol: filterSymbol,
+            timeframe: filterTf,
+            groups: filterGroups.map((g: CondGroup) => ({ logic: g.logic, conditions: g.conditions })),
+            group_logic: filterGroupLogic,
+          }
+        }
       }
       return axios.post(`${API}/api/backtest/run`, body).then(r => r.data)
     },
@@ -749,10 +880,16 @@ export default function Backtester() {
               <CustomBuilderPanel
                 name={customName} setName={setCustomName}
                 baseTf={baseTf} setBaseTf={setBaseTf}
-                conditions={conditions} setConditions={setConditions}
+                condGroups={condGroups} setCondGroups={setCondGroups}
+                groupLogic={groupLogic} setGroupLogic={setGroupLogic}
                 sl={customSL} setSl={setCustomSL}
                 target={customTarget} setTarget={setCustomTarget}
                 hold={customHold} setHold={setCustomHold}
+                filterEnabled={filterEnabled} setFilterEnabled={setFilterEnabled}
+                filterSymbol={filterSymbol} setFilterSymbol={setFilterSymbol}
+                filterTf={filterTf} setFilterTf={setFilterTf}
+                filterGroups={filterGroups} setFilterGroups={setFilterGroups}
+                filterGroupLogic={filterGroupLogic} setFilterGroupLogic={setFilterGroupLogic}
                 cols={COLS} ops={OPS}
               />
             )}
@@ -779,7 +916,7 @@ export default function Backtester() {
               <div>
                 <label style={labelStyle}>Timeframe</label>
                 <select value={timeframe} onChange={e => setTimeframe(e.target.value)} style={selectStyle}>
-                  {TIMEFRAME_OPTIONS.map(([v, l]) => (
+                  {TIMEFRAME_OPTIONS.map(([v, l]: string[]) => (
                     <option key={v} value={v}>{l}</option>
                   ))}
                 </select>

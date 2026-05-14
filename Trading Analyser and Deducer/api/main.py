@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 from backtester  import run_backtest
 from data_loader import DAILY_DB_PATH, INTRADAY_DB_PATH
-from strategies  import STRATEGIES, MTF_STRATEGY_CONFIGS
+from strategies  import STRATEGIES, MTF_STRATEGY_CONFIGS, build_grouped_signal, build_custom_signal
 from macro_engine import (
     MACRO_FACTORS, COMPANY_PROFILES,
     simulate_scenario, get_sector_summary, fetch_live_macro,
@@ -116,6 +116,18 @@ class ConditionIn(BaseModel):
     val: str
 
 
+class ConditionGroup(BaseModel):
+    logic:      str = "AND"          # logic WITHIN this group: AND | OR
+    conditions: List[ConditionIn] = []
+
+
+class FilterAsset(BaseModel):
+    symbol:       str
+    timeframe:    str = "1d"
+    groups:       List[ConditionGroup] = []
+    group_logic:  str = "AND"        # logic BETWEEN groups
+
+
 class BacktestParams(BaseModel):
     strategy:           str   = ""           # empty string = use custom_conditions
     timeframe:          str   = "1d"         # base execution timeframe
@@ -126,9 +138,14 @@ class BacktestParams(BaseModel):
     sl_pct:             Optional[float] = None
     target_pct:         Optional[float] = None
     max_hold_days:      Optional[int]   = None
-    # Custom strategy
+    # Grouped conditions (new)
+    condition_groups:   Optional[List[ConditionGroup]] = None
+    group_logic:        str = "OR"     # logic BETWEEN condition groups
+    # Legacy flat conditions (backward-compat)
     custom_conditions:  Optional[List[ConditionIn]] = None
     custom_name:        str = "Custom Strategy"
+    # Cross-asset filter (new)
+    filter_asset:       Optional[FilterAsset] = None
     # Stock universe
     universe:           str = "nifty500"     # "nifty500" | "nifty50" | "custom"
     symbols:            Optional[List[str]] = None   # only used when universe="custom"
@@ -166,8 +183,32 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
                 daily_db=DAILY_DB,
             )
             signal_func = build_mtf_signal(base_tf, conditions, htf_cache)
+        elif params.condition_groups:
+            from strategies import build_mtf_signal
+            base_tf = params.timeframe
+            groups_raw = [g.dict() for g in params.condition_groups]
+            all_conds = [c for g in groups_raw for c in g.get("conditions", [])]
+            is_mtf = any(c.get("timeframe", base_tf) != base_tf for c in all_conds)
+            if is_mtf:
+                from mtf_loader import build_htf_cache
+                htf_tfs = list({c["timeframe"] for c in all_conds if c.get("timeframe", base_tf) != base_tf})
+                htf_cache = build_htf_cache(
+                    htf_tfs,
+                    params.start_date,
+                    params.end_date,
+                    intraday_db=INTRADAY_DB,
+                    daily_db=DAILY_DB,
+                )
+                # Flatten all conditions for MTF (MTF doesn't support groups natively)
+                signal_func = build_mtf_signal(base_tf, all_conds, htf_cache)
+            else:
+                signal_func = build_grouped_signal(groups_raw, params.group_logic)
+            sl_pct     = params.sl_pct     or 0.04
+            target_pct = params.target_pct or 0.08
+            max_hold   = params.max_hold_days or 20
+            strategy_name = params.custom_name
         elif params.custom_conditions:
-            from strategies import build_custom_signal, build_mtf_signal
+            from strategies import build_mtf_signal
             conditions = [c.dict() for c in params.custom_conditions]
             base_tf = params.timeframe
             is_mtf = any(c["timeframe"] != base_tf for c in conditions)
@@ -202,18 +243,27 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
             max_stocks = None
             symbols_filter = None
 
+        filter_symbol  = params.filter_asset.symbol    if params.filter_asset else None
+        filter_tf      = params.filter_asset.timeframe if params.filter_asset else "1d"
+        filter_groups  = [g.dict() for g in params.filter_asset.groups] if params.filter_asset else None
+        filter_gl      = params.filter_asset.group_logic if params.filter_asset else "AND"
+
         results = run_backtest(
-            strategy_name = strategy_name,
-            signal_func   = signal_func,
-            sl_pct        = sl_pct,
-            target_pct    = target_pct,
-            max_hold_days = max_hold,
-            start_date    = params.start_date,
-            end_date      = params.end_date,
-            timeframe     = base_tf,
-            capital       = params.initial_capital,
-            max_stocks    = max_stocks,
-            symbols_filter = symbols_filter,
+            strategy_name      = strategy_name,
+            signal_func        = signal_func,
+            sl_pct             = sl_pct,
+            target_pct         = target_pct,
+            max_hold_days      = max_hold,
+            start_date         = params.start_date,
+            end_date           = params.end_date,
+            timeframe          = base_tf,
+            capital            = params.initial_capital,
+            max_stocks         = max_stocks,
+            symbols_filter     = symbols_filter,
+            filter_symbol      = filter_symbol,
+            filter_timeframe   = filter_tf,
+            filter_groups      = filter_groups,
+            filter_group_logic = filter_gl,
         )
 
         if "error" in results:

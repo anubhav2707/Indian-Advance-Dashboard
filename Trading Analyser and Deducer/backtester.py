@@ -12,6 +12,7 @@ Design principles:
 - Universe limited by liquidity to avoid small-cap noise
 """
 
+import logging
 import numpy as np
 import pandas as pd
 
@@ -21,6 +22,8 @@ from data_loader import (
     MAX_STOCKS,
 )
 from indicators import BARS_PER_DAY
+
+logger = logging.getLogger(__name__)
 
 # Round-trip transaction cost by regime
 COST_PCT_DAILY    = 0.0015   # 0.15% delivery/swing
@@ -52,12 +55,60 @@ def load_universe(
                              max_stocks=n)
 
 
+def load_filter_asset(
+    symbol:      str,
+    start_date:  str,
+    end_date:    str,
+    timeframe:   str  = "1d",
+    daily_db:    str  = DAILY_DB_PATH,
+    intraday_db: str  = INTRADAY_DB_PATH,
+) -> pd.DataFrame:
+    """Load a single asset's OHLCV+indicator data for use as a market filter."""
+    if timeframe == "1d":
+        import sqlite3
+        conn = sqlite3.connect(daily_db)
+        df = pd.read_sql_query(
+            "SELECT * FROM Nifty_Daily_Data WHERE SC_NAME=? AND DATE>=? AND DATE<=? ORDER BY DATE",
+            conn, params=(symbol, start_date, end_date)
+        )
+        conn.close()
+        if df.empty:
+            # Case-insensitive fallback
+            conn = sqlite3.connect(daily_db)
+            df = pd.read_sql_query(
+                "SELECT * FROM Nifty_Daily_Data WHERE UPPER(SC_NAME)=UPPER(?) AND DATE>=? AND DATE<=? ORDER BY DATE",
+                conn, params=(symbol, start_date, end_date)
+            )
+            conn.close()
+    else:
+        # For intraday, reuse load_universe with symbol filter and max_stocks
+        df = load_universe(start_date, end_date, timeframe=timeframe,
+                           intraday_db=intraday_db, daily_db=daily_db)
+        df = df[df["SC_NAME"].str.upper() == symbol.upper()].copy()
+    return df
+
+
+def compute_filter_mask(df: pd.DataFrame, groups: list, group_logic: str = "AND") -> set:
+    """
+    Apply grouped conditions to filter_asset df.
+    Returns set of date strings (YYYY-MM-DD) where filter is True.
+    """
+    from strategies import build_grouped_signal
+    sig_func = build_grouped_signal(groups, group_logic)
+    df2 = sig_func(df.copy())
+    if "signal" not in df2.columns:
+        return set()
+    mask_df = df2[df2["signal"] == True]
+    return set(str(d)[:10] for d in mask_df["DATE"])
+
+
 def simulate_stock_trades(
     df_stock: pd.DataFrame,
     sl_pct: float,
     target_pct: float,
     max_hold_bars: int,
     cost_pct: float = COST_PCT_DAILY,
+    allowed_dates: set = None,
 ) -> list:
     """
     Event-driven trade simulator for a single stock.
@@ -109,7 +160,7 @@ def simulate_stock_trades(
 
         else:
             # Enter on next bar if signal and next bar data exists
-            if row.get("signal", False) and i + 1 < n:
+            if row.get("signal", False) and (allowed_dates is None or str(row["DATE"])[:10] in allowed_dates) and i + 1 < n:
                 nxt = rows[i + 1]
                 if nxt["OPEN"] and nxt["OPEN"] > 0:
                     entry_price = nxt["OPEN"]
@@ -253,6 +304,10 @@ def run_backtest(
     max_positions: int = 10,
     progress_callback=None,
     symbols_filter: list = None,
+    filter_symbol: str = None,
+    filter_timeframe: str = "1d",
+    filter_groups: list = None,
+    filter_group_logic: str = "AND",
 ) -> dict:
     """
     Full backtest pipeline for one strategy across any timeframe.
@@ -279,6 +334,18 @@ def run_backtest(
     if df.empty:
         return {"error": "No data loaded for given parameters.", "strategy_name": strategy_name}
 
+    # Build filter date mask if cross-asset filter is configured
+    allowed_dates = None
+    if filter_symbol and filter_groups:
+        try:
+            fdf = load_filter_asset(filter_symbol, start_date, end_date,
+                                    filter_timeframe, daily_db, intraday_db)
+            if not fdf.empty:
+                allowed_dates = compute_filter_mask(fdf, filter_groups, filter_group_logic)
+                logger.info(f"Filter '{filter_symbol}': {len(allowed_dates)} allowed trading dates")
+        except Exception as e:
+            logger.warning(f"Filter asset load failed: {e}")
+
     all_trades = []
     stocks = df["SC_NAME"].unique()
     # Apply symbols filter if provided
@@ -292,7 +359,7 @@ def run_backtest(
         try:
             grp = signal_func(grp)
             trades = simulate_stock_trades(grp, sl_pct, target_pct,
-                                           max_hold_bars, cost_pct)
+                                           max_hold_bars, cost_pct, allowed_dates)
             all_trades.extend(trades)
         except Exception:
             pass
