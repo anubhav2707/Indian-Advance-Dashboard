@@ -39,13 +39,14 @@ _CORS_ORIGINS = os.environ.get(
     "https://themarketsage.com,https://www.themarketsage.com"
 ).split(",")
 
-# Regex matches the production apex + any subdomain (www.themarketsage.com),
-# Cloudflare Pages preview builds (*.pages.dev), and legacy Netlify/Vercel hosts.
-# The leading ([a-z0-9-]+\.)* group is optional so the bare apex also matches.
+# Regex matches ONLY the production apex + its subdomains (www/preview.themarketsage.com).
+# Scoped tightly on purpose: a broad `*.pages.dev`/`*.netlify.app` would let an attacker
+# on a free subdomain make authenticated browser requests. Add a specific preview origin
+# to CORS_ORIGINS if you need one. Starlette fullmatches this, so it's effectively anchored.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_CORS_ORIGINS,
-    allow_origin_regex=r"https://([a-z0-9-]+\.)*(themarketsage\.com|pages\.dev|vercel\.app|netlify\.app)",
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*themarketsage\.com",
     allow_methods=["*"],
     allow_headers=["*"],
 )

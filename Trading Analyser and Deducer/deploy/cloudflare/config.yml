@@ -10,8 +10,8 @@
 #
 # After creation, ~/.cloudflared/<UUID>.json holds the tunnel credentials.
 
-tunnel: REPLACE_WITH_TUNNEL_UUID
-credentials-file: /Users/anubhav/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+tunnel: 94e1e277-caf3-4da3-842a-bf78d2f92c65
+credentials-file: /Users/anubhav/.cloudflared/94e1e277-caf3-4da3-842a-bf78d2f92c65.json
 
 # Keep the connection healthy + don't sit on a stale local response.
 originRequest:

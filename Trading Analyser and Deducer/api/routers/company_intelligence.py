@@ -16,14 +16,17 @@ Storage: company_intel.db (SQLite)
 from __future__ import annotations
 
 import io
+import ipaddress
 import json
 import logging
 import os
 import re
+import socket
 import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 from typing import Dict, List, Optional, Tuple, Union
 
 import httpx
@@ -559,14 +562,42 @@ def _fetch_annual_reports(symbol: str) -> List[dict]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PDF extraction
 # ══════════════════════════════════════════════════════════════════════════════
+def _validate_public_url(url: str) -> None:
+    """SSRF guard: allow only http/https URLs whose host resolves to PUBLIC IPs.
+
+    Blocks loopback/private/link-local/reserved/multicast so a crafted ?url=
+    can't make this server reach localhost (:8001/:5173), the LAN, or cloud
+    metadata endpoints. Raises ValueError on anything unsafe.
+    """
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname:
+        raise ValueError("only http(s) URLs with a host are allowed")
+    try:
+        infos = socket.getaddrinfo(p.hostname, None)
+    except OSError as e:
+        raise ValueError(f"cannot resolve host: {e}")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if (ip.is_private or ip.is_loopback or ip.is_link_local
+                or ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+            raise ValueError(f"non-public address blocked: {ip}")
+
+
 def _extract_pdf(url: str, max_pages: int = _PDF_MAX_PAGES) -> Tuple[str, int]:
     if not url:
         return "", 0
+    # SSRF guard — validate before any network call, and don't follow redirects
+    # (so a whitelisted public host can't 302 us to an internal address).
     try:
-        r = _nse().get(url, timeout=30, follow_redirects=True)
+        _validate_public_url(url)
+    except ValueError as exc:
+        log.warning("PDF fetch blocked by SSRF guard (%s): %s", url, exc)
+        return "", 0
+    try:
+        r = _nse().get(url, timeout=30, follow_redirects=False)
         if r.status_code != 200 or "pdf" not in r.headers.get("content-type", "").lower():
             # Try as direct download
-            r2 = httpx.get(url, headers=_NSE_HEADERS, timeout=30, follow_redirects=True)
+            r2 = httpx.get(url, headers=_NSE_HEADERS, timeout=30, follow_redirects=False)
             if r2.status_code != 200:
                 return "", 0
             data = r2.content
@@ -1206,12 +1237,14 @@ def get_announcements(
         _upsert_announcements(anns)
 
     offset = (page - 1) * limit
-    cat_filter = f"AND LOWER(category) LIKE '%{category.lower()}%'" if category else ""
+    # Parameterized to prevent SQL injection via the `category` query param.
+    cat_filter = "AND LOWER(category) LIKE ?" if category else ""
+    cat_param = [f"%{category.lower()}%"] if category else []
 
     with sqlite3.connect(DB_PATH) as c:
         total = c.execute(
             f"SELECT COUNT(*) FROM announcements WHERE symbol=? {cat_filter}",
-            (symbol,)
+            (symbol, *cat_param)
         ).fetchone()[0]
         rows = c.execute(
             f"""SELECT id, symbol, seq_id, category, sub_category, headline,
@@ -1220,7 +1253,7 @@ def get_announcements(
                 WHERE symbol=? {cat_filter}
                 ORDER BY sort_dt DESC
                 LIMIT ? OFFSET ?""",
-            (symbol, limit, offset)
+            (symbol, *cat_param, limit, offset)
         ).fetchall()
 
     cols = ["id","symbol","seq_id","category","sub_category","headline",
@@ -1360,7 +1393,9 @@ def get_pdf_text(symbol: str, seq_id: str = "", url: str = "", report_yr: str = 
 # ── 9. Latest feed (across all companies) ────────────────────────────────────
 @router.get("/feed/latest")
 def get_latest_feed(limit: int = 50, category: str = ""):
-    cat_filter = f"AND LOWER(category) LIKE '%{category.lower()}%'" if category else ""
+    # Parameterized to prevent SQL injection via the `category` query param.
+    cat_filter = "AND LOWER(a.category) LIKE ?" if category else ""
+    cat_param = [f"%{category.lower()}%"] if category else []
     with sqlite3.connect(DB_PATH) as c:
         rows = c.execute(f"""
             SELECT a.symbol, c.name, a.category, a.headline, a.an_dt, a.sort_dt, a.pdf_url, a.seq_id
@@ -1369,7 +1404,7 @@ def get_latest_feed(limit: int = 50, category: str = ""):
             WHERE a.sort_dt != '' {cat_filter}
             ORDER BY a.sort_dt DESC
             LIMIT ?
-        """, (limit,)).fetchall()
+        """, (*cat_param, limit)).fetchall()
     return [
         {
             "symbol":   r[0], "company": r[1] or r[0],

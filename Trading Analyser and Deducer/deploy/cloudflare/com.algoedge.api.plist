@@ -32,6 +32,12 @@
         <string>8001</string>
         <string>--workers</string>
         <string>1</string>
+        <!-- launchd blocks uvloop/httptools C-extension import ("Operation not
+             permitted"); use the pure-python loop + h11 parser instead. -->
+        <string>--loop</string>
+        <string>asyncio</string>
+        <string>--http</string>
+        <string>h11</string>
     </array>
 
     <!-- Relative DB paths + .env resolve against the project root. -->

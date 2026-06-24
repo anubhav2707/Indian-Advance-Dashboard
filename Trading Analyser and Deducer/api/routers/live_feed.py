@@ -274,14 +274,13 @@ def _store_token(tok: str, user: Optional[str] = None) -> None:
 def set_token(body: TokenIn):
     """Manually set the Upstox access token (paste-token fallback)."""
     _store_token(body.token)
-    return {"status": "ok", "token_prefix": _token[:8] + "…"}
+    return {"status": "ok", "set": bool(_token)}
 
 
 @router.get("/token-status")
 def token_status():
     return {
         "set": bool(_token),
-        "prefix": (_token[:8] + "…") if _token else None,
         "user": _token_user,
         # tells the frontend whether the one-click login button can work
         "oauth_ready": bool(UPSTOX_API_KEY and UPSTOX_API_SECRET),
@@ -492,7 +491,7 @@ def token_auto():
     except Exception as exc:
         raise HTTPException(400, str(exc))
     _store_token(body["access_token"], user=body.get("user_name") or body.get("email"))
-    return {"status": "ok", "user": _token_user, "prefix": (_token[:8] + "…") if _token else None}
+    return {"status": "ok", "user": _token_user, "set": bool(_token)}
 
 
 # ── Equity universe (Nifty 500 stocks) ────────────────────────────────────────
