@@ -1,0 +1,48 @@
+# =====================================================================
+# ENTITY NODE  —  customers / suppliers / competitors as FIRST-CLASS nodes
+# Example: Motorola (a Dixon customer)
+# =====================================================================
+# WHY THIS EXISTS
+#   In dossier v1, customers were just strings. They can't carry news.
+#   Promoting them to nodes — with regions, end-markets, themes, and a
+#   link back to our universe — is what lets news about a customer OR its
+#   region propagate (example #1). Clone this file per material entity.
+#
+#   `aliases` feeds entity resolution (matching messy news mentions).
+#   `themes` feeds the thematic read-across layer (example #3).
+# =====================================================================
+
+meta:
+  entity_id: "motorola"
+  type: customer            # customer | supplier | competitor | partner | regulator
+  last_updated: "2026-06-05"
+
+identity:
+  name: "Motorola Mobility (Lenovo group)"
+  aliases: ["Motorola", "Moto", "Lenovo Motorola"]   # for NER / entity linking
+  kind: "smartphone OEM"
+  parent: "lenovo"          # -> see owns/subsidiary edges; news on parent can pass through
+
+exposure:
+  regions: ["North America", "Latin America", "India", "Europe"]
+  end_markets: ["smartphones"]
+  # region-level events (e.g. US tariff on phones) route here, then to our names
+
+# Geographic breakdown from Lenovo/Motorola investor disclosures and analyst estimates
+# Drives auto-built region nodes: north_america --[regional_market_for 0.60]--> motorola
+geographic_exposure:
+  - { region: "north_america", revenue_share_pct: 60, segments: ["smartphones"], note: "Motorola's primary market; NA carrier partnerships" }
+  - { region: "india", revenue_share_pct: 25, segments: ["smartphones"], note: "Growing India business; Moto Edge/G series" }
+  - { region: "latin_america", revenue_share_pct: 12, segments: ["smartphones"], note: "Historical Motorola stronghold via Lenovo LatAm" }
+  - { region: "europe", revenue_share_pct: 3, segments: ["smartphones"], note: "Minor EU presence via Lenovo distribution" }
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS", revenue_share_est: 0.08, note: "part of top-3 combined ~45%; est. ~8% — growing via NA export ramp; analyst estimate FY25", confidence: medium }
+
+status:
+  health: "growing"         # growing | stable | weak | distressed
+  watch_for: ["Motorola US/LatAm volume guidance", "US tariff actions on smartphones", "Lenovo group strategy"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

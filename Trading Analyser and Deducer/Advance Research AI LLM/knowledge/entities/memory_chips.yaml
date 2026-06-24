@@ -1,0 +1,52 @@
+meta:
+  entity_id: "memory_chips"
+  type: commodity
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Memory Chips / DRAM / NAND Flash"
+  aliases:
+    - "memory chips"
+    - "DRAM"
+    - "NAND flash"
+    - "RAM chips"
+    - "semiconductor memory"
+    - "memory prices"
+    - "chip prices"
+    - "memory shortage"
+    - "memory cycle"
+    - "DRAM prices"
+  kind: "electronic component commodity"
+
+exposure:
+  regions: ["Global", "Taiwan", "South Korea", "China"]
+  end_markets: ["smartphones", "PCs", "servers", "consumer electronics"]
+
+themes: []
+links_to_universe: []
+links_to_sectors: []
+
+# UC2 Option A: memory chips are an INPUT into OEM products
+# input_of edge: commodity → OEM entity
+# When memory price rises → COGS increase for OEM → OEM demand/sourcing falls → negative for EMS
+links_to_entities:
+  - { entity: "xiaomi",  edge: input_of, cost_share_pct: 12,
+      note: "memory = ~12% of smartphone COGS; price spike directly hits Xiaomi margins" }
+  - { entity: "samsung", edge: input_of, cost_share_pct: 10,
+      note: "Samsung integrates memory from own fabs; partially hedged but still cost-sensitive" }
+  - { entity: "oppo",    edge: input_of, cost_share_pct: 12,
+      note: "OPPO relies on 3rd party memory; fully exposed to spot prices" }
+  - { entity: "vivo",    edge: input_of, cost_share_pct: 12,
+      note: "Vivo relies on 3rd party memory; fully exposed" }
+  - { entity: "motorola", edge: input_of, cost_share_pct: 11,
+      note: "Motorola smartphones use DRAM/NAND from spot market" }
+
+status:
+  health: "cyclical"
+  watch_for:
+    - "DRAM/NAND spot price indices (DRAMeXchange, TrendForce)"
+    - "Samsung/SK Hynix/Micron earnings — production cut or ramp signals"
+    - "Smartphone OEM inventory destocking cycles"
+    - "AI server demand competing with smartphone memory supply"
+  as_of: "2026-06"
+  source: "TrendForce / DRAMeXchange"

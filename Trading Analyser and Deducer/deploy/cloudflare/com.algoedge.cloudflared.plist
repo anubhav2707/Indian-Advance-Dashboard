@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd service that keeps the Cloudflare Tunnel running on the Mac.
+  Install:
+    cp deploy/cloudflare/com.algoedge.cloudflared.plist ~/Library/LaunchAgents/
+    launchctl load -w ~/Library/LaunchAgents/com.algoedge.cloudflared.plist
+  Check:   launchctl list | grep cloudflared
+  Logs:    tail -f /tmp/cloudflared.out /tmp/cloudflared.err
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.algoedge.cloudflared</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/cloudflared</string>
+        <string>tunnel</string>
+        <string>--config</string>
+        <string>/Users/anubhav/Desktop/Trading Strategy/Trading Analyser and Deducer/deploy/cloudflare/config.yml</string>
+        <string>run</string>
+    </array>
+
+    <!-- Start at login and restart automatically if it ever exits. -->
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Don't hammer Cloudflare if it's crash-looping. -->
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/cloudflared.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/cloudflared.err</string>
+</dict>
+</plist>

@@ -1,0 +1,39 @@
+meta:
+  entity_id: "vivo"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Vivo Communication Technology"
+  aliases: ["Vivo", "VIVO", "Vivo India", "Vivo Mobile"]
+  kind: "smartphone OEM"
+  parent: "BBK Electronics"
+
+exposure:
+  regions: ["India", "China", "Southeast Asia"]
+  end_markets: ["smartphones"]
+
+# Vivo operates primarily in India for the EMS relationship with Dixon
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 73, segments: ["smartphones"], note: "Vivo India primary market; ~10M units/year India-made" }
+  - { region: "latin_america", revenue_share_pct: 12, segments: ["smartphones"], note: "LatAm expansion via BBK distribution" }
+  - { region: "europe", revenue_share_pct: 8, segments: ["smartphones"], note: "Minor EU presence" }
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS",
+      revenue_share_est: 0.05, note: "ramp-up phase customer; partnership since 2024", confidence: medium }
+
+# UC1: Vivo also invested in Bhagwati Products alongside Oppo
+links_to_entities:
+  - { entity: "bhagwati", edge: invested_in, stake_pct: 25,
+      note: "Vivo co-investor in Bhagwati Products — aligned supply-chain strategy with Oppo" }
+
+competes_with_entities: ["xiaomi", "samsung", "oppo"]
+
+status:
+  health: "growing"
+  watch_for: ["Vivo India market share", "Vivo-Bhagwati sourcing shifts", "Vivo order concentration at Dixon"]
+  as_of: "2026-06"
+  source: "industry sources"

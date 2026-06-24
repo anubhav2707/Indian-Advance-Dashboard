@@ -1,0 +1,41 @@
+meta:
+  entity_id: "india_china_relations"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "India-China Bilateral Relations"
+  aliases:
+    - "India China relations"
+    - "India China bilateral"
+    - "India China border"
+    - "India China trade"
+    - "Galwan valley"
+    - "India China FDI"
+    - "Chinese investment India"
+    - "India China tech"
+  kind: "geopolitical macro factor"
+
+exposure:
+  regions: ["India", "China"]
+  end_markets: ["electronics FDI", "supply chain", "display manufacturing"]
+
+themes: []
+links_to_sectors: []
+links_to_universe: []
+
+# UC4: India-China relations improve → HKC JV (Chinese partner) more viable → Dixon positive
+# Relations worsen → JV at risk, capex may be stranded → Dixon negative
+links_to_entities:
+  - { entity: "hkc", edge: affects,
+      note: "HKC is Chinese; India-China relations directly affect JV execution and regulatory approvals for Dixon's $3Bn display FAB" }
+
+status:
+  health: "sensitive"
+  watch_for:
+    - "India-China border situation updates"
+    - "Government stance on Chinese FDI in electronics"
+    - "DPIIT / MeitY approvals for Chinese joint ventures"
+    - "India-China trade negotiations"
+  as_of: "2026-06"
+  source: "government disclosures / news"

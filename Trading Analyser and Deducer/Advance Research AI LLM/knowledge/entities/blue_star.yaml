@@ -1,0 +1,27 @@
+meta:
+  entity_id: "blue_star"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Blue Star Limited"
+  aliases:
+    - "Blue Star"
+    - "Blue Star AC"
+    - "Blue Star air conditioners"
+    - "BlueStar"
+  kind: "RAC and commercial refrigeration OEM"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["room air conditioners", "commercial HVAC", "refrigeration"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["air conditioners", "commercial HVAC"] }
+
+links_to_universe:
+  - company: "AMBER"
+    edge: customer_of
+    segment: "RAC Components"
+    revenue_share_est: 0.07
+    note: "Blue Star outsources RAC components and sub-assemblies to Amber; ~7% of Amber RAC revenue"

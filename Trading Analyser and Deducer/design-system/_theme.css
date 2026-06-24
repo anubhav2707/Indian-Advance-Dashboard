@@ -1,0 +1,10 @@
+/* AlgoEdge design tokens — mirrors frontend/src/index.css :root (light Bloomberg theme).
+   Inlined into each preview card so cards render standalone. Single source of truth. */
+:root{
+  --bg-base:#f1f5f9; --bg-surface:#f8fafc; --bg-elevated:#ffffff; --bg-card:#ffffff; --bg-card-hover:#f0f7ff;
+  --border:#e2e8f0; --border-mid:#cbd5e1; --border-bright:#94a3b8;
+  --text-primary:#0f172a; --text-secondary:#334155; --text-muted:#94a3b8; --text-label:#64748b;
+  --accent:#4a7af5; --accent-hover:#6090ff; --accent-dim:rgba(74,122,245,0.10);
+  --amber:#e09010; --green:#00c855; --red:#f02244; --yellow:#f0b800; --purple:#9966ee; --cyan:#0099cc; --orange:#e87020;
+  --radius:3px;
+}

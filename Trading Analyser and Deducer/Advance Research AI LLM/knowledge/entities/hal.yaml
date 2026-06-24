@@ -1,0 +1,32 @@
+meta:
+  entity_id: "hal"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Hindustan Aeronautics Limited"
+  aliases:
+    - "HAL"
+    - "Hindustan Aeronautics"
+    - "HAL India"
+    - "HAL order"
+    - "HAL contract"
+    - "HAL production"
+    - "Tejas fighter"
+    - "HAL helicopter"
+    - "Dhruv helicopter"
+  kind: "Indian defence aerospace PSU"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["fighter aircraft", "helicopters", "aerospace systems", "defence avionics"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["aerospace", "defence"] }
+
+links_to_universe:
+  - company: "KAYNES"
+    edge: customer_of
+    segment: "Aerospace/Defence Electronics"
+    revenue_share_est: 0.08
+    note: "HAL sources avionics PCBAs and electronic sub-systems from Kaynes; ~8% of Kaynes defence/aerospace revenue. Tejas Mk1A production ramp is key catalyst."

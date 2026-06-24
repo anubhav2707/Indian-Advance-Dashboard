@@ -37,7 +37,7 @@ chmod +x start.sh
 ./start.sh
 ```
 
-This starts both the backend (`:8000`) and frontend (`:5173`) in one terminal.  
+This starts both the backend (`:8001`) and frontend (`:5173`) in one terminal.  
 Press **Ctrl+C** to stop both.
 
 ---
@@ -54,7 +54,7 @@ pip install -r requirements.txt
 pip install fastapi uvicorn[standard] scipy yfinance
 
 # Start the API server
-python3 -m uvicorn api.main:app --reload --port 8000
+python3 -m uvicorn api.main:app --reload --port 8001
 ```
 
 ### Terminal 2 — Frontend
@@ -83,7 +83,7 @@ Place these inside the `DATA/` folder at the project root:
 | `DATA/intraday_1min.db` | Backtester (intraday timeframes) |
 | `DATA/deals.db` | Deals Intelligence (bulk/block/short-selling tables) |
 
-The API health check at **http://localhost:8000/api/health** confirms which databases are detected.
+The API health check at **http://localhost:8001/api/health** confirms which databases are detected.
 
 ---
 
@@ -144,4 +144,4 @@ Trading Analyser and Deducer/
 | GET | `/api/macro/companies` | Company sensitivity profiles |
 | POST | `/api/options/payoff` | Options payoff (Black-Scholes) |
 
-Interactive API docs: **http://localhost:8000/docs**
+Interactive API docs: **http://localhost:8001/docs**

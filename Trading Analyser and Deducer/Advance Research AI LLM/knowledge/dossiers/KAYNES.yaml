@@ -1,0 +1,220 @@
+# =====================================================================
+# EQUITY DOSSIER SCHEMA  —  v1
+# Kaynes Technology India Ltd   (NSE: KAYNES)
+# =====================================================================
+
+meta:
+  schema_version: "1.0"
+  dossier_id: "KAYNES"
+  last_updated: "2026-06-08"
+  review_cadence: "every results print + on any material news"
+  point_in_time_policy: "append-only; never edit past entries"
+
+identity:
+  name: "Kaynes Technology India Ltd"
+  ticker: "KAYNES"
+  exchange: "NSE"
+  isin: "INE918K01017"
+  sector: "Electronics Manufacturing Services (EMS)"
+  sub_sector: "Aerospace, defence, industrial, automotive, IoT, medical EMS"
+  business_model: "B2B EMS/ODM with end-to-end capability (design, fab, test) — highest-value mix in the Indian EMS peer group"
+  market_cap_cr:
+    value: 20425
+    as_of: "2026-06"
+    source: "screener.in/company/KAYNES"
+  promoter_holding_pct:
+    value: 53.46
+    note: "down ~10.1pp over 3 years — watch for further dilution"
+    as_of: "2026-03"
+    source: "screener.in"
+  index_membership: ["Nifty Midcap 150"]
+  fiscal_year_end: "March"
+
+thesis:
+  one_line: "The highest-OPM EMS name in India — 16% EBITDA margin in FY26 vs ~4% for Dixon and ~7% for Amber; aerospace, defence, industrial and automotive mix justifies the premium. But debtor days of 154 and heavy capex (fixed assets doubled in FY26) are working capital red flags."
+  current_debate: "Margin quality is undisputed (16% OPM, PAT +24% YoY to ₹364 Cr in FY26). The debate is: (1) Can high debtor days (154 days, deteriorating from 64) be managed? (2) Is the massive capex (fixed assets ₹845→₹1,732 Cr) going to generate adequate returns? (3) What is the real BEL revenue concentration?"
+  stance_bias: "quality-premium story facing working capital and capex execution scrutiny; stock down 46% from highs — de-rating already happened"
+
+business:
+  segments:
+    - name: "Industrial"
+      revenue_share_pct: { fy26e: 35, fy25: 38, as_of: "2026-05", source: "screener.in" }
+      products: ["process control systems", "smart meters", "power electronics", "industrial IoT devices"]
+      key_clients: ["Siemens", "ABB", "Honeywell", "Schneider Electric"]
+      margin_character: "above-average; long-cycle programs with high switching costs"
+    - name: "Aerospace & Defence"
+      revenue_share_pct: { fy26e: 28, fy25: 25, as_of: "2026-05", source: "screener.in" }
+      products: ["avionics PCBAs", "radar electronics", "defence communication systems"]
+      key_clients: ["Bharat Electronics Ltd (BEL)", "HAL", "DRDO programs", "BrahMos (via Tier 1)"]
+      margin_character: "highest-margin segment; defence certifications create near-impenetrable moat"
+      note: "Export potential as India becomes an aerospace MRO and defence export hub"
+    - name: "Automotive"
+      revenue_share_pct: { fy26e: 20, fy25: 18, as_of: "2026-05", source: "screener.in" }
+      products: ["EV battery management systems", "ADAS electronics", "body control modules"]
+      key_clients: ["Tata Motors", "Mahindra Electric", "Bosch India"]
+      margin_character: "high-value; EV content growth is a structural tailwind"
+    - name: "Medical / IoT"
+      revenue_share_pct: { fy26e: 17, fy25: 19, as_of: "2026-05", source: "screener.in" }
+      products: ["patient monitoring", "diagnostic PCBAs", "IoT sensor modules"]
+      key_clients: ["TO_POPULATE"]
+  end_markets: ["industrial automation", "aerospace & defence", "automotive/EV", "medical", "IoT"]
+  geography: { domestic_pct: 75, export_pct: 25 }
+  moat_notes: "AS9100 (aerospace) + IATF 16949 (automotive) + ISO 13485 (medical) certifications; defence security clearances. Certification moat takes 2-3 years to replicate."
+
+customers:
+  concentration_note: "Moderate; BEL is the single largest client (~15% est.) but industrial + automotive gives better diversification than mobile EMS peers"
+  notable_dynamics:
+    - "BEL: flagship defence client; defence capex visibility drives Kaynes backlog"
+    - "Siemens/ABB: sticky industrial automation relationships; long-cycle programs"
+    - "EV tailwind: Tata Motors / Mahindra EV programs add automotive content per vehicle"
+
+supply_chain:
+  key_inputs: ["aerospace-grade PCBs", "specialised ICs", "SiC power semiconductors", "precision components"]
+  import_dependence: "medium; specialised components (aerospace-grade) are imported; SiC chips from US/Europe"
+  fx_exposure: "USD imports for specialised components; defence is INR-denominated; exports add USD revenue"
+
+financials:
+  fy23:
+    revenue_cr: { value: 1126, as_of: "FY23", source: "screener.in/company/KAYNES" }
+  fy24:
+    revenue_cr: { value: 1805, as_of: "FY24", source: "screener.in/company/KAYNES" }
+  fy25:
+    revenue_cr: { value: 2722, as_of: "FY25", source: "screener.in/company/KAYNES" }
+    revenue_growth_pct: { value: 51, as_of: "FY25", source: "screener.in" }
+    blended_opm_pct: { value: 13.0, note: "approx range 13-17% across quarters", as_of: "FY25", source: "screener.in" }
+    net_profit_cr: { value: 293, as_of: "FY25", source: "screener.in" }
+    net_margin_pct: { value: 10.8, as_of: "FY25" }
+  fy26:
+    revenue_cr: { value: 3626, as_of: "FY26", source: "screener.in/company/KAYNES" }
+    revenue_growth_pct: { value: 33, as_of: "FY26", source: "screener.in" }
+    operating_profit_cr: { value: 574, as_of: "FY26", source: "screener.in" }
+    blended_opm_pct: { value: 16.0, as_of: "FY26", source: "screener.in" }
+    net_profit_cr: { value: 364, as_of: "FY26", source: "screener.in" }
+    net_profit_growth_pct: { value: 24, as_of: "FY26", source: "screener.in" }
+    interest_expense_cr: { value: 117, as_of: "FY26", source: "screener.in" }
+    cagr_5yr_revenue: { value: 54, as_of: "FY26", source: "screener.in" }
+    cagr_5yr_profit: { value: 108, as_of: "FY26", source: "screener.in" }
+  balance_sheet:
+    debtor_days: { value: 154, note: "CONCERNING — deteriorated from 63.8 days; vs ~-7 days working capital last year; defence/aerospace slow payment is structural", as_of: "FY26", source: "screener.in" }
+    working_capital_days: { value: 133, note: "was -7 days prior year; now 133 — sharp deterioration", as_of: "FY26", source: "screener.in" }
+    fixed_assets_cr: { value: 1732, note: "doubled from ₹845 Cr in FY25 — massive capex phase", as_of: "FY26", source: "screener.in" }
+    cwip_cr: { value: 372, as_of: "FY26", source: "screener.in" }
+    fcf_cr: { value: -1841, note: "strongly negative — heavy investment phase", as_of: "FY26", source: "screener.in" }
+    cash_conversion_note: "defence and aerospace contracts have 120-180 day payment cycles; working capital deterioration is the key risk to monitor"
+    roce_pct: { value: 13.2, as_of: "FY26", source: "screener.in" }
+
+expectations:
+  valuation:
+    pe_ttm: { value: 55.8, as_of: "2026-06", source: "screener.in/company/KAYNES" }
+    pe_vs_history: "stock down 46% from 52-week high — significant de-rating already happened; was 66x, now 55.8x"
+    pe_vs_peers: "still highest OPM in peer group at 16%; PE premium vs Dixon (30x) is now smaller after correction"
+    market_cap_cr: { value: 20425, as_of: "2026-06", source: "screener.in" }
+  consensus:
+    revenue_est_cr: null
+    eps_est: null
+    estimate_revisions_trend: null
+  guidance:
+    management_guidance: null
+  positioning_and_price:
+    whats_priced_in: "16% OPM premium priced in; working capital deterioration (154 debtor days) and heavy capex cycle now cause concern; stock down 46% is an opportunity-vs-trap question"
+    price_action_note: "significant correction from highs alongside sector-wide EMS de-rating; promoter selling adds overhang"
+    as_of: "2026-06"
+    source: "screener.in"
+
+sensitivities:
+  - id: "SENS-01"
+    name: "Defence budget / BEL order book visibility"
+    type: policy
+    direction: positive
+    magnitude: high
+    horizon: quarters
+    confidence: high
+    edge: { target: "India defence budget", type: exposed_to }
+    rationale: "Aerospace & defence (~28% revenue) is Kaynes' key differentiator. Union Budget defence allocation and BEL order inflows are direct leading indicators."
+    watch_for: ["Union Budget defence allocation", "BEL order wins / quarterly results", "DRDO program milestones"]
+    as_of: "2026-03"
+  - id: "SENS-02"
+    name: "BEL order wins and execution"
+    type: client
+    direction: positive
+    magnitude: high
+    horizon: quarters
+    confidence: high
+    edge: { target: "Bharat Electronics Ltd (BEL)", type: customer_of }
+    rationale: "BEL is Kaynes' largest single client; BEL's defence program delays or wins flow directly to Kaynes."
+    watch_for: ["BEL quarterly results / order book", "BEL win/loss on major tenders"]
+  - id: "SENS-03"
+    name: "EV content growth (Tata Motors, Mahindra)"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: ["Tata Motors", "Mahindra Electric"], type: customer_of }
+    rationale: "EV PCBAs have 3-5x higher content per vehicle vs ICE; Tata/Mahindra EV ramp = Kaynes automotive segment growth."
+    watch_for: ["Tata/Mahindra EV volume ramp", "EV incentive policy", "ADAS adoption mandates"]
+  - id: "SENS-04"
+    name: "SiC semiconductor capacity (new foray)"
+    type: capacity_execution
+    direction: mixed
+    magnitude: medium
+    horizon: structural
+    confidence: low
+    edge: { target: "SiC semiconductor fab", type: exposed_to }
+    rationale: "Kaynes is investing in SiC chip design/assembly — potential high-margin adjacency or costly distraction. Too early to call."
+    watch_for: ["SiC capex milestones", "first SiC revenue", "partner announcements"]
+  - id: "SENS-05"
+    name: "Industrial automation capex cycle"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: ["Siemens", "ABB", "Honeywell"], type: customer_of }
+    rationale: "Industrial segment (~35% revenue) driven by factory automation and smart grid investment; Siemens/ABB India capex is a direct proxy."
+    watch_for: ["Siemens India / ABB India order book", "government PLI for industrial automation", "smart meter rollout pace"]
+  - id: "SENS-06"
+    name: "Mix dilution risk as company scales"
+    type: competitive
+    direction: negative
+    magnitude: medium
+    horizon: structural
+    confidence: medium
+    edge: { target: ["Avalon Technologies", "Syrma SGS", "Cyient DLM"], type: competes_with }
+    rationale: "Kaynes trades at a PE premium for mix quality. If revenue growth requires entering lower-margin segments, the premium de-rates."
+    watch_for: ["new segment announcements", "margin guidance vs actual", "revenue mix shift in quarterly disclosures"]
+
+relationships:
+  customers: ["Bharat Electronics Ltd (BEL)", "HAL", "Siemens", "ABB", "Honeywell", "Schneider Electric", "Tata Motors", "Mahindra Electric", "Bosch India"]
+  competitors: ["Avalon Technologies", "Syrma SGS", "Cyient DLM", "MTAR Technologies"]
+  jv_partners: []
+  subsidiaries: []
+  exposed_to: ["India defence budget", "EV content growth", "SiC semiconductor market", "industrial automation cycle", "INR/USD"]
+  regulated_by: ["MoD (defence programs)", "MeitY", "DGCA (aerospace)"]
+
+catalysts:
+  - { event: "Quarterly results", date: "TO_VERIFY", type: scheduled }
+  - { event: "Union Budget defence allocation", date: "~2027-02", type: policy }
+  - { event: "BEL / HAL order book updates", date: "quarterly", type: growth }
+  - { event: "SiC fab milestones", date: "ongoing", type: execution }
+
+risks:
+  - "Premium valuation (66x) extremely sensitive to any execution miss or mix dilution"
+  - "Defence programs have long and unpredictable timelines — revenue recognition lumpy"
+  - "BEL concentration risk (~15% of revenue)"
+  - "SiC semiconductor foray is capital-intensive and unproven"
+  - "Working capital intensity in defence contracts can strain cash flow"
+
+narrative:
+  bull_case: "Kaynes is the institutional-grade EMS play — aerospace + defence + industrial + EV gives a structurally superior mix with ~9% OPM vs ~4% for mobile peers. Defence indigenisation + EV ramp + industrial automation create a decade of compound growth at expanding margins."
+  bear_case: "The valuation (66x) is pricing near-perfection. One bad quarter (BEL programme delay, mix dilution) can trigger a sharp de-rating. Defence timelines are inherently unpredictable and the SiC foray adds execution risk."
+  key_questions:
+    - "What is the defence order book and average program duration?"
+    - "How much of BEL revenue is recurring vs project-based?"
+    - "Is the SiC investment sized appropriately or could it impair working capital?"
+    - "At what revenue scale does mix dilution become a real risk?"
+
+provenance:
+  - { fact: "segment mix, revenue, OPM", source: "screener.in/company/KAYNES", as_of: "2026-05" }
+  - { fact: "PE ~66x, market cap ~16,000cr", source: "screener.in", as_of: "2026-03" }
+  - { fact: "Aerospace + defence = ~25-28% of revenue", source: "company filings", as_of: "2026-03" }

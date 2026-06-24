@@ -1,0 +1,37 @@
+# =====================================================================
+# REGION NODE — Europe
+# =====================================================================
+meta:
+  entity_id: "europe"
+  type: region
+  last_updated: "2026-06-09"
+
+identity:
+  name: "Europe"
+  kind: "geographic region"
+  aliases:
+    - "Europe"
+    - "European market"
+    - "EU"
+    - "EMEA"
+    - "European demand"
+    - "Europe smartphone"
+    - "European consumer"
+    - "EU market"
+    - "Western Europe"
+    - "European electronics"
+
+coverage:
+  description: "Demand originating in European Union and broader EMEA region"
+  key_segments: ["smartphones", "IT hardware", "notebooks", "consumer electronics"]
+  key_entities_exposed:
+    - { entity: "hp", revenue_share_pct: 15, note: "second largest HP region after NA" }
+    - { entity: "samsung", revenue_share_pct: 15, note: "meaningful European presence" }
+    - { entity: "motorola", revenue_share_pct: 10, note: "growing EU presence via Lenovo" }
+    - { entity: "xiaomi", revenue_share_pct: 5, note: "minor EU exposure" }
+    - { entity: "oppo", revenue_share_pct: 15, note: "OnePlus/OPPO growing in EU" }
+
+themes: []
+links_to_universe: []
+links_to_entities: []
+links_to_sectors: []

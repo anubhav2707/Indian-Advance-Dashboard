@@ -1,0 +1,42 @@
+meta:
+  entity_id: "india_smartphone_market"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "India Smartphone Market Size / Shipments"
+  aliases:
+    - "India smartphone shipments"
+    - "India smartphone market"
+    - "India handset market"
+    - "India mobile market"
+    - "IDC India smartphone"
+    - "Counterpoint India mobile"
+    - "India smartphone demand"
+    - "India handset industry"
+  kind: "industry size indicator"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["smartphones", "feature phones", "mobile EMS"]
+
+themes: []
+links_to_sectors: []
+
+# UC3: Industry size signal
+# When India smartphone market GROWS but specific OEM (Xiaomi/Samsung) stays flat → market_share_loss (negative)
+# When India smartphone market SHRINKS but Dixon says flat/growing → market_share_gain (positive)
+# This entity is the "market reference" for relative performance analysis
+links_to_universe:
+  - { company: "DIXON", edge: exposed_to, segment: "Mobile & EMS",
+      note: "India smartphone market is the primary demand driver for Dixon's mobile EMS segment; market share changes vs industry growth/decline are key signals" }
+
+status:
+  health: "growing"
+  watch_for:
+    - "IDC India Quarterly Mobile Phone Tracker"
+    - "Counterpoint India smartphone market quarterly report"
+    - "ICEA India handset production data"
+    - "OEM-specific market share data (Xiaomi vs Samsung vs OPPO)"
+  as_of: "2026-06"
+  source: "IDC / Counterpoint Research"

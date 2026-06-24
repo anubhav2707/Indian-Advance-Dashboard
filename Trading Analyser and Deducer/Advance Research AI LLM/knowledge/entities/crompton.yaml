@@ -1,0 +1,29 @@
+meta:
+  entity_id: "crompton"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Crompton Greaves Consumer Electricals"
+  aliases:
+    - "Crompton"
+    - "Crompton Greaves"
+    - "CGCEL"
+    - "Crompton fans"
+    - "Crompton pumps"
+    - "Crompton appliances"
+  kind: "consumer electricals and appliances OEM"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["fans", "pumps", "lighting", "small appliances", "air coolers"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["fans", "pumps", "consumer electricals"] }
+
+links_to_universe:
+  - company: "SYRMA"
+    edge: customer_of
+    segment: "Consumer Electricals PCBA"
+    revenue_share_est: 0.08
+    note: "Crompton sources PCBAs and electronic sub-assemblies for fans, pumps, and appliances from Syrma SGS; ~8% of Syrma consumer electronics revenue"

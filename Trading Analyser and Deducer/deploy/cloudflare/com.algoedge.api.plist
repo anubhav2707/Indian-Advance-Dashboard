@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd service that keeps the FastAPI backend (uvicorn) running 24/7 on :8001,
+  so the Cloudflare Tunnel always has a live backend to serve. Production mode:
+  NO --reload and a SINGLE worker (the app keeps backtest job state in-memory, so
+  multiple workers would break job polling).
+
+  Install:
+    cp deploy/cloudflare/com.algoedge.api.plist ~/Library/LaunchAgents/
+    launchctl load -w ~/Library/LaunchAgents/com.algoedge.api.plist
+  Check:   launchctl list | grep algoedge.api    ;  curl localhost:8001/api/health
+  Logs:    tail -f /tmp/algoedge-api.out /tmp/algoedge-api.err
+
+  NOTE: if you keep using start.sh's --reload dev server, stop it first
+  (the port can't be bound twice).
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.algoedge.api</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>-m</string>
+        <string>uvicorn</string>
+        <string>api.main:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8001</string>
+        <string>--workers</string>
+        <string>1</string>
+    </array>
+
+    <!-- Relative DB paths + .env resolve against the project root. -->
+    <key>WorkingDirectory</key>
+    <string>/Users/anubhav/Desktop/Trading Strategy/Trading Analyser and Deducer</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+        <key>CORS_ORIGINS</key>
+        <string>https://themarketsage.com,https://www.themarketsage.com,http://localhost:5173</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/algoedge-api.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/algoedge-api.err</string>
+</dict>
+</plist>

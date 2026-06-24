@@ -35,13 +35,17 @@ from macro_engine import (
 app = FastAPI(title="AlgoEdge API", version="2.0")
 _CORS_ORIGINS = os.environ.get(
     "CORS_ORIGINS",
-    "http://localhost:5173,http://127.0.0.1:5173"
+    "http://localhost:5173,http://127.0.0.1:5173,"
+    "https://themarketsage.com,https://www.themarketsage.com"
 ).split(",")
 
+# Regex matches the production apex + any subdomain (www.themarketsage.com),
+# Cloudflare Pages preview builds (*.pages.dev), and legacy Netlify/Vercel hosts.
+# The leading ([a-z0-9-]+\.)* group is optional so the bare apex also matches.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_CORS_ORIGINS,
-    allow_origin_regex=r"https://.*\.(vercel\.app|netlify\.app)",
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*(themarketsage\.com|pages\.dev|vercel\.app|netlify\.app)",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -63,6 +67,36 @@ app.include_router(live_feed_router, prefix="/api/live-feed", tags=["live-feed"]
 
 from api.routers.risk import router as risk_router
 app.include_router(risk_router, prefix="/api/risk", tags=["risk"])
+
+from api.routers.alerts import router as alerts_router
+app.include_router(alerts_router, prefix="/api/alerts", tags=["alerts"])
+
+from api.routers.ai_pulse import router as pulse_router
+app.include_router(pulse_router, prefix="/api/ai-pulse", tags=["ai-pulse"])
+
+from api.routers.analyst_analysis import router as analyst_router
+app.include_router(analyst_router, prefix="/api/analyst", tags=["analyst-analysis"])
+
+from api.routers.ai_research import router as ai_research_router
+app.include_router(ai_research_router, prefix="/api/ai-research", tags=["ai-research"])
+
+from api.routers.stock_news import router as stock_news_router
+app.include_router(stock_news_router, prefix="/api/stock-news", tags=["stock-news"])
+
+from api.routers.concalls import router as concalls_router
+app.include_router(concalls_router, prefix="/api/company", tags=["concalls"])
+
+from api.routers.deals import router as deals_router
+app.include_router(deals_router, prefix="/api/deals", tags=["deals"])
+
+from api.routers.auto_sales import router as auto_sales_router
+app.include_router(auto_sales_router, prefix="/api/auto-sales", tags=["auto-sales"])
+
+from api.routers.rubber_prices import router as rubber_router
+app.include_router(rubber_router, prefix="/api/rubber", tags=["rubber-prices"])
+
+from api.routers.rbi_intelligence import router as rbi_router
+app.include_router(rbi_router, prefix="/api/rbi", tags=["rbi-intelligence"])
 
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
@@ -485,148 +519,9 @@ def _norm_deals(df: pd.DataFrame, src: str) -> pd.DataFrame:
     return df
 
 
-@app.get("/api/deals/summary")
-def deals_summary():
-    if not os.path.exists(DEALS_DB):
-        raise HTTPException(404, "Deals DB not found")
-    conn = sqlite3.connect(DEALS_DB)
-    try:
-        bulk  = pd.read_sql_query("SELECT * FROM bulk_deals  ORDER BY deal_date DESC LIMIT 10000", conn)
-        block = pd.read_sql_query("SELECT * FROM block_deals ORDER BY deal_date DESC LIMIT 5000",  conn)
-        try:
-            short = pd.read_sql_query("SELECT * FROM short_selling ORDER BY deal_date DESC LIMIT 5000", conn)
-            short_count = len(short)
-        except Exception:
-            short = pd.DataFrame()
-            short_count = 0
-    except Exception as exc:
-        conn.close()
-        raise HTTPException(500, f"Failed to read deals tables: {exc}")
-    conn.close()
-
-    bulk  = _norm_deals(bulk,  "Bulk")
-    block = _norm_deals(block, "Block")
-    all_deals = pd.concat([bulk, block], ignore_index=True)
-
-    # Top stocks by total deal value
-    top_buyers = (
-        all_deals.groupby("symbol")["deal_value"].sum()
-        .nlargest(12).reset_index()
-        .to_dict("records")
-    )
-
-    # Smart money deals sorted by value
-    smart = (
-        all_deals[all_deals["is_smart_money"]]
-        .nlargest(30, "deal_value")
-        .to_dict("records")
-    )
-
-    # Buy vs sell split (smart money only)
-    sm_df   = all_deals[all_deals["is_smart_money"]]
-    sm_buys = int((sm_df["deal_type"].str.upper().str.startswith("B")).sum())
-    sm_sells= int((sm_df["deal_type"].str.upper().str.startswith("S")).sum())
-
-    # Recent 200 deals for explorer (most recent first)
-    recent = all_deals.head(200).to_dict("records")
-
-    # Daily deal counts (last 30 days) for timeline
-    all_deals["date_only"] = pd.to_datetime(all_deals["date"], errors="coerce").dt.date
-    daily = (
-        all_deals.groupby("date_only").size()
-        .reset_index(name="count")
-        .sort_values("date_only")
-        .tail(30)
-    )
-    timeline = [{"date": str(r["date_only"]), "count": int(r["count"])} for _, r in daily.iterrows()]
-
-    return {
-        "total_deals":        len(all_deals),
-        "bulk_count":         len(bulk),
-        "block_count":        len(block),
-        "short_selling_count":short_count,
-        "smart_money_count":  int(all_deals["is_smart_money"].sum()),
-        "smart_money_buys":   sm_buys,
-        "smart_money_sells":  sm_sells,
-        "top_buyers":         top_buyers,
-        "smart_money":        smart,
-        "recent_deals":       recent,
-        "timeline":           timeline,
-    }
-
-
-@app.get("/api/deals/signals")
-def deals_signals():
-    if not os.path.exists(DEALS_DB):
-        return []
-    conn = sqlite3.connect(DEALS_DB)
-    try:
-        bulk  = pd.read_sql_query("SELECT * FROM bulk_deals  ORDER BY deal_date DESC LIMIT 10000", conn)
-        block = pd.read_sql_query("SELECT * FROM block_deals ORDER BY deal_date DESC LIMIT 10000", conn)
-    except Exception:
-        conn.close()
-        return []
-    conn.close()
-
-    # Use _norm_deals so column names are canonical
-    bulk  = _norm_deals(bulk,  "Bulk")
-    block = _norm_deals(block, "Block")
-    all_deals = pd.concat([bulk, block], ignore_index=True)
-
-    signals = []
-    for sym in all_deals["symbol"].dropna().unique():
-        sub = all_deals[all_deals["symbol"] == sym]
-        sm_sub = sub[sub["is_smart_money"]]
-        if sm_sub.empty:
-            continue
-        smart_buys  = int((sm_sub["deal_type"].str.upper().str.startswith("B")).sum())
-        smart_sells = int((sm_sub["deal_type"].str.upper().str.startswith("S")).sum())
-        total = smart_buys + smart_sells
-        if total == 0:
-            continue
-        ratio   = smart_buys / total
-        net_qty = int(
-            sm_sub.loc[sm_sub["deal_type"].str.upper().str.startswith("B"), "qty"].sum()
-            - sm_sub.loc[sm_sub["deal_type"].str.upper().str.startswith("S"), "qty"].sum()
-        )
-        signal = (
-            "Strong Accumulation" if ratio > 0.80 else
-            "Accumulation"        if ratio > 0.60 else
-            "Strong Distribution" if ratio < 0.20 else
-            "Distribution"        if ratio < 0.40 else
-            "Mixed Activity"
-        )
-        signals.append({
-            "symbol":            sym,
-            "signal":            signal,
-            "confidence":        round(abs(ratio - 0.5) * 2, 2),
-            "smart_money_buys":  smart_buys,
-            "smart_money_sells": smart_sells,
-            "net_qty":           net_qty,
-            "deal_count":        len(sub),
-            "sm_deal_count":     total,
-            "total_value_cr":    round(sub["deal_value"].sum() / 1e7, 2),
-        })
-
-    return sorted(signals, key=lambda x: x["confidence"], reverse=True)[:50]
-
-
-@app.get("/api/deals/short-selling")
-def deals_short_selling(limit: int = 200):
-    if not os.path.exists(DEALS_DB):
-        return []
-    conn = sqlite3.connect(DEALS_DB)
-    try:
-        df = pd.read_sql_query(
-            f"SELECT deal_date, symbol, company, quantity, exchange FROM short_selling "
-            f"ORDER BY deal_date DESC LIMIT {min(limit, 1000)}", conn
-        )
-    except Exception:
-        conn.close()
-        return []
-    conn.close()
-    df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce").fillna(0)
-    return df.to_dict("records")
+# Deals Intelligence endpoints moved to api/routers/deals.py (prefix /api/deals),
+# which reuses the analyser's signal engines + big-player watchlist + accumulation
+# against the analyser's deals.db (single source of truth, includes insider_deals).
 
 
 # ══════════════════════════════════════════════════════════════════════════════

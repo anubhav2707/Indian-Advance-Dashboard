@@ -1,0 +1,45 @@
+# =====================================================================
+# REGION NODE — North America
+# This is a geographic demand region, not a company.
+# Edges INTO this node are built automatically from entity.geographic_exposure.
+# BFS path: north_america --[regional_market_for]--> (entity) --[customer_of]--> (EMS company)
+# =====================================================================
+meta:
+  entity_id: "north_america"
+  type: region
+  last_updated: "2026-06-09"
+
+identity:
+  name: "North America"
+  kind: "geographic region"
+  aliases:
+    - "North America"
+    - "NA"
+    - "US"
+    - "United States"
+    - "American market"
+    - "North American"
+    - "US market"
+    - "American demand"
+    - "US smartphone market"
+    - "US consumer"
+    - "US smartphone demand"
+    - "North America demand"
+    - "US handset market"
+    - "American consumer spending"
+    - "US electronics market"
+
+coverage:
+  description: "Demand originating in the United States and Canada"
+  key_segments: ["smartphones", "IT hardware", "consumer electronics", "notebooks", "PCs"]
+  key_entities_exposed:
+    - { entity: "motorola", revenue_share_pct: 60, note: "Moto's primary market" }
+    - { entity: "hp", revenue_share_pct: 70, note: "HP's largest revenue region" }
+    - { entity: "samsung", revenue_share_pct: 15, note: "meaningful NA presence but India/global dominant" }
+
+# No links_to_universe / links_to_entities — propagation edges are built
+# by build_graph() from entity.geographic_exposure fields, not from here.
+themes: []
+links_to_universe: []
+links_to_entities: []
+links_to_sectors: []

@@ -1,0 +1,227 @@
+# =====================================================================
+# PROPAGATION RULE LIBRARY  —  v0.1
+# =====================================================================
+# WHAT THIS IS
+#   The general "physics" of news impact. Dossiers hold company-SPECIFIC
+#   calibration (which customers, how big, what sign). These rules hold
+#   the GENERAL mechanics: given (edge type + event type), what happens
+#   to the connected company in our universe, and how much confidence
+#   survives the hop. You write these ONCE; they apply to all names.
+#
+# HOW THE ENGINE USES THEM
+#   1. Resolve the entity + event_type from the news item.
+#   2. From that entity, walk graph edges into our universe.
+#   3. At each edge, fire the matching rule -> (direction, base_magnitude).
+#   4. Multiply confidence: conf_out = conf_in * edge_reliability * hop_decay.
+#   5. Scale magnitude by the dossier's own sensitivity calibration
+#      (e.g. that customer's revenue_share).
+#   6. Apply the EXPECTATIONS overlay (see bottom): a real price view is
+#      rule_signal x surprise_vs_consensus, NOT raw good/bad.
+#   7. If final conviction < act_threshold -> label "watch", never "act".
+#
+# CONTROLLED VOCAB
+#   edge.type   : customer_of | supplies_to | competes_with | sources_from
+#               | jv_partner | exposed_to | regulated_by | subsidiary_of
+#               | owns | theme_member
+#   event_type  : sourcing_increase | sourcing_decrease | capacity_expansion
+#               | capacity_cut | order_win | order_loss | demand_strength
+#               | demand_weakness | guidance_raise | guidance_cut
+#               | financial_distress | input_price_up | input_price_down
+#               | supply_shortage | supply_surplus | tariff_adverse
+#               | tariff_favorable | regulation_adverse | regulation_favorable
+#               | market_share_gain | market_share_loss | mna
+#               | plant_announcement | scheme_announced | scheme_expiry
+#   direction   : positive | negative | mixed | nonlinear
+# =====================================================================
+
+config:
+  version: "0.1"
+  act_threshold: 0.5          # below this -> "watch" not "act"
+  hop_decay: 0.7              # confidence multiplier per additional hop
+  edge_reliability:          # how trustworthy each edge type is to propagate
+    customer_of: 0.9
+    supplies_to: 0.9
+    sources_from: 0.85
+    subsidiary_of: 0.95
+    owns: 0.95
+    competes_with: 0.75
+    jv_partner: 0.7
+    exposed_to: 0.85
+    regulated_by: 0.8
+    theme_member: 0.4         # analogical — deliberately low
+    affects_sector: 0.85      # macro entity → sector (fairly direct)
+    sector_member: 0.80       # sector → company (fan-out, per-company weight applied separately)
+    input_of: 0.80            # commodity → OEM (cost chain, moderately reliable)
+    invested_in: 0.85         # customer invests in competitor (intent signal, fairly direct)
+    affects: 0.75             # generic macro/geopolitical → entity
+    regional_market_for: 0.85 # region node → entity (geographic demand, data-driven from geo_revenue_share)
+
+rules:
+  # --- DIRECT CUSTOMER DEMAND (example #2) -----------------------------
+  - id: R01
+    when: { edge: customer_of, event: [sourcing_increase, capacity_expansion, order_win, demand_strength, guidance_raise] }
+    then: { direction: positive, base_magnitude: medium, scale_by: "customer revenue_share in our company" }
+    note: "Customer buys/needs more -> their EMS/parts supplier benefits. 1 hop, high confidence."
+  - id: R02
+    when: { edge: customer_of, event: [sourcing_decrease, demand_weakness, guidance_cut, financial_distress, order_loss] }
+    then: { direction: negative, base_magnitude: medium, scale_by: "customer revenue_share" }
+
+  # --- CUSTOMER'S REGION / END-MARKET (example #1, +1 hop) -------------
+  - id: R03
+    when: { edge: customer_of, via: "customer.region or customer.end_market", event: [tariff_adverse, demand_weakness, supply_shortage, regulation_adverse] }
+    then: { direction: follows_customer, base_magnitude: low, extra_hops: 1 }
+    note: "News hits a region/end-market -> the customer exposed there -> back to us. Decays one extra hop."
+  - id: R04
+    when: { edge: customer_of, via: "customer.region or customer.end_market", event: [tariff_favorable, demand_strength, regulation_favorable] }
+    then: { direction: follows_customer, base_magnitude: low, extra_hops: 1 }
+
+  # --- THEMATIC / PEER READ-ACROSS (example #3, the MSI case) ----------
+  - id: R05
+    when: { edge: theme_member, event: [sourcing_increase, capacity_expansion, plant_announcement, entry_new_market] }
+    then:
+      direction: same_as_actor
+      base_magnitude: low
+      confidence_cap: 0.45        # analogical: cap conviction hard
+      then_chain: "for each OTHER theme member that is also customer_of / supplies_to one of our names, apply R01 at reduced confidence"
+    note: >
+      One member acts (MSI ramps India) -> theme strengthens -> peers (HP, Lenovo)
+      likely follow -> if those peers are our customers, positive read-through.
+      ALWAYS surfaces as 'watch'. The hard trigger is a peer actually announcing.
+
+  # --- INPUT / SUPPLY CHAIN COST --------------------------------------
+  - id: R06
+    when: { edge: sources_from, event: [input_price_up, supply_shortage] }
+    then: { direction: negative, base_magnitude: medium, scale_by: "input intensity in COGS" }
+  - id: R07
+    when: { edge: sources_from, event: [input_price_down, supply_surplus] }
+    then: { direction: positive, base_magnitude: low, scale_by: "input intensity" }
+
+  # --- COMPETITION (inverse) ------------------------------------------
+  - id: R08
+    when: { edge: competes_with, event: [capacity_expansion, market_share_gain, plant_announcement] }
+    then: { direction: negative, base_magnitude: low, note: "competitor strengthens -> pricing/share pressure" }
+  - id: R09
+    when: { edge: competes_with, event: [financial_distress, capacity_cut, exit_market] }
+    then: { direction: positive, base_magnitude: low }
+
+  # --- POLICY / REGULATION --------------------------------------------
+  - id: R10
+    when: { edge: exposed_to, target_kind: policy_scheme, event: [scheme_announced, regulation_favorable, tariff_favorable] }
+    then: { direction: positive, base_magnitude: medium, scale_by: "stated exposure to that scheme" }
+  - id: R11
+    when: { edge: exposed_to, target_kind: policy_scheme, event: [scheme_expiry, regulation_adverse, tariff_adverse] }
+    then: { direction: negative, base_magnitude: medium, scale_by: "stated exposure" }
+
+  # --- COMMODITY / FX (defer to dossier sign) -------------------------
+  - id: R12
+    when: { edge: exposed_to, target_kind: [commodity, fx], event: [input_price_up, input_price_down] }
+    then: { direction: per_dossier_sensitivity, base_magnitude: low }
+    note: "Sign is company-specific (importer vs exporter) -> read it from the dossier sensitivity."
+
+  # --- CORPORATE STRUCTURE (full pass-through) ------------------------
+  - id: R13
+    when: { edge: [subsidiary_of, owns], event: any }
+    then: { direction: pass_through, base_magnitude: high, note: "parent/child: near-direct propagation" }
+
+  # --- JV / PARTNER ---------------------------------------------------
+  - id: R14
+    when: { edge: jv_partner, event: [financial_distress, capacity_cut, mna] }
+    then: { direction: mixed, base_magnitude: low, note: "depends on JV role; flag for human review" }
+
+  # --- SECTOR FAN-OUT (macro/policy → sector → all member companies) ---
+  - id: R15
+    when: { edge: sector_member, event: any }
+    then:
+      direction: per_sector_membership    # overridden per company in apply_rules()
+      base_magnitude: medium
+      confidence_cap: 0.65               # sector read-across — never as high as direct 1-hop
+    note: >
+      Macro entity (PLI policy, US tariff, China+1) hits the sector node and fans out
+      to all member companies. Direction and weight come from the sector YAML's
+      per-company direction_overrides and base_weight fields. Always WATCH unless
+      conviction × base_weight pushes past the act_threshold.
+
+  # --- COMMODITY INPUT CHAIN (UC2 Option A) ----------------------------
+  # Commodity price up → OEM COGS up → OEM demand/sourcing falls → EMS negative
+  - id: R17
+    when: { edge: input_of, event: [input_price_up, supply_shortage] }
+    then:
+      direction: negative
+      base_magnitude: medium
+      confidence_cap: 0.60
+    note: >
+      Commodity price increase flows through OEM cost structure to reduce demand/sourcing.
+      Path: commodity --[input_of]--> OEM --[customer_of]--> EMS company.
+      The direction INVERTS at the OEM node: higher input cost → lower volumes for EMS supplier.
+  - id: R17b
+    when: { edge: input_of, event: [input_price_down, supply_surplus] }
+    then:
+      direction: positive
+      base_magnitude: low
+      confidence_cap: 0.50
+    note: "Commodity price fall → OEM margin improves → potential volume expansion → EMS positive (weaker signal)."
+
+  # --- CUSTOMER INVESTS IN COMPETITOR (UC1) ----------------------------
+  # Customer takes a stake in a competitor of ours — intent to shift orders
+  - id: R18
+    when: { edge: invested_in, event: [mna, capacity_expansion, plant_announcement] }
+    then:
+      direction: negative
+      base_magnitude: medium
+      confidence_cap: 0.70
+    note: >
+      Customer acquires stake in our competitor — strong signal of supply-chain
+      diversification away from us. The larger the stake, the higher the urgency.
+      Conviction capped at 0.70: investment doesn't guarantee full order shift but
+      the intent is clear. Watch for: capacity ramp announcements at the investee.
+
+  # --- GEOPOLITICAL / MACRO AFFECTS JV / PARTNER ----------------------
+  - id: R19
+    when: { edge: affects, event: [regulation_favorable, tariff_favorable, demand_strength] }
+    then: { direction: positive, base_magnitude: low, confidence_cap: 0.55 }
+    note: "Positive macro/geopolitical event improves viability of JV or partnership."
+  - id: R19b
+    when: { edge: affects, event: [regulation_adverse, tariff_adverse, financial_distress] }
+    then: { direction: negative, base_magnitude: medium, confidence_cap: 0.60 }
+    note: "Adverse macro/geopolitical event threatens JV or partnership execution."
+
+  # --- GEOGRAPHIC DEMAND (data-driven from entity.geographic_exposure) --------
+  # Region node fires when a regional demand shift is detected. The graph
+  # edge region --[regional_market_for]--> entity is weighted by geo_revenue_share
+  # (from annual report data), so conviction is automatically calibrated by how
+  # exposed that entity is to the affected region. The path then continues via
+  # customer_of to the EMS company. Final conviction = geo_calibrate × decay.
+  #
+  # Example: north_america --[geo_share=0.60]--> motorola --[rev_share=0.08]--> DIXON
+  #   effective PAT impact = DIXON_rev × 0.08 (motorola share) × 0.60 (NA share) × demand_pct%
+  - id: R20
+    when: { edge: regional_market_for, event: [demand_strength, sourcing_increase, capacity_expansion, order_win, guidance_raise, market_share_gain] }
+    then:
+      direction: positive
+      base_magnitude: low
+      confidence_cap: 0.60
+    note: >
+      Regional demand strength → entity exposed to that region → more orders → EMS positive.
+      Conviction is calibrated by geo_revenue_share (entity's % of revenue from that region)
+      so a 60% NA entity carries more weight than a 15% NA entity on the same NA demand news.
+  - id: R20b
+    when: { edge: regional_market_for, event: [demand_weakness, financial_distress, regulation_adverse, tariff_adverse, market_share_loss, guidance_cut] }
+    then:
+      direction: negative
+      base_magnitude: low
+      confidence_cap: 0.60
+    note: >
+      Regional demand weakness → entity exposed → fewer orders → EMS negative.
+      Same geo_revenue_share calibration as R20.
+
+# =====================================================================
+# EXPECTATIONS OVERLAY  (applies to EVERY rule output before a price view)
+# =====================================================================
+# A rule tells you the FUNDAMENTAL direction. Price moves on SURPRISE.
+#   surprise = (event outcome) - (what consensus already expected)
+#   price_signal = rule_direction * surprise_factor
+# If the dossier.expectations block shows the move is already priced in,
+# down-weight or even invert the price view (the classic "buy the rumour,
+# sell the news"). Never emit a price-direction view without consulting
+# dossier.expectations. Fundamental-impact views (the analyst's job today)
+# may be emitted without it, clearly labelled as fundamental, not price.

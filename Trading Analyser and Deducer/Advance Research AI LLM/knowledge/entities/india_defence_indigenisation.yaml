@@ -1,0 +1,41 @@
+meta:
+  entity_id: "india_defence_indigenisation"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "India Defence Indigenisation / Budget"
+  aliases:
+    - "defence indigenisation"
+    - "India defence budget"
+    - "Union Budget defence allocation"
+    - "Atmanirbhar defence"
+    - "defence Make in India"
+    - "MoD defence procurement"
+    - "DRDO programme"
+    - "defence electronics India"
+    - "HAL order"
+    - "defence capex India"
+    - "iDEX"
+  kind: "government policy / budget"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["defence electronics", "aerospace", "radar systems", "communication systems"]
+
+themes: []
+links_to_universe: []
+
+links_to_sectors:
+  - { sector: "ems", event_type: "scheme_announced" }
+
+status:
+  health: "growing"
+  watch_for:
+    - "Union Budget defence allocation increase"
+    - "BEL / HAL major order wins"
+    - "DRDO programme milestones"
+    - "Defence indigenisation policy announcements"
+    - "iDEX startup funding rounds"
+  as_of: "2026-06"
+  source: "MoD / annual budget"

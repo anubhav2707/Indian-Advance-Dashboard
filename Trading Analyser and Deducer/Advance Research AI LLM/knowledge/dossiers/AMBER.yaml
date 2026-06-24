@@ -1,0 +1,210 @@
+# =====================================================================
+# EQUITY DOSSIER SCHEMA  —  v1
+# Amber Enterprises (India) Ltd   (NSE: AMBER)
+# =====================================================================
+
+meta:
+  schema_version: "1.0"
+  dossier_id: "AMBER"
+  last_updated: "2026-06-08"
+  review_cadence: "every results print + on any material news"
+  point_in_time_policy: "append-only; never edit past entries"
+
+identity:
+  name: "Amber Enterprises (India) Ltd"
+  ticker: "AMBER"
+  exchange: "NSE"
+  isin: "INE371P01015"
+  sector: "Electronics Manufacturing Services (EMS)"
+  sub_sector: "Room Air Conditioner (RAC) components + diversified EMS"
+  business_model: "B2B EMS/ODM — dominant in RAC components (PCB assemblies, cross-flow fans, heat exchangers); diversifying into railways, mobility, HVAC-adjacent segments"
+  market_cap_cr:
+    value: 27176
+    as_of: "2026-06"
+    source: "screener.in/company/AMBER"
+  promoter_holding_pct:
+    value: 38.17
+    as_of: "2026-03"
+    source: "screener.in"
+  index_membership: ["Nifty Midcap 150"]
+  fiscal_year_end: "March"
+
+thesis:
+  one_line: "India's largest RAC component ODM with ~23.6% share of the total RAC market; consolidated revenue of ₹12,186 Cr in FY26 — far larger than most peers realise; AC penetration runway is a decade-long structural story, but negative FCF in FY26 and high debt are new concerns."
+  current_debate: "Growth is clear (consolidated +22% YoY FY26) but FCF turned negative in FY26 (−₹524 Cr standalone) as capex accelerated. Market debate: is the diversification into aerospace/defence (ILJIN Technologies JV) and electronics diluting focus, or is it the right strategic move?"
+  stance_bias: "seasonal/weather-sensitive near term; structural AC-penetration story; watch FCF and debt trajectory"
+
+business:
+  segments:
+    - name: "Consumer Durables / RAC Components"
+      revenue_share_pct: { fy26: 74, fy23: 78, as_of: "2026-06", source: "screener.in/company/AMBER consolidated" }
+      products: ["PCB assemblies", "cross-flow fans", "heat exchangers", "motors", "sheet metal components", "split ACs", "window ACs", "ductable/cassette/tower AC units"]
+      key_clients: ["Daikin", "LG Electronics", "Voltas", "Blue Star", "Panasonic", "Whirlpool", "Haier", "Hitachi", "Lloyd (Havells)"]
+      market_position: "23.6% share of the total RAC market; 26-27% share in RAC manufacturing; largest ODM in the space"
+      margin_character: "mid-tier OPM (~7%); better than mobile EMS due to higher value-add components"
+      note: "Market share corrected from earlier estimate — 23.6% of total RAC market, not ~50%"
+    - name: "Electronics EMS (non-RAC) + Railways"
+      revenue_share_pct: { fy26: 26, as_of: "2026-06", source: "screener.in" }
+      products: ["industrial PCBAs", "smart meters", "HVAC for railway coaches", "metro rolling stock electronics"]
+      key_clients: ["Indian Railways", "BEML"]
+      margin_character: "higher margin in railways; government capex driven"
+      note: "Subsidiaries include IL JIN Electronics (PCBA) and new ILJIN Technologies JV for aerospace/defence (formed Jun 2026)"
+  end_markets: ["RAC/HVAC", "railways/mobility", "industrial electronics", "smart meters", "aerospace/defence (new)"]
+  geography: { domestic_pct: 95, export_pct: 5 }
+  moat_notes: "Scale + deep ODM integration with top 9 RAC OEMs spanning 15+ years. Safety-critical component certifications create 2-3 year qualification moat for new entrants."
+
+customers:
+  concentration_note: "High in RAC — top 5 RAC OEMs (Daikin, LG, Voltas, Blue Star, Panasonic) drive bulk of revenue. Diversification into railways/EMS is strategic risk mitigation."
+  notable_dynamics:
+    - "Daikin: anchor client; multi-year relationship; Daikin India volumes are a direct leading indicator"
+    - "AC industry volumes are weather-dependent — a weak summer = a weak quarter for Amber"
+    - "India AC penetration is ~8% vs 100%+ in China — long structural tailwind"
+
+supply_chain:
+  key_inputs: ["copper (heat exchangers)", "aluminium", "motors", "compressors (not manufactured)", "PCBs", "capacitors"]
+  import_dependence: "medium; copper/aluminium are commodity-priced; some PCB components imported"
+  fx_exposure: "limited direct exposure; commodity prices (copper/al) are the bigger cost swing"
+
+financials:
+  basis_note: "Consolidated numbers include IL JIN Electronics and other subsidiaries; standalone FY26 = ₹7,967 Cr. Use consolidated for full picture."
+  fy23:
+    revenue_cr: { value: 6927, basis: "consolidated", as_of: "FY23", source: "screener.in/company/AMBER" }
+  fy24:
+    revenue_cr: { value: 6729, basis: "consolidated", as_of: "FY24", source: "screener.in/company/AMBER" }
+    net_profit_cr: { value: 139, as_of: "FY24", source: "screener.in" }
+    blended_opm_pct: { value: 7.0, as_of: "FY24", source: "screener.in" }
+  fy25:
+    revenue_cr: { value: 9973, basis: "consolidated", as_of: "FY25", source: "screener.in/company/AMBER" }
+    revenue_standalone_cr: { value: 6744, as_of: "FY25", source: "screener.in" }
+    revenue_growth_pct: { value: 48, basis: "consolidated YoY", as_of: "FY25", source: "screener.in" }
+    blended_opm_pct: { value: 7.0, as_of: "FY25", source: "screener.in" }
+    net_profit_cr: { value: 251, basis: "consolidated", as_of: "FY25", source: "screener.in" }
+    net_margin_pct: { value: 2.5, as_of: "FY25" }
+  fy26:
+    revenue_cr: { value: 12186, basis: "consolidated", as_of: "FY26", source: "screener.in/company/AMBER" }
+    revenue_standalone_cr: { value: 7967, as_of: "FY26", source: "screener.in" }
+    revenue_growth_pct: { value: 22, basis: "consolidated YoY", as_of: "FY26", source: "screener.in" }
+    blended_opm_pct: { value: 7.0, as_of: "FY26", source: "screener.in" }
+    net_profit_cr: { value: 226, basis: "consolidated", as_of: "FY26", source: "screener.in" }
+    net_profit_standalone_cr: { value: 146, as_of: "FY26", source: "screener.in" }
+  balance_sheet:
+    borrowings_standalone_cr: { value: 1929, as_of: "FY26", source: "screener.in" }
+    fcf_standalone_cr: { value: -524, note: "NEGATIVE in FY26 — capex acceleration; was +₹510 Cr in FY25", as_of: "FY26", source: "screener.in" }
+    operating_cf_standalone_cr: { value: -13, note: "turned negative FY26", as_of: "FY26", source: "screener.in" }
+    cash_conversion_note: "seasonal working capital — inventory builds pre-summer; receivables spike Q1; FCF negative FY26 is a new concern"
+    roce_pct: { value: 10.2, as_of: "FY26", source: "screener.in" }
+
+expectations:
+  valuation:
+    pe_ttm: { value: 137, basis: "consolidated PAT ₹226 Cr; market cap ₹27,176 Cr", as_of: "2026-06", source: "screener.in" }
+    pe_standalone: { value: 181, basis: "standalone PAT ₹146 Cr", as_of: "2026-06", source: "screener.in" }
+    pe_vs_peers: "most expensive EMS name on standalone PE; expensive but market prices in structural RAC penetration"
+    book_value_per_share: { value: 870, as_of: "2026-06", source: "screener.in" }
+    price_to_book: { value: 8.82, as_of: "2026-06", source: "screener.in" }
+  consensus:
+    revenue_est_cr: null
+    eps_est: null
+    estimate_revisions_trend: null
+  guidance:
+    management_guidance: null
+  positioning_and_price:
+    whats_priced_in: "steady RAC market share + diversification optionality + structural AC penetration; negative FCF and rising debt are not yet fully in the price"
+    price_action_note: "52-week range ₹5,400–₹8,974; stock volatile around weather forecasts"
+    as_of: "2026-06"
+    source: "screener.in"
+
+sensitivities:
+  - id: "SENS-01"
+    name: "India summer season / AC industry volumes"
+    type: demand
+    direction: positive
+    magnitude: high
+    horizon: immediate
+    confidence: high
+    edge: { target: "India RAC industry", type: exposed_to }
+    rationale: "Q1 (Apr-Jun) is 50%+ of Amber's annual revenue. A poor summer directly hits the top line."
+    watch_for: ["IMD summer forecast", "AC industry channel checks", "peer volume guidance (Voltas, Blue Star)"]
+    asymmetry: "negative tail (bad monsoon / weak summer) is steeper than positive tail"
+  - id: "SENS-02"
+    name: "Key RAC client order volumes"
+    type: client
+    direction: nonlinear
+    magnitude: high
+    horizon: quarters
+    confidence: high
+    edge: { target: ["Daikin", "LG Electronics", "Voltas", "Blue Star", "Panasonic", "Whirlpool"], type: customer_of }
+    rationale: "Top RAC OEMs collectively = ~80% of revenue; volume guidance from any of them is a direct leading indicator."
+    watch_for: ["Daikin India volume/order guidance", "Blue Star / Voltas quarterly volumes", "LG India appliance volumes"]
+  - id: "SENS-03"
+    name: "Copper and aluminium input prices"
+    type: cost_input
+    direction: negative
+    magnitude: medium
+    horizon: weeks
+    confidence: high
+    edge: { target: ["copper", "aluminium"], type: exposed_to }
+    rationale: "Heat exchangers and motors are copper/aluminium intensive; LME price spikes compress EBITDA margin."
+    watch_for: ["LME copper/al prices", "INR move"]
+  - id: "SENS-04"
+    name: "AC penetration + premiumisation"
+    type: demand
+    direction: positive
+    magnitude: high
+    horizon: structural
+    confidence: high
+    edge: { target: "India AC industry", type: exposed_to }
+    rationale: "India at 8% AC penetration vs 100% in China — decade-long runway. Rising income + heat stress drive premiumisation (5-star, inverter) which benefits higher-value components."
+    watch_for: ["BEE star-rating regulation changes", "electricity tariff changes", "heat wave frequency data"]
+  - id: "SENS-05"
+    name: "Railways / EMS diversification execution"
+    type: capacity_execution
+    direction: positive
+    magnitude: medium
+    horizon: structural
+    confidence: medium
+    edge: { target: "Indian Railways", type: customer_of }
+    rationale: "Railways and non-RAC EMS are the margin-accretive diversification play; success reduces weather risk."
+    watch_for: ["railways contract wins/milestones", "smart meter order book", "non-RAC revenue share trend"]
+  - id: "SENS-06"
+    name: "Competition from new RAC entrants / Chinese imports"
+    type: competitive
+    direction: negative
+    magnitude: medium
+    horizon: structural
+    confidence: low
+    edge: { target: ["PG Electroplast", "Dixon Technologies (entering appliance space)"], type: competes_with }
+    rationale: "Dixon and others are entering appliance/AC assembly. Chinese brands with local capacity (Haier, Hisense) are building backward integration."
+    watch_for: ["new EMS entrants in RAC", "import duty changes on components", "Chinese brand capex announcements"]
+
+relationships:
+  customers: ["Daikin", "LG Electronics", "Voltas", "Blue Star", "Panasonic", "Whirlpool", "Haier", "Hitachi", "Lloyd (Havells)", "Indian Railways", "BEML"]
+  competitors: ["PG Electroplast"]
+  jv_partners: []
+  subsidiaries: []
+  exposed_to: ["India RAC industry", "copper", "aluminium", "INR/USD", "BEE star-rating regulation"]
+  regulated_by: ["BEE (Bureau of Energy Efficiency)", "MeitY for EMS"]
+
+catalysts:
+  - { event: "Q1FY27 results (summer season)", date: "~2026-07", type: scheduled }
+  - { event: "IMD summer/monsoon forecast", date: "~2026-04", type: macro }
+  - { event: "New RAC client / non-RAC contract wins", date: "ongoing", type: growth }
+
+risks:
+  - "Single end-market concentration (~80% RAC) — extreme weather risk"
+  - "Cooper/aluminium commodity cycles compress margins in input-cost upcycles"
+  - "Chinese RAC brands (Haier, Hisense) building backward integration in India"
+  - "New EMS entrants (Dixon) entering appliance space"
+  - "Seasonality creates lumpy earnings — stock volatile around weather forecasts"
+
+narrative:
+  bull_case: "India's AC penetration story is a decade-long structural tailwind and Amber has a ~50% ODM market share with deep client relationships. As premium/inverter mix rises, component value-add per unit grows, driving margin expansion. Railways diversification de-risks the weather exposure."
+  bear_case: "A bad summer quarter can erase a full year's EPS growth. Dixon's entry into appliances and Chinese brand vertical integration erode Amber's market share over time. At 55x, there's no margin for weather surprises."
+  key_questions:
+    - "What is the pace of non-RAC revenue growth and when does it become a meaningful margin contributor?"
+    - "How is Amber positioned vs Dixon in the home appliance/AC assembly space?"
+    - "Is copper/al cost pass-through contractually locked, or does Amber absorb spot moves?"
+
+provenance:
+  - { fact: "segment mix, revenue, OPM", source: "screener.in/company/AMBER", as_of: "2026-05" }
+  - { fact: "RAC market share ~50%", source: "company filings / analyst reports", as_of: "2026-03" }
+  - { fact: "India AC penetration ~8%", source: "industry reports", as_of: "2026-01" }

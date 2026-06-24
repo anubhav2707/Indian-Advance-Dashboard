@@ -1,0 +1,39 @@
+meta:
+  entity_id: "china_plus_one_manufacturing"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "China+1 Manufacturing Shift to India"
+  aliases:
+    - "China plus one"
+    - "China+1"
+    - "supply chain diversification from China"
+    - "shifting manufacturing from China to India"
+    - "companies moving from China to India"
+    - "Make in India electronics"
+    - "India manufacturing hub"
+    - "de-risking from China"
+    - "supply chain shift India"
+    - "OEMs moving to India"
+  kind: "macro structural trend"
+
+exposure:
+  regions: ["India", "China", "Global"]
+  end_markets: ["electronics manufacturing", "smartphones", "IT hardware", "industrial electronics"]
+
+themes: []
+links_to_universe: []
+
+links_to_sectors:
+  - { sector: "ems", event_type: "demand_strength" }
+
+status:
+  health: "accelerating"
+  watch_for:
+    - "Global OEM announcements of India manufacturing plants"
+    - "US-China trade friction escalation"
+    - "Foreign direct investment in India electronics"
+    - "Apple / Samsung / Google India capacity expansions"
+  as_of: "2026-06"
+  source: "multiple industry sources"

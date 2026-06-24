@@ -108,7 +108,7 @@ function MiniSelect({ label, value, options, onChange }: {
       <FieldLabel>{label}</FieldLabel>
       <select value={value} onChange={e => onChange(e.target.value)}
         className="bb-select w-full">
-        {options.map(o => <option key={o} value={o} style={{ background: '#0a1728' }}>{o}</option>)}
+        {options.map(o => <option key={o} value={o} style={{ background: 'var(--bg-elevated)' }}>{o}</option>)}
       </select>
     </div>
   )

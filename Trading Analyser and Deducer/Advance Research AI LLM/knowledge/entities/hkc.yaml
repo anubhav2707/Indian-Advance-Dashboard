@@ -1,0 +1,40 @@
+meta:
+  entity_id: "hkc"
+  type: jv_partner
+  last_updated: "2026-06-08"
+
+identity:
+  name: "HKC Corporation (Display FAB JV partner)"
+  aliases:
+    - "HKC"
+    - "HKC Corporation"
+    - "HKC display"
+    - "Dixon HKC"
+    - "HKC display FAB"
+    - "Dixon display joint venture"
+  kind: "display panel manufacturer"
+  country: "China"
+  note: "Dixon's $3B display FAB JV partner — Chinese company, so India-China relations directly affect JV viability"
+
+exposure:
+  regions: ["China", "India"]
+  end_markets: ["LCD display panels", "display modules", "smartphone displays", "TV panels"]
+
+themes: []
+links_to_entities: []
+links_to_sectors: []
+
+links_to_universe:
+  - { company: "DIXON", edge: jv_partner, segment: "backward integration / display FAB",
+      note: "HKC is Dixon's Chinese JV partner for the $3Bn display FAB in India — capex ₹25,000 Cr over 5 years; India-China relations are a direct viability risk" }
+
+status:
+  health: "active — JV in progress"
+  watch_for:
+    - "India-China bilateral relations (border tension, trade policy)"
+    - "HKC display FAB milestone announcements"
+    - "China technology export controls on display manufacturing"
+    - "Indian government clearance for Chinese FDI"
+    - "Dixon capex/funding updates for the FAB"
+  as_of: "2026-06"
+  source: "company disclosures"

@@ -50,13 +50,13 @@ A full-stack Indian stock market intelligence platform for a quantitative trader
 
 ```bash
 # Backend (from project root)
-python3 -m uvicorn api.main:app --reload --port 8000
+python3 -m uvicorn api.main:app --reload --port 8001
 
 # Frontend (from frontend/)
 npm run dev    # starts on http://localhost:5173
 ```
 
-`VITE_API_URL` in `frontend/.env` points to backend. Dev default: `http://localhost:8000`.
+**Port: the backend runs on `:8001` everywhere** (start.sh, scripts, vite proxy, alerter). In dev leave `VITE_API_URL` unset — the frontend uses the Vite proxy (`/api` → `http://localhost:8001`). Set `VITE_API_URL` only in prod (Netlify).
 
 ---
 
@@ -271,8 +271,8 @@ These already exist — don't re-implement:
 # Backend (.env in project root)
 ANTHROPIC_API_KEY=...
 
-# Frontend (frontend/.env)
-VITE_API_URL=http://localhost:8000   # or Render/Railway URL in prod
+# Frontend (frontend/.env) — leave unset in dev (uses Vite proxy → :8001)
+# VITE_API_URL=https://<backend-url>   # set only in prod (Netlify)
 ```
 
 ---

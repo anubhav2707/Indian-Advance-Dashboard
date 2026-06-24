@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
-  TrendingUp, TrendingDown, BarChart3, GitCompare,
-  Layers, Globe, Activity, Brain, ArrowUpRight,
+  TrendingUp, BarChart3, GitCompare,
+  Layers, Globe, Brain,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import api from '@/api/client'
 import MacroDataPanel from '@/components/MacroDataPanel'
+import AIPulseWidget from '@/components/AIPulseWidget'
 
 // ── Static snapshot data ──────────────────────────────────────────────────────
 const INDICES = [
@@ -19,10 +20,10 @@ const INDICES = [
 ]
 
 const QUICK = [
-  { to: '/backtest', Icon: BarChart3,  label: 'BACKTEST',   sub: 'Nifty 500 · 20yr data',     color: 'var(--accent)' },
-  { to: '/compare',  Icon: GitCompare, label: 'COMPARATOR', sub: 'Equity curve overlay',       color: 'var(--purple)' },
-  { to: '/deals',    Icon: Layers,     label: 'DEALS',      sub: 'Smart money tracker',        color: 'var(--amber)'  },
-  { to: '/options',  Icon: TrendingUp, label: 'OPTIONS',    sub: 'Payoff · Greeks',            color: 'var(--orange)' },
+  { to: '/backtest',              Icon: BarChart3,  label: 'BACKTEST',   sub: 'Nifty 500 · 20yr data',     color: 'var(--accent)' },
+  { to: '/backtest?tab=compare',  Icon: GitCompare, label: 'COMPARATOR', sub: 'Equity curve overlay',       color: 'var(--purple)' },
+  { to: '/deals',                 Icon: Layers,     label: 'DEALS',      sub: 'Smart money tracker',        color: 'var(--amber)'  },
+  { to: '/backtest?tab=options',  Icon: TrendingUp, label: 'OPTIONS',    sub: 'Payoff · Greeks',            color: 'var(--orange)' },
   { to: '/macro',    Icon: Globe,      label: 'MACRO',      sub: 'Scenario simulator',         color: 'var(--red)'    },
   { to: '/analyze',  Icon: Brain,      label: 'AI ANALYZE', sub: 'Claude strategy analysis',  color: 'var(--cyan)'   },
 ]
@@ -63,10 +64,7 @@ export default function Dashboard() {
   return (
     <div className="p-3 space-y-3 animate-fade-up" style={{ maxWidth: 1700 }}>
 
-      {/* ── Macro Data Dashboard ─────────────────────────────────────────── */}
-      <MacroDataPanel/>
-
-      {/* ── Row 1: Index quotes ───────────────────────────────────────────── */}
+      {/* ── Row 1: Index quotes (TOP) ─────────────────────────────────────── */}
       <div className="bb-kpi-strip">
         {INDICES.map((idx, i) => (
           <div key={idx.sym} className="bb-kpi" style={{ flex: 1, borderRight: i < INDICES.length - 1 ? '1px solid var(--border-mid)' : 'none' }}>
@@ -85,36 +83,8 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* ── Row 2: Quick launch + sector heatmap ──────────────────────────── */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 300px' }}>
-
-        {/* Quick launch grid */}
-        <div className="bb-panel accent-blue">
-          <div className="bb-panel-hdr">
-            <span className="bb-panel-title">Quick Launch</span>
-            <span className="text-[8px] text-[var(--text-muted)] mono">6 modules</span>
-          </div>
-          <div className="grid grid-cols-3 gap-px bg-[var(--border-mid)]">
-            {QUICK.map(({ to, Icon, label, sub, color }) => (
-              <button key={to} onClick={() => navigate(to)}
-                className="flex items-start gap-2.5 p-3 bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] transition-all text-left cursor-pointer group">
-                <div className="w-7 h-7 rounded-[3px] flex items-center justify-center flex-shrink-0 mt-0.5"
-                  style={{ background: `${color}18`, border: `1px solid ${color}25` }}>
-                  <Icon size={13} style={{ color }}/>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold mono tracking-[0.08em]" style={{ color }}>
-                      {label}
-                    </p>
-                    <ArrowUpRight size={9} className="text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors flex-shrink-0"/>
-                  </div>
-                  <p className="text-[9px] text-[var(--text-muted)] mt-0.5 leading-snug">{sub}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* ── Row 2: Sector Heatmap + Market Intel + System Status ────────────── */}
+      <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 220px 220px' }}>
 
         {/* Sector heatmap */}
         <div className="bb-panel accent-amber">
@@ -122,7 +92,7 @@ export default function Dashboard() {
             <span className="bb-panel-title">Sector Heatmap</span>
             <span className="text-[8px] text-[var(--text-muted)] mono">NSE · Today</span>
           </div>
-          <div className="p-2 grid grid-cols-3 gap-1">
+          <div className="p-2 grid grid-cols-4 gap-1">
             {SECTOR_HEAT.map(s => {
               const intense = Math.min(Math.abs(s.chg) / 2, 1)
               const bg = s.chg > 0
@@ -141,104 +111,102 @@ export default function Dashboard() {
             })}
           </div>
         </div>
-      </div>
 
-      {/* ── Row 3: Strategy library + System Status ───────────────────────── */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 260px' }}>
-
-        {/* Strategy performance table */}
-        <div className="bb-panel accent-blue">
+        {/* Market Intel */}
+        <div className="bb-panel accent-purple">
           <div className="bb-panel-hdr">
-            <span className="bb-panel-title">Strategy Library</span>
-            <div className="flex items-center gap-2">
-              <Badge variant="blue">{STRATEGIES.length} strategies</Badge>
-              <button onClick={() => navigate('/backtest')}
-                className="text-[9px] text-[var(--accent)] hover:text-[var(--accent-hover)] mono font-semibold cursor-pointer transition-colors">
-                RUN BACKTEST →
-              </button>
+            <span className="bb-panel-title">Market Intel</span>
+          </div>
+          {[
+            { key: 'FII ACTIVITY',    val: '-₹1,204 Cr', cls: 'dn-color' },
+            { key: 'DII ACTIVITY',    val: '+₹2,108 Cr', cls: 'up-color' },
+            { key: 'PUT/CALL RATIO',  val: '0.82',        cls: '' },
+            { key: 'ADVANCE/DECLINE', val: '1,240/960',   cls: 'up-color' },
+            { key: 'NEW 52W HIGH',    val: '42 stocks',   cls: 'up-color' },
+            { key: 'NEW 52W LOW',     val: '8 stocks',    cls: 'dn-color' },
+          ].map(({ key, val, cls }) => (
+            <div key={key} className="bb-row">
+              <span className="bb-key">{key}</span>
+              <span className={`bb-val ${cls}`}>{val}</span>
             </div>
-          </div>
-          <div className="overflow-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  {['Strategy', 'Return (1Y)', 'Win Rate', 'Max DD', 'Sharpe', 'Trades', 'Status'].map(h => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {STRATEGIES.map(s => (
-                  <tr key={s.name} className="cursor-pointer" onClick={() => navigate('/backtest')}>
-                    <td className="font-semibold text-[var(--text-primary)]">{s.name}</td>
-                    <td className="mono font-bold up-color">{s.ret}</td>
-                    <td className="mono text-[var(--text-secondary)]">{s.wr}</td>
-                    <td className="mono dn-color">{s.dd}</td>
-                    <td className="mono text-[var(--cyan)]">{s.sr}</td>
-                    <td className="mono text-[var(--text-muted)]">{s.trades}</td>
-                    <td>
-                      <Badge variant={s.status === 'active' ? 'green' : 'amber'}>{s.status}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          ))}
         </div>
 
-        {/* Right column: system status + activity */}
-        <div className="space-y-3">
-
-          {/* System status */}
-          <div className="bb-panel accent-green">
-            <div className="bb-panel-hdr">
-              <span className="bb-panel-title">System Status</span>
-              <Badge variant={health ? 'green' : 'red'}>
-                {health ? 'OPERATIONAL' : 'DEGRADED'}
-              </Badge>
-            </div>
-            {[
-              { key: 'API SERVER',   ok: !!health,              detail: 'FastAPI v0.115'  },
-              { key: 'DAILY DB',     ok: !!health?.daily_db,    detail: 'Nifty 500 · 20yr' },
-              { key: 'INTRADAY DB',  ok: !!health?.intraday_db, detail: '1-min tick data'  },
-              { key: 'DEALS DB',     ok: !!health?.deals_db,    detail: 'Bulk/block deals' },
-            ].map(({ key, ok, detail }) => (
-              <div key={key} className="bb-row">
-                <div>
-                  <p className="bb-key">{key}</p>
-                  <p className="text-[8px] text-[var(--text-muted)] mt-0.5">{detail}</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={ok ? 'dot-online' : 'dot-offline'}/>
-                  <span className="text-[9px] mono font-semibold"
-                    style={{ color: ok ? 'var(--green)' : 'var(--red)' }}>
-                    {ok ? 'OK' : 'ERR'}
-                  </span>
-                </div>
-              </div>
-            ))}
+        {/* System Status */}
+        <div className="bb-panel accent-green">
+          <div className="bb-panel-hdr">
+            <span className="bb-panel-title">System Status</span>
+            <Badge variant={health ? 'green' : 'red'}>
+              {health ? 'OPERATIONAL' : 'DEGRADED'}
+            </Badge>
           </div>
-
-          {/* Market intel */}
-          <div className="bb-panel accent-purple">
-            <div className="bb-panel-hdr">
-              <span className="bb-panel-title">Market Intel</span>
-            </div>
-            {[
-              { key: 'FII ACTIVITY',    val: '-₹1,204 Cr', cls: 'dn-color' },
-              { key: 'DII ACTIVITY',    val: '+₹2,108 Cr', cls: 'up-color' },
-              { key: 'PUT/CALL RATIO',  val: '0.82',        cls: '' },
-              { key: 'ADVANCE/DECLINE', val: '1,240/960',   cls: 'up-color' },
-              { key: 'NEW 52W HIGH',    val: '42 stocks',   cls: 'up-color' },
-              { key: 'NEW 52W LOW',     val: '8 stocks',    cls: 'dn-color' },
-            ].map(({ key, val, cls }) => (
-              <div key={key} className="bb-row">
-                <span className="bb-key">{key}</span>
-                <span className={`bb-val ${cls}`}>{val}</span>
+          {[
+            { key: 'API SERVER',   ok: !!health,              detail: 'FastAPI v0.115'    },
+            { key: 'DAILY DB',     ok: !!health?.daily_db,    detail: 'Nifty 500 · 20yr'  },
+            { key: 'INTRADAY DB',  ok: !!health?.intraday_db, detail: '1-min tick data'   },
+            { key: 'DEALS DB',     ok: !!health?.deals_db,    detail: 'Bulk/block deals'  },
+          ].map(({ key, ok, detail }) => (
+            <div key={key} className="bb-row">
+              <div>
+                <p className="bb-key">{key}</p>
+                <p className="text-[8px] text-[var(--text-muted)] mt-0.5">{detail}</p>
               </div>
-            ))}
-          </div>
+              <div className="flex items-center gap-1.5">
+                <span className={ok ? 'dot-online' : 'dot-offline'}/>
+                <span className="text-[9px] mono font-semibold"
+                  style={{ color: ok ? 'var(--green)' : 'var(--red)' }}>
+                  {ok ? 'OK' : 'ERR'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
 
+      </div>
+
+      {/* ── AI Pulse ──────────────────────────────────────────────────────── */}
+      <AIPulseWidget/>
+
+      {/* ── Macro Data Dashboard ─────────────────────────────────────────── */}
+      <MacroDataPanel/>
+
+      {/* ── Row 3: Strategy library ───────────────────────────────────────── */}
+      <div className="bb-panel accent-blue">
+        <div className="bb-panel-hdr">
+          <span className="bb-panel-title">Strategy Library</span>
+          <div className="flex items-center gap-2">
+            <Badge variant="blue">{STRATEGIES.length} strategies</Badge>
+            <button onClick={() => navigate('/backtest')}
+              className="text-[9px] text-[var(--accent)] hover:text-[var(--accent-hover)] mono font-semibold cursor-pointer transition-colors">
+              RUN BACKTEST →
+            </button>
+          </div>
+        </div>
+        <div className="overflow-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                {['Strategy', 'Return (1Y)', 'Win Rate', 'Max DD', 'Sharpe', 'Trades', 'Status'].map(h => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {STRATEGIES.map(s => (
+                <tr key={s.name} className="cursor-pointer" onClick={() => navigate('/backtest')}>
+                  <td className="font-semibold text-[var(--text-primary)]">{s.name}</td>
+                  <td className="mono font-bold up-color">{s.ret}</td>
+                  <td className="mono text-[var(--text-secondary)]">{s.wr}</td>
+                  <td className="mono dn-color">{s.dd}</td>
+                  <td className="mono text-[var(--cyan)]">{s.sr}</td>
+                  <td className="mono text-[var(--text-muted)]">{s.trades}</td>
+                  <td>
+                    <Badge variant={s.status === 'active' ? 'green' : 'amber'}>{s.status}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 

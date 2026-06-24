@@ -5,27 +5,23 @@
 
 :root {
   /* ── Backgrounds ─────────────────────────────────────────────────────── */
-  --bg-base:        #000000;
-  --bg-surface:     #03070f;
-  --bg-elevated:    #0a1728;
-  --bg-card:        #060d1c;
-  --bg-card-hover:  #0e1f38;
+  --bg-base:        #f1f5f9;
+  --bg-surface:     #f8fafc;
+  --bg-elevated:    #ffffff;
+  --bg-card:        #ffffff;
+  --bg-card-hover:  #f0f7ff;
 
   /* ── Borders ─────────────────────────────────────────────────────────── */
-  --border:         #101e30;
-  --border-mid:     #1c3050;
-  --border-bright:  #2c4870;
-  --border-active:  #3e5f8a;
+  --border:         #e2e8f0;
+  --border-mid:     #cbd5e1;
+  --border-bright:  #94a3b8;
+  --border-active:  #3b82f6;
 
   /* ── Text ────────────────────────────────────────────────────────────── */
-  /* Primary:   ~11:1 vs bg-card  */
-  --text-primary:   #c8d8f0;
-  /* Secondary: ~5.5:1 vs bg-card */
-  --text-secondary: #6888b8;
-  /* Muted:     ~2.5:1 — only for decorative/dividers */
-  --text-muted:     #3c5070;
-  /* Label:     ~3.5:1 — section labels, panel titles */
-  --text-label:     #5272a0;
+  --text-primary:   #0f172a;
+  --text-secondary: #334155;
+  --text-muted:     #94a3b8;
+  --text-label:     #64748b;
 
   /* ── Accent (blue) ───────────────────────────────────────────────────── */
   --accent:         #4a7af5;
@@ -75,6 +71,7 @@ body {
   font-size: 12px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  color-scheme: light;
 }
 
 #root { height: 100vh; display: flex; overflow: hidden; }

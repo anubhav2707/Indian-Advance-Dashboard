@@ -1,34 +1,37 @@
 import { useState, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Play, BarChart3, AlertTriangle, Plus, Trash2,
-  Zap, Settings, List, X, Pencil,
+  Zap, Settings, List, X, Pencil, GitCompare, TrendingUp,
 } from 'lucide-react'
 import { PlotlyChart } from '@/components/charts/PlotlyChart'
+import StrategyComparator from '@/pages/StrategyComparator'
+import OptionsBuilder from '@/pages/OptionsBuilder'
 import axios from 'axios'
 
 const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 // ── Style constants ──────────────────────────────────────────────────────────
 const cardStyle: React.CSSProperties = {
-  background: '#0a1628',
-  border: '1px solid #1e2d3d',
+  background: 'var(--bg-elevated)',
+  border: '1px solid var(--border-mid)',
   borderRadius: 10,
   padding: 16,
 }
 const selectStyle: React.CSSProperties = {
-  background: '#060d1a',
-  border: '1px solid #1e2d3d',
-  color: '#e2e8f0',
+  background: 'var(--bg-card)',
+  border: '1px solid var(--border-mid)',
+  color: 'var(--text-primary)',
   padding: '6px 8px',
   borderRadius: 6,
   fontSize: 11,
   cursor: 'pointer',
 }
 const inputStyle: React.CSSProperties = {
-  background: '#060d1a',
-  border: '1px solid #1e2d3d',
-  color: '#e2e8f0',
+  background: 'var(--bg-card)',
+  border: '1px solid var(--border-mid)',
+  color: 'var(--text-primary)',
   padding: '6px 8px',
   borderRadius: 6,
   fontSize: 11,
@@ -36,7 +39,7 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
   fontSize: 9,
   fontWeight: 700,
-  color: '#475569',
+  color: 'var(--text-label)',
   textTransform: 'uppercase',
   letterSpacing: 0.6,
   marginBottom: 3,
@@ -77,8 +80,8 @@ function ExpressionPreview({ groups, operators, compact = false }: {
   })
 
   const colorMap: Record<string, string> = {
-    bracket: '#64748b',
-    cond: '#94a3b8',
+    bracket: 'var(--text-muted)',
+    cond: 'var(--text-secondary)',
     'inner-op': '#a78bfa',
     'outer-op': '#f59e0b',
   }
@@ -91,8 +94,8 @@ function ExpressionPreview({ groups, operators, compact = false }: {
     <div style={{
       display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center',
       padding: compact ? '6px 10px' : '10px 14px',
-      background: '#060d1a',
-      border: '1px solid #1e2d3d',
+      background: 'var(--bg-card)',
+      border: '1px solid var(--border-mid)',
       borderRadius: 8,
       fontFamily: 'monospace',
       fontSize: compact ? 10 : 11,
@@ -128,7 +131,7 @@ function ConditionGroupBox({ group, groupIdx, label, onUpdate, onRemove, cols, o
   const update = (updated: CondGroup) => onUpdate(groupIdx, updated)
   return (
     <div style={{
-      border: '1px solid #1e3a5f',
+      border: '1px solid var(--accent-dim)',
       borderRadius: 8,
       background: 'rgba(30,58,95,0.1)',
       overflow: 'hidden',
@@ -137,12 +140,12 @@ function ConditionGroupBox({ group, groupIdx, label, onUpdate, onRemove, cols, o
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px',
         background: 'rgba(30,58,95,0.2)',
-        borderBottom: '1px solid #1e3a5f',
+        borderBottom: '1px solid var(--accent-dim)',
       }}>
         <span style={{ fontSize: 9, fontWeight: 800, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: 1 }}>
           {label}
         </span>
-        <span style={{ fontSize: 9, color: '#334155', marginRight: 2 }}>conditions joined by</span>
+        <span style={{ fontSize: 9, color: 'var(--text-muted)', marginRight: 2 }}>conditions joined by</span>
         <button onClick={() => update({ ...group, logic: group.logic === 'AND' ? 'OR' : 'AND' })} style={{
           fontSize: 9, fontWeight: 800, padding: '2px 8px', borderRadius: 4, cursor: 'pointer', border: 'none',
           background: group.logic === 'AND' ? 'rgba(96,165,250,0.18)' : 'rgba(167,139,250,0.18)',
@@ -153,7 +156,7 @@ function ConditionGroupBox({ group, groupIdx, label, onUpdate, onRemove, cols, o
         {canRemove && (
           <button onClick={() => onRemove(groupIdx)} style={{
             marginLeft: 'auto', background: 'none', border: 'none',
-            color: '#475569', cursor: 'pointer', lineHeight: 1, padding: 2,
+            color: 'var(--text-label)', cursor: 'pointer', lineHeight: 1, padding: 2,
           }}>
             <X size={11} />
           </button>
@@ -199,7 +202,7 @@ function ConditionGroupBox({ group, groupIdx, label, onUpdate, onRemove, cols, o
           conditions: [...group.conditions, { timeframe: tfs[0] ?? '1d', col: cols[0] ?? 'CLOSE', op: '>', val: '0' }]
         })} style={{
           display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600,
-          background: 'transparent', border: '1px dashed #1e3a5f', color: '#334155',
+          background: 'transparent', border: '1px dashed var(--accent-dim)', color: 'var(--text-muted)',
           borderRadius: 4, padding: '4px 10px', cursor: 'pointer', marginTop: 2, width: 'fit-content',
         }}>
           <Plus size={10} /> Add Condition
@@ -213,7 +216,7 @@ function ConditionGroupBox({ group, groupIdx, label, onUpdate, onRemove, cols, o
 function InterGroupConnector({ op, onChange }: { op: 'AND' | 'OR'; onChange: (v: 'AND' | 'OR') => void }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}>
-      <div style={{ flex: 1, height: 1, background: '#1e2d3d' }} />
+      <div style={{ flex: 1, height: 1, background: 'var(--border-mid)' }} />
       <button onClick={() => onChange(op === 'AND' ? 'OR' : 'AND')} style={{
         fontSize: 11, fontWeight: 800, padding: '4px 16px', borderRadius: 20, cursor: 'pointer', border: 'none',
         background: op === 'AND' ? 'rgba(245,158,11,0.15)' : 'rgba(167,139,250,0.15)',
@@ -223,7 +226,7 @@ function InterGroupConnector({ op, onChange }: { op: 'AND' | 'OR'; onChange: (v:
       }}>
         {op}
       </button>
-      <div style={{ flex: 1, height: 1, background: '#1e2d3d' }} />
+      <div style={{ flex: 1, height: 1, background: 'var(--border-mid)' }} />
     </div>
   )
 }
@@ -328,7 +331,7 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
       backdropFilter: 'blur(3px)',
     }} onClick={(e: React.MouseEvent) => { if (e.target === e.currentTarget) onClose() }}>
       <div style={{
-        background: '#0a1628', border: '1px solid #1e3a5f',
+        background: 'var(--bg-elevated)', border: '1px solid var(--accent-dim)',
         borderRadius: 14, width: '92vw', maxWidth: 1100, height: '88vh',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
         boxShadow: '0 24px 80px rgba(0,0,0,0.7)',
@@ -336,7 +339,7 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
         {/* Modal Header */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px',
-          borderBottom: '1px solid #1e2d3d', flexShrink: 0,
+          borderBottom: '1px solid var(--border-mid)', flexShrink: 0,
         }}>
           <div style={{
             background: 'linear-gradient(135deg,#4f7ef8,#9966ee)',
@@ -346,15 +349,15 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
             <Settings size={15} color="#fff" />
           </div>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#e2e8f0' }}>Condition Builder</div>
-            <div style={{ fontSize: 9, color: '#64748b', marginTop: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>Condition Builder</div>
+            <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 1 }}>
               Click AND / OR connectors to change the logic operator between groups
             </div>
           </div>
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
             <button onClick={onClose} style={{
-              padding: '6px 16px', background: 'transparent', border: '1px solid #1e2d3d',
-              color: '#64748b', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 600,
+              padding: '6px 16px', background: 'transparent', border: '1px solid var(--border-mid)',
+              color: 'var(--text-muted)', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 600,
             }}>Cancel</button>
             <button onClick={() => { onSave(); onClose() }} style={{
               padding: '6px 18px',
@@ -370,10 +373,10 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
           {/* Left — Condition Groups (scrollable) */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', borderRight: '1px solid #1e2d3d', overflow: 'hidden' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', borderRight: '1px solid var(--border-mid)', overflow: 'hidden' }}>
             {/* Formula preview */}
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid #1e2d3d', flexShrink: 0 }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-mid)', flexShrink: 0 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-label)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>
                 Expression Preview
               </div>
               <ExpressionPreview groups={condGroups} operators={groupOperators} />
@@ -381,7 +384,7 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
 
             {/* Groups */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px' }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 10 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-label)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 10 }}>
                 Entry Conditions
               </div>
               <GroupsEditor
@@ -396,7 +399,7 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
 
             {/* Filter — shown below groups if enabled */}
             {filterEnabled && (
-              <div style={{ borderTop: '1px solid #1e2d3d', padding: '12px 16px', background: 'rgba(96,165,250,0.03)' }}>
+              <div style={{ borderTop: '1px solid var(--border-mid)', padding: '12px 16px', background: 'rgba(96,165,250,0.03)' }}>
                 <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8 }}>
                   Market Filter — {filterSymbol || '(no asset set)'}
                 </div>
@@ -461,14 +464,14 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
             </div>
 
             {/* Divider */}
-            <div style={{ height: 1, background: '#1e2d3d', margin: '8px 0 14px' }} />
+            <div style={{ height: 1, background: 'var(--border-mid)', margin: '8px 0 14px' }} />
 
             {/* Market Filter toggle */}
             <div style={{ marginBottom: 10 }}>
               <label style={labelStyle}>Market Filter (Cross-Asset)</label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8 }}>
                 <input type="checkbox" checked={filterEnabled} onChange={e => setFilterEnabled(e.target.checked)} style={{ accentColor: '#60a5fa', width: 14, height: 14 }} />
-                <span style={{ fontSize: 11, color: filterEnabled ? '#60a5fa' : '#475569', fontWeight: 600 }}>
+                <span style={{ fontSize: 11, color: filterEnabled ? '#60a5fa' : 'var(--text-label)', fontWeight: 600 }}>
                   {filterEnabled ? 'Enabled' : 'Disabled'}
                 </span>
               </label>
@@ -487,7 +490,7 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
                       {TIMEFRAME_OPTIONS.map(([v, l]: string[]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </div>
-                  <p style={{ fontSize: 9, color: '#475569', margin: 0, lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 9, color: 'var(--text-label)', margin: 0, lineHeight: 1.5 }}>
                     Entries are allowed only when the filter asset satisfies the filter conditions (visible in the left panel below).
                   </p>
                 </div>
@@ -500,10 +503,10 @@ function ConditionBuilderModal({ open, onClose, onSave, name, setName, baseTf, s
               border: '1px solid rgba(79,126,248,0.15)', borderRadius: 8,
             }}>
               <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>How it works</div>
-              <ul style={{ margin: 0, padding: '0 0 0 14px', fontSize: 9, color: '#475569', lineHeight: 1.8 }}>
+              <ul style={{ margin: 0, padding: '0 0 0 14px', fontSize: 9, color: 'var(--text-label)', lineHeight: 1.8 }}>
                 <li>Within a group: conditions joined by <strong style={{ color: '#a78bfa' }}>AND</strong> / <strong style={{ color: '#a78bfa' }}>OR</strong> (click the badge)</li>
                 <li>Between groups: the pill connector joins them with <strong style={{ color: '#f59e0b' }}>AND</strong> / <strong style={{ color: '#f59e0b' }}>OR</strong></li>
-                <li>Example: <span style={{ color: '#94a3b8', fontFamily: 'monospace' }}>(A OR B) AND (C)</span></li>
+                <li>Example: <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>(A OR B) AND (C)</span></li>
               </ul>
             </div>
           </div>
@@ -537,7 +540,7 @@ function PrebuiltPanel({
               padding: '10px 12px',
               marginBottom: 6,
               background: active ? 'rgba(79,126,248,0.12)' : 'rgba(255,255,255,0.02)',
-              border: active ? '1px solid rgba(79,126,248,0.5)' : '1px solid #1e2d3d',
+              border: active ? '1px solid rgba(79,126,248,0.5)' : '1px solid var(--border-mid)',
               borderRadius: 8,
               cursor: 'pointer',
               transition: 'all 0.15s',
@@ -545,7 +548,7 @@ function PrebuiltPanel({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: cfg.color ?? '#60a5fa' }} />
-              <span style={{ fontSize: 11, fontWeight: 700, color: active ? '#60a5fa' : '#e2e8f0' }}>{name}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: active ? '#60a5fa' : 'var(--text-primary)' }}>{name}</span>
               {cfg.is_mtf && (
                 <span style={{
                   fontSize: 8, fontWeight: 700, background: 'rgba(156,100,246,0.2)',
@@ -555,13 +558,13 @@ function PrebuiltPanel({
                 </span>
               )}
             </div>
-            <p style={{ fontSize: 9, color: '#64748b', lineHeight: 1.5, margin: 0, paddingLeft: 16 }}>
+            <p style={{ fontSize: 9, color: 'var(--text-muted)', lineHeight: 1.5, margin: 0, paddingLeft: 16 }}>
               {cfg.description}
             </p>
             <div style={{ display: 'flex', gap: 8, marginTop: 5, paddingLeft: 16 }}>
               <span style={{ fontSize: 9, color: '#f87171', fontFamily: 'monospace' }}>SL {(cfg.sl_pct * 100).toFixed(0)}%</span>
               <span style={{ fontSize: 9, color: '#4ade80', fontFamily: 'monospace' }}>TGT {(cfg.target_pct * 100).toFixed(0)}%</span>
-              <span style={{ fontSize: 9, color: '#94a3b8', fontFamily: 'monospace' }}>HOLD {cfg.max_hold_days}d</span>
+              <span style={{ fontSize: 9, color: 'var(--text-secondary)', fontFamily: 'monospace' }}>HOLD {cfg.max_hold_days}d</span>
               {cfg.base_tf && (
                 <span style={{ fontSize: 9, color: '#a78bfa', fontFamily: 'monospace' }}>BASE {cfg.base_tf}</span>
               )}
@@ -589,7 +592,7 @@ function CustomBuilderPanel({ name, condGroups, groupOperators, filterEnabled, f
       {/* Name */}
       <div style={{ padding: '10px 12px', background: 'rgba(79,126,248,0.07)', border: '1px solid rgba(79,126,248,0.2)', borderRadius: 8 }}>
         <div style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa', marginBottom: 2 }}>{name || 'Custom Strategy'}</div>
-        <div style={{ fontSize: 9, color: '#475569' }}>
+        <div style={{ fontSize: 9, color: 'var(--text-label)' }}>
           {condGroups.length} group{condGroups.length !== 1 ? 's' : ''} · {totalConditions} condition{totalConditions !== 1 ? 's' : ''}
           {filterEnabled && filterSymbol ? ` · filter: ${filterSymbol}` : ''}
         </div>
@@ -598,7 +601,7 @@ function CustomBuilderPanel({ name, condGroups, groupOperators, filterEnabled, f
       {/* Formula preview */}
       {totalConditions > 0 && (
         <div>
-          <div style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 }}>Expression</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-label)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 }}>Expression</div>
           <ExpressionPreview groups={condGroups} operators={groupOperators} compact />
         </div>
       )}
@@ -616,9 +619,9 @@ function CustomBuilderPanel({ name, condGroups, groupOperators, filterEnabled, f
       </button>
 
       {/* Hint */}
-      <p style={{ fontSize: 9, color: '#334155', margin: 0, lineHeight: 1.6, textAlign: 'center' }}>
+      <p style={{ fontSize: 9, color: 'var(--text-muted)', margin: 0, lineHeight: 1.6, textAlign: 'center' }}>
         Groups can be joined with AND / OR — supports<br />
-        expressions like <span style={{ fontFamily: 'monospace', color: '#475569' }}>(A OR B) AND (C OR D)</span>
+        expressions like <span style={{ fontFamily: 'monospace', color: 'var(--text-label)' }}>(A OR B) AND (C OR D)</span>
       </p>
     </div>
   )
@@ -637,13 +640,13 @@ function KpiStrip({ s }: { s: Record<string, any> }) {
     { label: 'AVG LOSS',      val: `${(s.avg_loss_pct ?? 0).toFixed(2)}%`,      color: '#f87171' },
   ]
   return (
-    <div style={{ display: 'flex', gap: 0, marginBottom: 14, background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 10, overflow: 'hidden' }}>
+    <div style={{ display: 'flex', gap: 0, marginBottom: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 10, overflow: 'hidden' }}>
       {tiles.map((t, i) => (
         <div key={t.label} style={{
           flex: 1, padding: '12px 8px', textAlign: 'center',
-          borderRight: i < tiles.length - 1 ? '1px solid #1e2d3d' : 'none',
+          borderRight: i < tiles.length - 1 ? '1px solid var(--border-mid)' : 'none',
         }}>
-          <div style={{ fontSize: 8, color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>{t.label}</div>
+          <div style={{ fontSize: 8, color: 'var(--text-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>{t.label}</div>
           <div style={{ fontSize: 15, fontWeight: 800, color: t.color, fontFamily: 'monospace' }}>{t.val}</div>
         </div>
       ))}
@@ -657,14 +660,14 @@ function PerStockTable({ data }: { data: Array<{ symbol: string; trades: number;
   const sorted = [...data].sort((a, b) => b[sort] - a[sort])
 
   const thStyle: React.CSSProperties = {
-    padding: '6px 10px', fontSize: 9, fontWeight: 700, color: '#475569',
+    padding: '6px 10px', fontSize: 9, fontWeight: 700, color: 'var(--text-label)',
     textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'left',
-    borderBottom: '1px solid #1e2d3d', background: '#060d1a', cursor: 'pointer', whiteSpace: 'nowrap',
+    borderBottom: '1px solid var(--border-mid)', background: 'var(--bg-card)', cursor: 'pointer', whiteSpace: 'nowrap',
   }
 
   return (
     <div style={{ ...cardStyle, marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 10 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 10 }}>
         Per-Stock Performance — {data.length} stocks
       </div>
       <div style={{ maxHeight: 280, overflowY: 'auto' }}>
@@ -681,7 +684,7 @@ function PerStockTable({ data }: { data: Array<{ symbol: string; trades: number;
             {sorted.map((r, i) => (
               <tr key={r.symbol} style={{ background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)' }}>
                 <td style={{ padding: '5px 10px', color: '#60a5fa', fontWeight: 700 }}>{r.symbol}</td>
-                <td style={{ padding: '5px 10px', color: '#94a3b8', fontFamily: 'monospace' }}>{r.trades}</td>
+                <td style={{ padding: '5px 10px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{r.trades}</td>
                 <td style={{ padding: '5px 10px', color: r.win_rate >= 50 ? '#4ade80' : '#fbbf24', fontFamily: 'monospace' }}>{r.win_rate.toFixed(1)}%</td>
                 <td style={{ padding: '5px 10px', color: r.total_pnl_pct >= 0 ? '#4ade80' : '#f87171', fontFamily: 'monospace', fontWeight: 700 }}>
                   {r.total_pnl_pct >= 0 ? '+' : ''}{r.total_pnl_pct.toFixed(2)}%
@@ -699,9 +702,9 @@ function PerStockTable({ data }: { data: Array<{ symbol: string; trades: number;
 function TradeLog({ trades }: { trades: any[] }) {
   const [show, setShow] = useState(false)
   const thStyle: React.CSSProperties = {
-    padding: '6px 10px', fontSize: 9, fontWeight: 700, color: '#475569',
+    padding: '6px 10px', fontSize: 9, fontWeight: 700, color: 'var(--text-label)',
     textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'left',
-    borderBottom: '1px solid #1e2d3d', background: '#060d1a', whiteSpace: 'nowrap',
+    borderBottom: '1px solid var(--border-mid)', background: 'var(--bg-card)', whiteSpace: 'nowrap',
   }
   return (
     <div style={cardStyle}>
@@ -709,18 +712,18 @@ function TradeLog({ trades }: { trades: any[] }) {
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginBottom: show ? 10 : 0 }}
         onClick={() => setShow(v => !v)}
       >
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>Trade Log — {trades.length} trades</div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 9, color: '#475569' }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>Trade Log — {trades.length} trades</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 9, color: 'var(--text-label)' }}>
           <span style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', borderRadius: 4, padding: '2px 6px' }}>
             SL {trades.filter((t: any) => t.exit_reason === 'SL').length}
           </span>
           <span style={{ background: 'rgba(74,222,128,0.15)', color: '#4ade80', borderRadius: 4, padding: '2px 6px' }}>
             TARGET {trades.filter((t: any) => t.exit_reason === 'TARGET').length}
           </span>
-          <span style={{ background: 'rgba(148,163,184,0.1)', color: '#94a3b8', borderRadius: 4, padding: '2px 6px' }}>
+          <span style={{ background: 'rgba(148,163,184,0.1)', color: 'var(--text-secondary)', borderRadius: 4, padding: '2px 6px' }}>
             TIME {trades.filter((t: any) => t.exit_reason === 'TIME').length}
           </span>
-          <span style={{ color: show ? '#60a5fa' : '#475569', fontSize: 14, marginLeft: 4 }}>{show ? '▲' : '▼'}</span>
+          <span style={{ color: show ? '#60a5fa' : 'var(--text-label)', fontSize: 14, marginLeft: 4 }}>{show ? '▲' : '▼'}</span>
         </div>
       </div>
       {show && (
@@ -743,19 +746,19 @@ function TradeLog({ trades }: { trades: any[] }) {
                       : (i % 2 === 0 ? 'rgba(239,68,68,0.03)' : 'rgba(239,68,68,0.05)'),
                   }}>
                     <td style={{ padding: '4px 10px', color: '#60a5fa', fontWeight: 700 }}>{t.symbol}</td>
-                    <td style={{ padding: '4px 10px', color: '#64748b', fontFamily: 'monospace', fontSize: 10 }}>{(t.entry_date ?? '').slice(0, 10)}</td>
-                    <td style={{ padding: '4px 10px', color: '#64748b', fontFamily: 'monospace', fontSize: 10 }}>{(t.exit_date ?? '').slice(0, 10)}</td>
+                    <td style={{ padding: '4px 10px', color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: 10 }}>{(t.entry_date ?? '').slice(0, 10)}</td>
+                    <td style={{ padding: '4px 10px', color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: 10 }}>{(t.exit_date ?? '').slice(0, 10)}</td>
                     <td style={{ padding: '4px 10px', fontFamily: 'monospace' }}>₹{(t.entry_price ?? 0).toFixed(2)}</td>
                     <td style={{ padding: '4px 10px', fontFamily: 'monospace' }}>₹{(t.exit_price ?? 0).toFixed(2)}</td>
                     <td style={{ padding: '4px 10px', fontFamily: 'monospace', fontWeight: 700, color: pnl >= 0 ? '#4ade80' : '#f87171' }}>
                       {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}%
                     </td>
-                    <td style={{ padding: '4px 10px', fontFamily: 'monospace', color: '#94a3b8' }}>{t.hold_bars}d</td>
+                    <td style={{ padding: '4px 10px', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>{t.hold_bars}d</td>
                     <td style={{ padding: '4px 10px' }}>
                       <span style={{
                         fontSize: 9, borderRadius: 4, padding: '2px 6px', fontWeight: 700,
                         background: t.exit_reason === 'SL' ? 'rgba(239,68,68,0.15)' : t.exit_reason === 'TARGET' ? 'rgba(74,222,128,0.15)' : 'rgba(148,163,184,0.1)',
-                        color: t.exit_reason === 'SL' ? '#f87171' : t.exit_reason === 'TARGET' ? '#4ade80' : '#94a3b8',
+                        color: t.exit_reason === 'SL' ? '#f87171' : t.exit_reason === 'TARGET' ? '#4ade80' : 'var(--text-secondary)',
                       }}>
                         {t.exit_reason ?? 'EXIT'}
                       </span>
@@ -784,8 +787,8 @@ function LoadingView() {
           }} />
         ))}
       </div>
-      <p style={{ fontSize: 12, color: '#64748b', margin: 0 }}>Running backtest across universe…</p>
-      <p style={{ fontSize: 10, color: '#334155', margin: 0 }}>This may take 30–120 seconds depending on the universe and timeframe.</p>
+      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>Running backtest across universe…</p>
+      <p style={{ fontSize: 10, color: 'var(--text-muted)', margin: 0 }}>This may take 30–120 seconds depending on the universe and timeframe.</p>
     </div>
   )
 }
@@ -796,10 +799,10 @@ function ErrorView({ msg, onDismiss }: { msg: string; onDismiss: () => void }) {
     <div style={{ ...cardStyle, borderColor: 'rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.05)', display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: 180, justifyContent: 'center', gap: 10 }}>
       <AlertTriangle size={22} color="#f87171" />
       <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: '#f87171' }}>Backtest Error</p>
-      <p style={{ margin: 0, fontSize: 11, color: '#94a3b8', maxWidth: 420, textAlign: 'center', fontFamily: 'monospace', lineHeight: 1.5 }}>{msg}</p>
+      <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)', maxWidth: 420, textAlign: 'center', fontFamily: 'monospace', lineHeight: 1.5 }}>{msg}</p>
       <button
         onClick={onDismiss}
-        style={{ marginTop: 6, padding: '5px 14px', fontSize: 10, border: '1px solid #1e2d3d', background: 'transparent', color: '#94a3b8', borderRadius: 6, cursor: 'pointer' }}
+        style={{ marginTop: 6, padding: '5px 14px', fontSize: 10, border: '1px solid var(--border-mid)', background: 'transparent', color: 'var(--text-secondary)', borderRadius: 6, cursor: 'pointer' }}
       >
         Dismiss
       </button>
@@ -811,9 +814,9 @@ function ErrorView({ msg, onDismiss }: { msg: string; onDismiss: () => void }) {
 function EmptyView() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12 }}>
-      <BarChart3 size={28} color="#1e2d3d" />
-      <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: 1 }}>Configure &amp; Run</p>
-      <p style={{ margin: 0, fontSize: 10, color: '#475569', maxWidth: 260, textAlign: 'center', lineHeight: 1.6 }}>
+      <BarChart3 size={28} color="var(--border-mid)" />
+      <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Configure &amp; Run</p>
+      <p style={{ margin: 0, fontSize: 10, color: 'var(--text-label)', maxWidth: 260, textAlign: 'center', lineHeight: 1.6 }}>
         Select a strategy on the left, adjust parameters, and click Run Backtest.
       </p>
     </div>
@@ -834,7 +837,7 @@ function ResultsDashboard({ result }: { result: any }) {
       {equityCurve.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
           <div style={cardStyle}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', marginBottom: 8 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
               Equity Curve
               <span style={{ marginLeft: 8, fontSize: 9, color: (s.total_return_pct ?? 0) >= 0 ? '#4ade80' : '#f87171', fontFamily: 'monospace' }}>
                 {(s.total_return_pct ?? 0) >= 0 ? '+' : ''}{(s.total_return_pct ?? 0).toFixed(1)}%
@@ -861,7 +864,7 @@ function ResultsDashboard({ result }: { result: any }) {
           </div>
 
           <div style={cardStyle}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', marginBottom: 8 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
               Drawdown
               <span style={{ marginLeft: 8, fontSize: 9, color: '#f87171', fontFamily: 'monospace' }}>
                 {(s.max_drawdown_pct ?? 0).toFixed(1)}% max
@@ -890,23 +893,23 @@ function ResultsDashboard({ result }: { result: any }) {
       )}
 
       <div style={{ ...cardStyle, marginBottom: 14, display: 'flex', gap: 24, alignItems: 'center', padding: '10px 16px' }}>
-        <span style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>Exit Breakdown</span>
+        <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-label)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Exit Breakdown</span>
         <div style={{ display: 'flex', gap: 16 }}>
           {[
             { label: 'Stop Loss', val: s.exit_sl ?? 0, color: '#f87171', bg: 'rgba(239,68,68,0.1)' },
             { label: 'Target Hit', val: s.exit_target ?? 0, color: '#4ade80', bg: 'rgba(74,222,128,0.1)' },
-            { label: 'Time Exit', val: s.exit_time ?? 0, color: '#94a3b8', bg: 'rgba(148,163,184,0.1)' },
+            { label: 'Time Exit', val: s.exit_time ?? 0, color: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.1)' },
           ].map(e => (
             <div key={e.label} style={{ background: e.bg, borderRadius: 6, padding: '4px 12px', textAlign: 'center' }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: e.color, fontFamily: 'monospace' }}>{e.val}</div>
-              <div style={{ fontSize: 9, color: '#64748b' }}>{e.label}</div>
+              <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>{e.label}</div>
             </div>
           ))}
         </div>
-        <div style={{ marginLeft: 'auto', fontSize: 10, color: '#64748b' }}>
+        <div style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>
           CAGR: <span style={{ color: (s.cagr ?? 0) >= 0 ? '#4ade80' : '#f87171', fontFamily: 'monospace', fontWeight: 700 }}>{(s.cagr ?? 0).toFixed(1)}%</span>
-          &nbsp;&nbsp;Calmar: <span style={{ color: '#94a3b8', fontFamily: 'monospace' }}>{(s.calmar ?? 0).toFixed(2)}</span>
-          &nbsp;&nbsp;Avg Hold: <span style={{ color: '#94a3b8', fontFamily: 'monospace' }}>{(s.avg_hold_bars ?? 0).toFixed(1)}d</span>
+          &nbsp;&nbsp;Calmar: <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{(s.calmar ?? 0).toFixed(2)}</span>
+          &nbsp;&nbsp;Avg Hold: <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{(s.avg_hold_bars ?? 0).toFixed(1)}d</span>
         </div>
       </div>
 
@@ -917,7 +920,7 @@ function ResultsDashboard({ result }: { result: any }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function Backtester() {
+function BacktestWorkbench() {
   // Strategy selection
   const [workshopTab, setWorkshopTab] = useState<'prebuilt' | 'custom'>('prebuilt')
   const [selectedStrategy, setSelectedStrategy] = useState('')
@@ -1064,31 +1067,16 @@ export default function Backtester() {
   const canRun    = workshopTab === 'custom' || !!selectedStrategy
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#060d1a', color: '#e2e8f0' }}>
-
-      {/* ── Header ── */}
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid #1e2d3d', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <div style={{ background: 'linear-gradient(135deg, #4f7ef8, #9966ee)', borderRadius: 8, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <BarChart3 size={18} color="#fff" />
-        </div>
-        <div>
-          <div style={{ fontSize: 16, fontWeight: 800 }}>Strategy Backtester</div>
-          <div style={{ fontSize: 10, color: '#64748b' }}>Build · Filter · Test across Nifty universe</div>
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 8, height: 8, borderRadius: '50%', background: isRunning ? '#fbbf24' : result ? '#4ade80' : '#334155' }} />
-          <span style={{ fontSize: 10, color: '#64748b' }}>{isRunning ? 'Running…' : result ? 'Complete' : 'Ready'}</span>
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
 
       {/* ── Main Body ── */}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
         {/* LEFT — Strategy Workshop (320px) */}
-        <div style={{ width: 320, borderRight: '1px solid #1e2d3d', display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>
+        <div style={{ width: 320, borderRight: '1px solid var(--border-mid)', display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>
 
           {/* Workshop tabs */}
-          <div style={{ display: 'flex', borderBottom: '1px solid #1e2d3d', flexShrink: 0 }}>
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--border-mid)', flexShrink: 0 }}>
             {(['prebuilt', 'custom'] as const).map(tab => (
               <button
                 key={tab}
@@ -1098,7 +1086,7 @@ export default function Backtester() {
                   background: workshopTab === tab ? 'rgba(79,126,248,0.12)' : 'transparent',
                   border: 'none',
                   borderBottom: workshopTab === tab ? '2px solid #4f7ef8' : '2px solid transparent',
-                  color: workshopTab === tab ? '#60a5fa' : '#475569',
+                  color: workshopTab === tab ? '#60a5fa' : 'var(--text-label)',
                   fontSize: 11, fontWeight: 700, cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                 }}
@@ -1135,12 +1123,12 @@ export default function Backtester() {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
           {/* Config strip */}
-          <div style={{ padding: '12px 14px', borderBottom: '1px solid #1e2d3d', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', flexShrink: 0 }}>
+          <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-mid)', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', flexShrink: 0 }}>
             <div>
               <label style={labelStyle}>Date Range</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={inputStyle} />
-                <span style={{ color: '#475569', fontSize: 11 }}>→</span>
+                <span style={{ color: 'var(--text-label)', fontSize: 11 }}>→</span>
                 <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} style={inputStyle} />
               </div>
             </div>
@@ -1183,11 +1171,11 @@ export default function Backtester() {
           </div>
 
           {/* Universe strip + Run button */}
-          <div style={{ padding: '10px 14px', borderBottom: '1px solid #1e2d3d', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6 }}>Universe</span>
+          <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-mid)', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-label)', textTransform: 'uppercase', letterSpacing: 0.6 }}>Universe</span>
 
             {([['nifty50', 'Nifty 50'], ['nifty500', 'Nifty 500'], ['custom', 'Custom']] as const).map(([v, l]) => (
-              <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 12, color: universe === v ? '#60a5fa' : '#64748b', fontWeight: universe === v ? 700 : 400 }}>
+              <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 12, color: universe === v ? '#60a5fa' : 'var(--text-muted)', fontWeight: universe === v ? 700 : 400 }}>
                 <input type="radio" checked={universe === v} onChange={() => setUniverse(v)} style={{ accentColor: '#60a5fa' }} />
                 {l}
               </label>
@@ -1207,7 +1195,7 @@ export default function Backtester() {
                 display: 'flex', alignItems: 'center', gap: 8,
                 background: isRunning || !canRun ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg, #4f7ef8, #6d4dcc)',
                 border: 'none',
-                color: isRunning || !canRun ? '#475569' : '#fff',
+                color: isRunning || !canRun ? 'var(--text-label)' : '#fff',
                 padding: '10px 22px', borderRadius: 8, fontWeight: 700, fontSize: 13,
                 cursor: isRunning || !canRun ? 'not-allowed' : 'pointer',
                 boxShadow: isRunning || !canRun ? 'none' : '0 4px 18px rgba(79,126,248,0.35)',
@@ -1216,7 +1204,7 @@ export default function Backtester() {
             >
               {isRunning
                 ? <><Zap size={13} style={{ animation: 'spin 1s linear infinite' }} /> Running…</>
-                : <><Play size={13} fill={canRun ? 'white' : '#475569'} /> Run Backtest</>}
+                : <><Play size={13} fill={canRun ? 'white' : 'var(--text-label)'} /> Run Backtest</>}
             </button>
           </div>
 
@@ -1250,6 +1238,85 @@ export default function Backtester() {
         cols={COLS}
         ops={OPS}
       />
+    </div>
+  )
+}
+
+// ── Unified Strategy Lab shell (Backtest · Compare · Options) ──────────────────
+type LabTab = 'backtest' | 'compare' | 'options'
+
+const LAB_TABS: { key: LabTab; label: string; icon: typeof BarChart3; title: string; sub: string }[] = [
+  { key: 'backtest', label: 'Backtest', icon: BarChart3,  title: 'Strategy Backtester', sub: 'Build · Filter · Test across Nifty universe' },
+  { key: 'compare',  label: 'Compare',  icon: GitCompare, title: 'Strategy Comparator',  sub: 'Overlay equity curves & rank performance' },
+  { key: 'options',  label: 'Options',  icon: TrendingUp, title: 'Options Builder',      sub: 'Multi-leg payoff, greeks & breakevens' },
+]
+
+export default function Backtester() {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('tab') as LabTab | null
+  const tab: LabTab = raw && LAB_TABS.some(t => t.key === raw) ? raw : 'backtest'
+  const meta = LAB_TABS.find(t => t.key === tab)!
+  const ActiveIcon = meta.icon
+
+  const setTab = (next: LabTab) => {
+    const p = new URLSearchParams(params)
+    if (next === 'backtest') p.delete('tab')
+    else p.set('tab', next)
+    setParams(p, { replace: true })
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
+
+      {/* ── Shared header + tab switcher ── */}
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-mid)', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, flexWrap: 'wrap' }}>
+        <div style={{ background: 'linear-gradient(135deg, #4f7ef8, #9966ee)', borderRadius: 8, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <ActiveIcon size={18} color="#fff" />
+        </div>
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 800 }}>{meta.title}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{meta.sub}</div>
+        </div>
+
+        {/* Segmented control */}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 10, padding: 4 }}>
+          {LAB_TABS.map(({ key, label, icon: Icon }) => {
+            const active = key === tab
+            return (
+              <button
+                key={key}
+                onClick={() => setTab(key)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  padding: '7px 16px', borderRadius: 7, border: 'none', cursor: 'pointer',
+                  fontSize: 12, fontWeight: 700,
+                  background: active ? 'linear-gradient(135deg, #4f7ef8, #6d4dcc)' : 'transparent',
+                  color: active ? '#fff' : 'var(--text-muted)',
+                  boxShadow: active ? '0 2px 10px rgba(79,126,248,0.35)' : 'none',
+                  transition: 'all 0.18s',
+                }}
+              >
+                <Icon size={13} /> {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* ── Active tool ── */}
+      <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        {tab === 'backtest' && <BacktestWorkbench />}
+        {tab === 'compare' && (
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <StrategyComparator />
+          </div>
+        )}
+        {tab === 'options' && (
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <OptionsBuilder />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

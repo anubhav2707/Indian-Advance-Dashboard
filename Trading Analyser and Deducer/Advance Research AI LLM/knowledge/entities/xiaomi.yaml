@@ -1,0 +1,34 @@
+meta:
+  entity_id: "xiaomi"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Xiaomi Corporation"
+  aliases: ["Xiaomi", "Mi", "Redmi", "POCO", "Xiaomi India", "Mi India"]
+  kind: "smartphone OEM"
+
+exposure:
+  regions: ["India", "China", "Global Emerging Markets", "Europe"]
+  end_markets: ["smartphones", "consumer electronics", "IoT devices"]
+
+# Xiaomi India is the dominant operation for EMS (Dixon assembles India-market phones)
+# Xiaomi's global business routes through China factories, not Dixon
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 88, segments: ["smartphones"], note: "India is Xiaomi's largest single market; ~100% of India production through Dixon/partners" }
+  - { region: "europe", revenue_share_pct: 7, segments: ["smartphones"], note: "EU market growing via POCO/Redmi" }
+  - { region: "latin_america", revenue_share_pct: 5, segments: ["smartphones"], note: "LatAm emerging market push" }
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS",
+      revenue_share_est: 0.22,
+      note: "largest single client — est. ~22% of Dixon mobile EMS revenue; analyst estimate FY25",
+      confidence: high }
+
+status:
+  health: "growing"
+  watch_for: ["Xiaomi India shipment data", "Xiaomi India market share", "Xiaomi-Dixon ODM program renewals", "Xiaomi global volume guidance"]
+  as_of: "2026-06"
+  source: "analyst estimates / screener.in"

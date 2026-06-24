@@ -1,0 +1,21 @@
+<!-- @dsCard group="Components" name="Inputs & Select" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+:root{--bg-base:#f1f5f9;--bg-elevated:#ffffff;--border-mid:#cbd5e1;--text-primary:#0f172a;--text-secondary:#334155;--text-muted:#94a3b8;--text-label:#64748b;--accent:#4a7af5;--radius:3px;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-base);color:var(--text-primary);font-family:'Inter',sans-serif;padding:20px}
+h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-label);margin:0 0 12px;font-family:'JetBrains Mono',monospace}
+.row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);display:block;margin-bottom:5px}
+.bb-input,.bb-select{background:var(--bg-elevated);border:1px solid var(--border-mid);border-radius:var(--radius);color:var(--text-primary);font-size:12px;height:30px;padding:0 10px;outline:none;width:240px;font-family:'Inter',sans-serif}
+.bb-input.focus{border-color:var(--accent)}
+.bb-input::placeholder{color:var(--text-muted)}
+.wrap{position:relative}.wrap .ic{position:absolute;left:9px;top:8px;color:var(--text-muted);font-size:13px}.wrap input{padding-left:28px}
+</style></head><body>
+<h2>Text input · select · search</h2>
+<div class="row">
+  <div><label>Text</label><input class="bb-input" placeholder="placeholder"></div>
+  <div><label>Focused</label><input class="bb-input focus" value="active"></div>
+  <div><label>Select</label><select class="bb-select"><option>last 45d</option><option>last 90d</option></select></div>
+  <div><label>Search</label><div class="wrap"><span class="ic">⌕</span><input class="bb-input" placeholder="symbol / client"></div></div>
+</div>
+</body></html>

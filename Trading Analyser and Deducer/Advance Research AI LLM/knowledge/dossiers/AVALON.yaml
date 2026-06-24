@@ -1,0 +1,209 @@
+# =====================================================================
+# EQUITY DOSSIER SCHEMA  —  v1
+# Avalon Technologies Ltd   (NSE: AVALON)
+# =====================================================================
+
+meta:
+  schema_version: "1.0"
+  dossier_id: "AVALON"
+  last_updated: "2026-06-08"
+  review_cadence: "every results print + on any material news"
+  point_in_time_policy: "append-only; never edit past entries"
+
+identity:
+  name: "Avalon Technologies Ltd"
+  ticker: "AVALON"
+  exchange: "NSE"
+  isin: "INE0BFD01018"
+  sector: "Electronics Manufacturing Services (EMS)"
+  sub_sector: "PCBAs, cable harnesses, electro-mechanical assemblies — industrial, clean energy, medical"
+  business_model: "B2B EMS/ODM targeting global OEMs (significant US/export revenue); complete box-build capability"
+  market_cap_cr:
+    value: 10905
+    as_of: "2026-06"
+    source: "screener.in/company/AVALON"
+  promoter_holding_pct:
+    value: 44.41
+    as_of: "2026-03"
+    source: "screener.in"
+  index_membership: ["Nifty Smallcap 100"]
+  fiscal_year_end: "March"
+
+thesis:
+  one_line: "India's most export-oriented listed EMS name (~40% exports, markets: US/China/Netherlands/Japan) with a 5-year profit CAGR of 50.5% — but at ₹10,905 Cr market cap and 122x PE on ₹89 Cr FY26 PAT, the valuation is pricing in a decade of execution perfectly."
+  current_debate: "The China+1 thesis is intact but Avalon is tiny (₹821 Cr revenue). At 122x PE, the market is pricing a multi-year compounding of new US OEM wins, IRA spend, and margin expansion. Any delay in new customer wins or US tariff headwinds = sharp de-rating."
+  stance_bias: "high-PE growth compounder; binary outcome around US OEM qualification pipeline; track OPM trajectory (7% → 8% → 11% FY24→FY25→FY26 is encouraging)"
+
+business:
+  segments:
+    - name: "Industrial Electronics"
+      revenue_share_pct: { fy26e: 45, fy25: 48, as_of: "2026-05", source: "screener.in" }
+      products: ["power conversion systems", "motor drives", "industrial control PCBAs", "cable harnesses"]
+      key_clients: ["US industrial OEMs (names not publicly disclosed)", "ABB", "Eaton"]
+      margin_character: "above-average; long-cycle global programs"
+    - name: "Clean Energy"
+      revenue_share_pct: { fy26e: 30, fy25: 25, as_of: "2026-05", source: "screener.in" }
+      products: ["solar inverter PCBAs", "EV charging electronics", "energy storage management systems"]
+      key_clients: ["US/European clean energy OEMs"]
+      margin_character: "strong and growing; IRA tailwind for US-side customers"
+      note: "US Inflation Reduction Act drives spend at Avalon's US customers — indirect tailwind"
+    - name: "Medical"
+      revenue_share_pct: { fy26e: 15, fy25: 15, as_of: "2026-05", source: "screener.in" }
+      products: ["patient monitoring PCBAs", "imaging system electronics", "surgical device electronics"]
+      key_clients: ["US medical device OEMs"]
+      margin_character: "highest margin; FDA-recognized certifications create strong switching costs"
+    - name: "IT / Telecom"
+      revenue_share_pct: { fy26e: 10, fy25: 12, as_of: "2026-05", source: "screener.in" }
+      products: ["networking equipment PCBAs", "server storage cable harnesses"]
+  end_markets: ["industrial automation", "clean energy/EV", "medical devices", "IT hardware"]
+  geography: { domestic_pct: 60, export_pct: 40 }
+  moat_notes: "Export-oriented focus with global OEM qualification (UL, CE, FDA-recognized processes); cable harness + PCBA combined capability (box-build) is harder to replicate than pure PCBA assembly."
+
+customers:
+  concentration_note: "Moderate to high; US-based industrial/medical OEMs are the anchor; non-disclosure of client names is standard in industrial EMS"
+  notable_dynamics:
+    - "US industrial OEMs: China+1 programme winners — qualifying Avalon reduces geopolitical supply risk"
+    - "Clean energy exposure is structurally growing; US IRA indirectly drives Avalon's customer spend"
+    - "Medical certifications create 12-18 month qualification moat; once won, very sticky"
+
+supply_chain:
+  key_inputs: ["PCBs", "power semiconductors", "cables/wire harness materials", "connectors", "capacitors"]
+  import_dependence: "medium; industrial-grade components sourced from US/Europe/Asia"
+  fx_exposure: "~40% of revenue in USD — natural hedge against USD input costs; INR appreciation is a meaningful headwind"
+
+financials:
+  fy24:
+    revenue_cr: { value: 442, as_of: "FY24", source: "screener.in/company/AVALON" }
+    blended_opm_pct: { value: 7.0, as_of: "FY24", source: "screener.in" }
+    net_profit_cr: { value: 32, as_of: "FY24", source: "screener.in" }
+    eps: { value: 4.94, as_of: "FY24", source: "screener.in" }
+  fy25:
+    revenue_cr: { value: 632, as_of: "FY25", source: "screener.in/company/AVALON" }
+    revenue_growth_pct: { value: 43, as_of: "FY25", source: "screener.in" }
+    blended_opm_pct: { value: 8.0, as_of: "FY25", source: "screener.in" }
+    net_profit_cr: { value: 51, as_of: "FY25", source: "screener.in" }
+    eps: { value: 7.64, as_of: "FY25", source: "screener.in" }
+    net_margin_pct: { value: 8.1, as_of: "FY25" }
+  fy26:
+    revenue_cr: { value: 821, as_of: "FY26", source: "screener.in/company/AVALON" }
+    revenue_growth_pct: { value: 30, as_of: "FY26", source: "screener.in" }
+    blended_opm_pct: { value: 11.0, note: "sharp improvement — mix shift to higher-value clean energy and medical", as_of: "FY26", source: "screener.in" }
+    net_profit_cr: { value: 89, as_of: "FY26", source: "screener.in" }
+    eps: { value: 13.39, as_of: "FY26", source: "screener.in" }
+    net_profit_growth_pct: { value: 75, as_of: "FY26", source: "screener.in" }
+    cagr_5yr_revenue: { value: 17, as_of: "FY26", source: "screener.in" }
+    cagr_5yr_profit: { value: 50.5, as_of: "FY26", source: "screener.in" }
+  balance_sheet:
+    debt_cr: { value: 213, note: "declining from ₹318 Cr in FY22 — deleveraging trend", as_of: "FY26", source: "screener.in" }
+    roce_pct: { value: 15.2, as_of: "FY26", source: "screener.in" }
+    roe_pct: { value: 11.6, as_of: "FY26", source: "screener.in" }
+    cash_conversion_note: "global OEM payment terms 60-90 days; USD receivables carry FX risk; deleveraging is positive"
+  shareholding:
+    promoters_pct: { value: 44.41, as_of: "2026-03", source: "screener.in" }
+    fiis_pct: { value: 6.42, as_of: "2026-03" }
+    diis_pct: { value: 26.17, as_of: "2026-03" }
+
+expectations:
+  valuation:
+    pe_ttm: { value: 122, basis: "market cap ₹10,905 Cr / FY26 PAT ₹89 Cr", as_of: "2026-06", source: "screener.in/company/AVALON" }
+    pe_vs_peers: "most expensive on PE in the peer group by far (122x vs Kaynes 55x, Dixon 30x) — market pricing in multi-year China+1 OEM win pipeline"
+    book_value: { value: 123, as_of: "2026-06", source: "screener.in" }
+  consensus:
+    revenue_est_cr: null
+    eps_est: null
+    estimate_revisions_trend: "upward — PAT +75% YoY, OPM expanding from 7% to 11%"
+  guidance:
+    management_guidance: null
+  positioning_and_price:
+    whats_priced_in: "multiple years of new US OEM customer wins + IRA tailwind + margin expansion to 12-15%; any slowdown in wins = severe de-rating"
+    as_of: "2026-06"
+    source: "screener.in"
+
+sensitivities:
+  - id: "SENS-01"
+    name: "US tariff / trade policy (Section 301, Section 232)"
+    type: regulatory
+    direction: mixed
+    magnitude: high
+    horizon: quarters
+    confidence: medium
+    edge: { target: "US trade policy", type: exposed_to }
+    rationale: "~40% of revenue is exports, mostly to US. US tariffs on Indian goods would hurt; conversely, tariffs on Chinese EMS are the core China+1 thesis driver."
+    watch_for: ["USTR tariff announcements on India", "GSP reinstatement", "tariff on Chinese EMS"]
+    asymmetry: "China tariff-hike = very positive (accelerates China+1 to India); India tariff-hike = negative"
+    as_of: "2026-06"
+  - id: "SENS-02"
+    name: "US Inflation Reduction Act (clean energy spend)"
+    type: policy
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: "US IRA clean energy", type: exposed_to }
+    rationale: "US clean energy OEMs (solar, EV charging, storage) are indirect IRA beneficiaries — their capex drives Avalon's clean energy segment."
+    watch_for: ["US IRA funding disbursements", "US solar/EV charger production announcements", "IRA policy revisions"]
+  - id: "SENS-03"
+    name: "INR/USD exchange rate"
+    type: fx
+    direction: negative
+    magnitude: medium
+    horizon: weeks
+    confidence: high
+    edge: { target: "INR/USD", type: exposed_to }
+    rationale: "40% USD revenues — INR appreciation directly reduces reported INR top line and margins; INR depreciation is a tailwind."
+    watch_for: ["RBI intervention", "INR/USD spot rate", "USD index"]
+  - id: "SENS-04"
+    name: "Global industrial capex cycle"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: "global industrial OEMs", type: exposed_to }
+    rationale: "Industrial segment (~45% revenue) is driven by global capex cycles; PMI + capex guidance from US industrial OEMs (ABB, Eaton) are proxies."
+    watch_for: ["US/global manufacturing PMI", "ABB/Eaton capex guidance", "US factory orders data"]
+  - id: "SENS-05"
+    name: "China+1 customer wins"
+    type: market_share_gain
+    direction: positive
+    magnitude: high
+    horizon: structural
+    confidence: medium
+    edge: { target: "global industrial OEMs", type: customer_of }
+    rationale: "India as China+1 EMS destination is the core thesis; each new US OEM qualification is a step-change in the order book."
+    watch_for: ["new customer wins / qualification announcements", "competitor (Vietnam, Mexico) capacity expansions"]
+
+relationships:
+  customers: ["ABB", "Eaton", "US industrial OEMs", "US medical OEMs", "US clean energy OEMs"]
+  competitors: ["Kaynes Technology", "Syrma SGS", "Cyient DLM"]
+  jv_partners: []
+  subsidiaries: []
+  exposed_to: ["US trade policy", "US IRA clean energy", "INR/USD", "global industrial capex cycle", "China+1 supply chain shift"]
+  regulated_by: ["MeitY", "FDA-recognized processes (medical)", "UL/CE certifications"]
+
+catalysts:
+  - { event: "Quarterly results", date: "TO_VERIFY", type: scheduled }
+  - { event: "US tariff policy decisions (USTR)", date: "ongoing", type: policy }
+  - { event: "New export customer wins", date: "ongoing", type: growth }
+  - { event: "IRA implementation milestones", date: "ongoing", type: policy }
+
+risks:
+  - "Heavy US export concentration — single policy change (tariff) can materially hurt"
+  - "Small scale limits bargaining power with large global OEMs"
+  - "INR appreciation is a direct margin headwind"
+  - "Limited public disclosure of client names reduces investor confidence"
+  - "Vietnam, Mexico, Eastern Europe are competitive China+1 alternatives for US OEMs"
+
+narrative:
+  bull_case: "Avalon is the pure-play on the China+1-to-India EMS thesis — US tariffs on China, IRA clean energy spend, and global industrial OEM diversification all point to a sustained pipeline of new customer wins. At 32x PE, it's the cheapest way to play the India EMS export story."
+  bear_case: "US tariff uncertainty is a double-edged sword. A poor-summer surprise on India tariffs could significantly damage margins. Scale constraints mean Avalon cannot serve very large programs, capping its addressable market."
+  key_questions:
+    - "What is the current US export pipeline and how diversified are customers?"
+    - "How sensitive is the clean energy segment to US IRA policy changes?"
+    - "What is the INR sensitivity per 1% move on EBITDA margin?"
+    - "Which alternative geographies (Vietnam, Mexico) are the most direct competitive threats?"
+
+provenance:
+  - { fact: "segment mix, revenue, OPM, PE", source: "screener.in/company/AVALON", as_of: "2026-05" }
+  - { fact: "~40% export revenue", source: "company filings", as_of: "2026-03" }
+  - { fact: "US IRA indirect tailwind", source: "analyst reports", as_of: "2026-03" }

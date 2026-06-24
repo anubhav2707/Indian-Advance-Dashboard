@@ -23,7 +23,7 @@ import re
 import sqlite3
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Union
 
 import httpx
@@ -622,7 +622,7 @@ def _upsert_announcements(rows: List[dict]):
     with _db_lock:
         with sqlite3.connect(DB_PATH) as c:
             for r in rows:
-                c.execute("""
+                cur = c.execute("""
                     INSERT OR IGNORE INTO announcements
                         (symbol, seq_id, category, sub_category, headline,
                          description, an_dt, sort_dt, pdf_url)
@@ -634,6 +634,18 @@ def _upsert_announcements(rows: List[dict]):
                     r.get("an_dt",""), r.get("sort_dt",""),
                     r.get("pdf_url",""),
                 ))
+                if cur.rowcount > 0:
+                    try:
+                        from api.news_impact_bridge import maybe_forward as _bridge
+                        _bridge(
+                            headline=r.get("headline", ""),
+                            text=r.get("description", ""),
+                            published_at=r.get("sort_dt") or r.get("an_dt") or "",
+                            source="NSE Announcement",
+                            mentioned_tickers=[r["symbol"]],
+                        )
+                    except Exception:
+                        pass
 
 
 def _upsert_corp_actions(rows: List[dict]):
@@ -689,38 +701,45 @@ def _upsert_annual_reports(rows: List[dict]):
 
 
 def _scrape_one(symbol: str, scrape_pdfs: bool = False) -> bool:
-    try:
-        # 1. Quote
+    """
+    Scrape one stock from NSE. Each stage is guarded independently so a single
+    failed/empty NSE response (which raised 'NoneType is not iterable' before)
+    skips that stage cleanly and logs WHICH stage failed — the stock still keeps
+    whatever data the other stages returned. Returns True if any stage succeeded.
+    """
+    ok_stages = 0
+
+    def _stage(name: str, fn) -> None:
+        nonlocal ok_stages
+        try:
+            fn()
+            ok_stages += 1
+        except Exception as exc:
+            log.warning("_scrape_one(%s) stage '%s' failed: %s", symbol, name, exc)
+
+    state: dict = {}
+
+    def _quote():
         q = _fetch_quote(symbol)
         if q:
             _upsert_company(q)
-        time.sleep(0.4)
+            state["name"] = q.get("name", "")
+    _stage("quote", _quote); time.sleep(0.4)
 
-        # 2. Announcements
-        name = q.get("name", "") if q else ""
-        anns = _fetch_announcements(symbol, issuer=name)
+    def _ann():
+        anns = _fetch_announcements(symbol, issuer=state.get("name", "")) or []
         _upsert_announcements(anns)
-        time.sleep(0.4)
+        state["anns"] = anns
+    _stage("announcements", _ann); time.sleep(0.4)
 
-        # 3. Corp actions
-        acts = _fetch_corp_actions(symbol)
-        _upsert_corp_actions(acts)
-        time.sleep(0.4)
+    _stage("corp_actions", lambda: _upsert_corp_actions(_fetch_corp_actions(symbol) or [])); time.sleep(0.4)
+    _stage("financials",   lambda: _upsert_financials(_fetch_financials(symbol) or []));     time.sleep(0.4)
+    _stage("annual_reports", lambda: _upsert_annual_reports(_fetch_annual_reports(symbol) or [])); time.sleep(0.2)
 
-        # 4. Financials
-        fins = _fetch_financials(symbol)
-        _upsert_financials(fins)
-        time.sleep(0.4)
-
-        # 5. Annual reports (metadata only)
-        ars = _fetch_annual_reports(symbol)
-        _upsert_annual_reports(ars)
-        time.sleep(0.2)
-
-        # 6. Optional: extract text from 15 most recent announcement PDFs
-        if scrape_pdfs and anns:
-            recent_pdfs = [a for a in anns[:30] if a.get("pdf_url")][:15]
-            for a in recent_pdfs:
+    if scrape_pdfs and state.get("anns"):
+        def _pdfs():
+            recent = [a for a in state["anns"][:30] if a.get("pdf_url")][:15]
+            for a in recent:
                 text, pages = _extract_pdf(a["pdf_url"])
                 if text:
                     with _db_lock:
@@ -730,11 +749,9 @@ def _scrape_one(symbol: str, scrape_pdfs: bool = False) -> bool:
                                 (text, pages, a["seq_id"])
                             )
                 time.sleep(0.5)
+        _stage("pdfs", _pdfs)
 
-        return True
-    except Exception as exc:
-        log.error("_scrape_one(%s) error: %s", symbol, exc)
-        return False
+    return ok_stages > 0
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -939,18 +956,42 @@ def _run_bulk_extraction(job_id: str, symbols: list[str], do_llm: bool):
 # ══════════════════════════════════════════════════════════════════════════════
 # Screener.in bulk fetch — pre-populate detailed Excel financials for all stocks
 # ══════════════════════════════════════════════════════════════════════════════
-def _fetch_and_store_screener(symbol: str) -> bool:
-    """Fetch screener.in Excel financials for one symbol and persist to DB."""
+def _fetch_and_store_screener(symbol: str, with_schedules: bool = True) -> bool:
+    """Fetch screener.in financials for one symbol and persist to DB.
+    with_schedules=False skips the ~20 dropdown AJAX calls/stock (bulk backfills,
+    to avoid screener 429) — schedules then fill via the daily incremental scrape."""
     try:
         import sys, os as _os
         sys.path.insert(0, _os.path.join(_HERE, "..", ".."))
-        from financial_service import fetch_screener_statements
+        from financial_service import (
+            fetch_screener_statements, fetch_screener_schedules, fetch_screener_raw_rows,
+        )
 
         data = fetch_screener_statements(symbol)
         if not data or "error" in data:
             return False
 
-        with _db_lock, sqlite3.connect(DB_PATH) as c:
+        # Raw statement tables AS DISPLAYED (company-specific row labels — banks,
+        # NBFCs, etc.) so the UI can render every line dynamically, not a fixed schema.
+        try:
+            raw = fetch_screener_raw_rows(symbol)
+            if raw:
+                data["statements"] = raw
+        except Exception as exc:
+            log.debug("screener raw rows(%s): %s", symbol, exc)
+
+        # Enrich with the expandable "+" dropdown breakdowns (schedules) — the
+        # sub-line items not present in the Excel export / basic HTML tables.
+        if with_schedules:
+            try:
+                sched = fetch_screener_schedules(symbol)
+                if sched:
+                    data["schedules"] = sched
+            except Exception as exc:
+                log.debug("screener schedules(%s): %s", symbol, exc)
+
+        with _db_lock, sqlite3.connect(DB_PATH, timeout=30) as c:
+            c.execute("PRAGMA busy_timeout=30000")
             c.execute(
                 "UPDATE companies SET screener_data=?, screener_updated=? WHERE symbol=?",
                 (json.dumps(data), datetime.now().isoformat(), symbol)
@@ -1345,6 +1386,7 @@ class ScrapeRequest(BaseModel):
     index:        str  = "NIFTY 500"
     symbols:      List[str] = []
     scrape_pdfs:  bool = False
+    since_days:   Optional[int] = None   # skip stocks updated within last N days
 
 
 @router.post("/scrape/start")
@@ -1360,11 +1402,34 @@ def start_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
     if not symbols:
         raise HTTPException(400, "No symbols found for index")
 
+    # Incremental mode: skip stocks already scraped within since_days
+    if req.since_days:
+        cutoff = (datetime.now() - timedelta(days=req.since_days)).isoformat()
+        with sqlite3.connect(DB_PATH) as c:
+            fresh = {r[0] for r in c.execute(
+                "SELECT symbol FROM companies WHERE last_updated >= ?", (cutoff,)
+            ).fetchall()}
+        before = len(symbols)
+        symbols = [s for s in symbols if s not in fresh]
+        log.info("Incremental NSE scrape: %d/%d symbols need refresh (since_days=%d)",
+                 len(symbols), before, req.since_days)
+
+    # Single-flight: never stack a second NSE scrape — that's what saturated the
+    # backend during the morning pile-up. Return the in-progress job instead.
+    running = next((j for j in _SCRAPE_JOBS.values()
+                    if j.get("kind") == "company" and j.get("status") in ("queued", "running")), None)
+    if running:
+        return {"job_id": running["job_id"], "total": running.get("total", 0),
+                "already_running": True, "message": "An NSE company scrape is already running"}
+
     _SCRAPE_JOBS[job_id] = {
-        "job_id": job_id, "status": "queued",
+        "job_id": job_id, "status": "queued", "kind": "company",
         "total": len(symbols), "done": 0, "errors": 0, "log": "",
     }
-    background_tasks.add_task(_run_bulk_scrape, job_id, symbols, req.scrape_pdfs)
+    # Run in a daemon thread, NOT a FastAPI BackgroundTask: a multi-minute sync
+    # task as a BackgroundTask occupies an anyio threadpool slot for its whole
+    # duration (starving other requests) and blocks uvicorn shutdown.
+    threading.Thread(target=_run_bulk_scrape, args=(job_id, symbols, req.scrape_pdfs), daemon=True).start()
     return {"job_id": job_id, "total": len(symbols), "message": f"Scraping {len(symbols)} stocks"}
 
 
@@ -1404,6 +1469,18 @@ def start_screener_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks)
 
     if not symbols:
         raise HTTPException(400, "No symbols found")
+
+    # Incremental mode: skip stocks whose screener data is still fresh
+    if req.since_days:
+        cutoff = (datetime.now() - timedelta(days=req.since_days)).isoformat()
+        with sqlite3.connect(DB_PATH) as c:
+            fresh = {r[0] for r in c.execute(
+                "SELECT symbol FROM companies WHERE screener_updated >= ?", (cutoff,)
+            ).fetchall()}
+        before = len(symbols)
+        symbols = [s for s in symbols if s not in fresh]
+        log.info("Incremental screener: %d/%d symbols need refresh (since_days=%d)",
+                 len(symbols), before, req.since_days)
 
     _SCRAPE_JOBS[job_id] = {
         "job_id": job_id, "status": "queued",

@@ -2,300 +2,226 @@ import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { PlotlyChart } from '@/components/charts/PlotlyChart'
-import { RefreshCw, Zap, Globe, TrendingUp, Map, BookOpen, Clock, DollarSign, Database } from 'lucide-react'
+import {
+  RefreshCw, Zap, Globe, TrendingUp, Map, BookOpen, Clock, Rocket,
+  ChevronDown, ChevronUp, CheckCircle2, AlertCircle, DollarSign, Database,
+} from 'lucide-react'
 
 const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
-// ── Types ──────────────────────────────────────────────────────────────────────
-interface GlobalStock {
+// ── Types ────────────────────────────────────────────────────────────────────
+interface StockView {
   ticker: string; name: string
-  ret_1m_pct?: number; ret_3m_pct?: number; ret_6m_pct?: number
-  above_50dma?: boolean
+  ret_1m?: number | null; ret_3m?: number | null; ret_6m?: number | null
+  pct_from_52w_high?: number | null
+  above_50dma?: boolean | null
+  breakout_kind?: string | null
+  rsi14?: number | null
+  is_india?: boolean
 }
-
 interface GlobalTheme {
-  name: string; region: string
+  name: string; region: string; benchmark_used: string; anchor_etf?: string
   qualifying_timeframes: string[]
-  best_relative_perf_pct: number
-  benchmark_used: string
-  breadth_above_50dma_pct: number
-  stage: string
-  key_drivers: string[]
-  top_global_stocks: GlobalStock[]
-  analyst_note: string
+  returns: { ret_1m?: number | null; ret_2m?: number | null; ret_3m?: number | null; ret_6m?: number | null; ret_12m?: number | null }
+  rel: { [k: string]: number | null }
+  best_relative_perf_pct?: number | null
+  breadth_50dma: number | null; breadth_30dma: number | null; breakout_breadth_pct: number
+  stage: string; breakout_flag: boolean
+  key_drivers: string[]; news_confirmation?: string; confirmed?: boolean | null
+  top_global_stocks: StockView[]; analyst_note: string
+  signal_evidence?: string; why_it_may_sustain?: string
 }
-
-interface EmergingTheme {
-  name: string; signal_type: string
-  signal_evidence: string
-  why_it_may_sustain: string
-  key_global_stocks: { ticker: string; name: string }[]
-  analyst_note: string
+interface BreakoutRow {
+  ticker: string; name: string; region: string; theme: string; breakout_kind: string
+  ret_1m?: number | null; ret_2m?: number | null; ret_3m?: number | null
+  pct_from_52w_high?: number | null; above_50dma?: boolean | null; rsi14?: number | null
+  is_india?: boolean; india_read_across?: string
 }
-
-interface IndiaOpportunity {
-  global_theme: string; indian_sector: string
-  company_name: string; nse_ticker: string
-  market_cap_bucket: 'Large' | 'Mid' | 'Small'
-  specific_linkage: string
-  positioning: 'Already outperforming' | 'Early catch-up' | 'Not yet priced in'
-  key_catalyst: string
-  analyst_note: string
+interface IndiaOpp {
+  global_theme: string; indian_sector: string; company_name: string; nse_ticker: string
+  market_cap_bucket: string; beneficiary_type: 'Direct' | 'Indirect'
+  specific_linkage: string; positioning: string
+  ret_1m_pct?: number | null; ret_3m_pct?: number | null
+  breakout_kind?: string | null; above_50dma?: boolean | null
+  key_catalyst: string; analyst_note?: string
 }
-
-interface ThemeSummary {
-  theme: string; conviction: 'High' | 'Medium' | 'Low'
-  brief_reasoning: string; india_plays: string[]
-}
-
-interface RunMeta {
-  from_cache: boolean; cost_usd: number; cache_age_h?: number
-  input_tokens?: number; output_tokens?: number
-}
-
-interface DashboardResult {
-  generated_at: string; data_as_of: string
-  web_search_citations: string[]
+interface ThemeSummary { theme: string; conviction: string; is_emerging: boolean; brief_reasoning: string; india_plays: string[] }
+interface RegionBlock { benchmarks: { name: string; ret_1m?: number | null; ret_3m?: number | null; ret_6m?: number | null }[]; breadth_50dma?: number | null; stock_count: number }
+interface RunMeta { from_cache: boolean; cost_usd: number; cache_age_h?: number; cost_global?: number; cost_india?: number }
+interface Dashboard {
+  run_id?: string; status?: string; generated_at: string; data_as_of: string; current_stage?: string; elapsed_s?: number
+  regional_benchmarks: Record<string, RegionBlock>
+  breakout_leaderboard: BreakoutRow[]
   global_themes: GlobalTheme[]
-  emerging_themes: EmergingTheme[]
-  india_opportunities: IndiaOpportunity[]
+  emerging_themes: GlobalTheme[]
+  india_opportunities: IndiaOpp[]
   theme_summary: ThemeSummary[]
-  price_data_snapshot?: { as_of: string; tickers_loaded: number; benchmarks: Record<string, unknown> }
+  scan_meta?: { themes_scanned: number; themes_qualified: number; emerging_count: number; no_themes: boolean }
+  changes?: { has_prior: boolean; since: string; moved_in: string[]; moved_out: string[] }
+  web_search_citations: string[]
+  price_data_snapshot?: { as_of_global: string; as_of_india: string; tickers_loaded: number }
   run_meta?: RunMeta
-  raw_response?: string
-  parse_error?: string
-  // Pipeline polling fields (present on /run/{id} responses)
-  status?: string
-  run_id?: string
-  current_stage?: string
-  elapsed_s?: number
 }
+interface HistoryRun { run_id: string; generated_at: string; data_as_of: string; status: string; cost_usd: number; global_themes: number; india_opps: number; age_hours: number }
 
-interface HistoryRun {
-  run_id: string; generated_at: string; data_as_of: string
-  status: string; cost_usd: number
-  global_themes: number; india_opps: number; age_hours: number
-}
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const fmtPct = (v?: number | null) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`)
+const pctColor = (v?: number | null) => (v == null ? 'var(--text-muted)' : v >= 2 ? 'var(--green)' : v <= -2 ? 'var(--red)' : 'var(--text-secondary)')
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
-function pctColor(v?: number) {
-  if (v == null) return 'var(--text-muted)'
-  return v >= 3 ? 'var(--green)' : v <= -3 ? 'var(--red)' : 'var(--amber)'
+const REGION_COLOR: Record<string, string> = {
+  US: 'var(--accent)', Europe: 'var(--purple)', 'China/EM': 'var(--orange)', Japan: 'var(--cyan)', India: 'var(--green)',
 }
-function fmtPct(v?: number) {
-  if (v == null) return '—'
-  return `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`
-}
+const card: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 10, overflow: 'hidden' }
+const thStyle: React.CSSProperties = { padding: '9px 12px', color: 'var(--text-muted)', fontWeight: 700, fontSize: 10, letterSpacing: '0.04em', whiteSpace: 'nowrap', textTransform: 'uppercase' }
 
+function Pill({ text, color }: { text: string; color: string }) {
+  return <span style={{ background: `${color}1a`, color, border: `1px solid ${color}40`, borderRadius: 5, padding: '2px 8px', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{text}</span>
+}
+function RegionBadge({ r }: { r: string }) { return <Pill text={r} color={REGION_COLOR[r] || 'var(--text-secondary)'} /> }
 function StageBadge({ stage }: { stage: string }) {
   const s = stage.toLowerCase()
-  const isStrong   = s.includes('strong') || s.includes('continuing')
-  const isEarly    = s.includes('early')
-  const isCrowded  = s.includes('crowded') || s.includes('late')
-  const bg    = isStrong ? 'rgba(16,217,136,0.12)' : isEarly ? 'rgba(255,180,0,0.12)' : 'rgba(239,68,68,0.12)'
-  const color = isStrong ? 'var(--green)' : isEarly ? 'var(--amber)' : 'var(--red)'
-  const border= isStrong ? 'rgba(16,217,136,0.3)' : isEarly ? 'rgba(255,180,0,0.3)' : 'rgba(239,68,68,0.3)'
-  return (
-    <span style={{ background: bg, color, border: `1px solid ${border}`, borderRadius: 4, padding: '2px 8px', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
-      {stage}
-    </span>
-  )
+  const color = s.includes('outdone') ? 'var(--red)'
+    : s.includes('emerging') ? 'var(--amber)'
+    : s.includes('long') ? 'var(--cyan)'
+    : 'var(--green)'   // medium-term
+  return <Pill text={stage} color={color} />
 }
-
-function PositioningBadge({ p }: { p: string }) {
-  const isHot  = p === 'Already outperforming'
-  const isEarly= p === 'Early catch-up'
-  const bg    = isHot ? 'rgba(16,217,136,0.1)' : isEarly ? 'rgba(74,122,245,0.1)' : 'rgba(255,255,255,0.05)'
-  const color = isHot ? 'var(--green)'           : isEarly ? 'var(--accent)'        : 'var(--text-muted)'
-  return (
-    <span style={{ background: bg, color, borderRadius: 4, padding: '2px 8px', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
-      {isHot ? '▲ ' : isEarly ? '→ ' : '○ '}{p}
-    </span>
-  )
-}
-
 function ConvictionBadge({ c }: { c: string }) {
   const color = c === 'High' ? 'var(--green)' : c === 'Medium' ? 'var(--amber)' : 'var(--text-muted)'
-  const bg    = c === 'High' ? 'rgba(16,217,136,0.1)' : c === 'Medium' ? 'rgba(255,180,0,0.1)' : 'rgba(255,255,255,0.04)'
-  return (
-    <span style={{ background: bg, color, borderRadius: 4, padding: '2px 10px', fontSize: 11, fontWeight: 800, border: `1px solid ${color}40` }}>
-      {c}
-    </span>
-  )
+  return <span style={{ background: `${color}1a`, color, borderRadius: 5, padding: '2px 10px', fontSize: 11, fontWeight: 800, border: `1px solid ${color}55` }}>{c}</span>
 }
-
 function McapBadge({ b }: { b: string }) {
   const color = b === 'Large' ? 'var(--cyan)' : b === 'Mid' ? 'var(--purple)' : 'var(--orange)'
-  return <span style={{ color, fontSize: 10, fontWeight: 700 }}>{b}</span>
+  return <span style={{ color, fontSize: 10, fontWeight: 800 }}>{b}</span>
+}
+function BreakoutBadge({ k }: { k?: string | null }) {
+  if (!k) return <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>—</span>
+  const color = k === 'Multi-year' ? 'var(--purple)' : k.includes('52W') || k.includes('52 W') ? 'var(--green)' : k.includes('52W high') ? 'var(--cyan)' : 'var(--amber)'
+  return <Pill text={k} color={color} />
+}
+function PositioningBadge({ p }: { p: string }) {
+  const hot = p === 'Already outperforming', early = p === 'Early catch-up'
+  const color = hot ? 'var(--green)' : early ? 'var(--accent)' : 'var(--text-muted)'
+  return <Pill text={`${hot ? '▲ ' : early ? '→ ' : '○ '}${p}`} color={color} />
 }
 
-function RegionBadge({ r }: { r: string }) {
+function SectionHeader({ icon: Icon, title, subtitle, color, right }: { icon: any; title: string; subtitle: string; color: string; right?: React.ReactNode }) {
   return (
-    <span style={{ background: 'rgba(74,122,245,0.1)', color: 'var(--accent)', borderRadius: 4, padding: '2px 7px', fontSize: 10, fontWeight: 700 }}>
-      {r}
-    </span>
-  )
-}
-
-// ── Section header ─────────────────────────────────────────────────────────────
-function SectionHeader({ icon: Icon, title, subtitle, color }: { icon: any; title: string; subtitle: string; color: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-      <div style={{ width: 36, height: 36, borderRadius: 8, background: `${color}18`, border: `1px solid ${color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: '1px solid var(--border-mid)' }}>
+      <div style={{ width: 34, height: 34, borderRadius: 8, background: `${color}18`, border: `1px solid ${color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <Icon size={16} style={{ color }} />
       </div>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#e8eeff' }}>{title}</div>
-        <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{subtitle}</div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>{title}</div>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{subtitle}</div>
       </div>
+      {right}
     </div>
   )
 }
 
-// ── 1. Global Themes Dashboard ─────────────────────────────────────────────────
-function GlobalThemesDashboard({ themes }: { themes: GlobalTheme[] }) {
-  const [expanded, setExpanded] = useState<string | null>(null)
+const MONO = 'var(--font-mono, "JetBrains Mono", monospace)'
 
+// ── 0. Changes since last run ────────────────────────────────────────────────
+function ChangesBanner({ changes }: { changes?: Dashboard['changes'] }) {
+  if (!changes || !changes.has_prior) return null
+  const none = !changes.moved_in.length && !changes.moved_out.length
   return (
-    <div className="bb-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-mid)' }}>
-        <SectionHeader icon={Globe} title="Global Themes Dashboard" subtitle="Themes outperforming regional benchmarks by ≥5% with breadth confirmation" color="var(--accent)" />
-      </div>
+    <div style={{ ...card, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', borderLeft: '3px solid var(--accent)' }}>
+      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+        Since last run <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontFamily: MONO }}>({changes.since})</span>
+      </span>
+      {none && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>— no themes moved in or out</span>}
+      {changes.moved_in.length > 0 && (
+        <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--green)' }}>⬆ MOVED IN</span>
+          {changes.moved_in.map(t => <Pill key={t} text={t} color="var(--green)" />)}
+        </span>
+      )}
+      {changes.moved_out.length > 0 && (
+        <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--red)' }}>⬇ MOVED OUT</span>
+          {changes.moved_out.map(t => <Pill key={t} text={t} color="var(--red)" />)}
+        </span>
+      )}
+    </div>
+  )
+}
 
-      {/* Table */}
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-mid)', background: 'rgba(255,255,255,0.02)' }}>
-              {['Theme','Region','Timeframe','Rel. Perf vs Benchmark','Breadth >50DMA','Stage','Top Stocks'].map((h, i) => (
-                <th key={h} style={{ padding: '9px 12px', textAlign: i === 0 ? 'left' : i <= 2 ? 'center' : 'right', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {themes.map(t => (
-              <>
-                <tr
-                  key={t.name}
-                  onClick={() => setExpanded(expanded === t.name ? null : t.name)}
-                  style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer', transition: 'background 0.1s' }}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'rgba(74,122,245,0.05)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                >
-                  <td style={{ padding: '11px 12px', fontWeight: 700, color: '#e8eeff', maxWidth: 220 }}>
-                    <span style={{ marginRight: 6, fontSize: 10, color: 'var(--text-muted)' }}>{expanded === t.name ? '▼' : '▶'}</span>
-                    {t.name}
-                  </td>
-                  <td style={{ textAlign: 'center', padding: '11px 12px' }}><RegionBadge r={t.region} /></td>
-                  <td style={{ textAlign: 'center', padding: '11px 12px', fontFamily: 'monospace', color: 'var(--cyan)' }}>
-                    {(t.qualifying_timeframes || []).join(' · ')}
-                  </td>
-                  <td style={{ textAlign: 'right', padding: '11px 12px', fontFamily: 'monospace', fontWeight: 700, color: pctColor(t.best_relative_perf_pct) }}>
-                    {fmtPct(t.best_relative_perf_pct)} vs {t.benchmark_used}
-                  </td>
-                  <td style={{ textAlign: 'right', padding: '11px 12px', fontFamily: 'monospace', color: t.breadth_above_50dma_pct >= 60 ? 'var(--green)' : 'var(--amber)' }}>
-                    {t.breadth_above_50dma_pct}%
-                  </td>
-                  <td style={{ textAlign: 'right', padding: '11px 12px' }}><StageBadge stage={t.stage} /></td>
-                  <td style={{ textAlign: 'right', padding: '11px 12px', fontFamily: 'monospace', fontSize: 10, color: 'var(--text-muted)' }}>
-                    {(t.top_global_stocks || []).slice(0, 4).map(s => s.ticker).join(' · ')}
-                  </td>
-                </tr>
-
-                {/* Expanded detail row */}
-                {expanded === t.name && (
-                  <tr key={`${t.name}-detail`} style={{ background: 'rgba(74,122,245,0.04)', borderBottom: '1px solid var(--border-mid)' }}>
-                    <td colSpan={7} style={{ padding: '16px 20px' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-                        {/* Drivers */}
-                        <div>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.07em', marginBottom: 6 }}>KEY DRIVERS</div>
-                          {(t.key_drivers || []).map((d, i) => (
-                            <div key={i} style={{ fontSize: 11, color: 'var(--text-dim,#8896b8)', marginBottom: 4, paddingLeft: 10, borderLeft: '2px solid var(--accent)40' }}>
-                              {d}
-                            </div>
-                          ))}
-                        </div>
-                        {/* Top stocks */}
-                        <div>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--cyan)', letterSpacing: '0.07em', marginBottom: 6 }}>TOP STOCKS</div>
-                          {(t.top_global_stocks || []).map(s => (
-                            <div key={s.ticker} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 11 }}>
-                              <span>
-                                <span style={{ fontWeight: 700, color: 'var(--cyan)', marginRight: 6 }}>{s.ticker}</span>
-                                <span style={{ color: 'var(--text-muted)' }}>{s.name}</span>
-                              </span>
-                              <span style={{ fontFamily: 'monospace', color: pctColor(s.ret_3m_pct) }}>
-                                3M: {fmtPct(s.ret_3m_pct)}
-                                {s.above_50dma != null && (
-                                  <span style={{ marginLeft: 6, color: s.above_50dma ? 'var(--green)' : 'var(--red)', fontSize: 9 }}>
-                                    {s.above_50dma ? '▲50D' : '▼50D'}
-                                  </span>
-                                )}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                        {/* Analyst note */}
-                        <div>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--amber)', letterSpacing: '0.07em', marginBottom: 6 }}>ANALYST NOTE</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-dim,#8896b8)', lineHeight: 1.6 }}>{t.analyst_note}</div>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </>
+// ── 1. Regional leadership ─────────────────────────────────────────────────────
+function RegionalLeadership({ data }: { data: Record<string, RegionBlock> }) {
+  const regions = Object.keys(data)
+  if (!regions.length) return null
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))`, gap: 12 }}>
+      {regions.map(r => {
+        const d = data[r]; const color = REGION_COLOR[r] || 'var(--accent)'
+        const breadth = d.breadth_50dma ?? 0
+        return (
+          <div key={r} style={{ ...card, borderTop: `3px solid ${color}`, padding: '12px 14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-primary)' }}>{r}</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{d.stock_count} names</span>
+            </div>
+            {d.benchmarks.map(b => (
+              <div key={b.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                <span style={{ color: 'var(--text-secondary)' }}>{b.name}</span>
+                <span style={{ fontFamily: MONO }}>
+                  <span style={{ color: pctColor(b.ret_1m) }}>{fmtPct(b.ret_1m)}</span>
+                  <span style={{ color: 'var(--text-muted)' }}> / </span>
+                  <span style={{ color: pctColor(b.ret_3m), fontWeight: 700 }}>{fmtPct(b.ret_3m)}</span>
+                </span>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', marginBottom: 3 }}>
+                <span>Breadth &gt;50DMA</span><span style={{ fontWeight: 700, color: breadth >= 50 ? 'var(--green)' : 'var(--amber)' }}>{breadth}%</span>
+              </div>
+              <div style={{ height: 5, background: 'var(--border-mid)', borderRadius: 3, overflow: 'hidden' }}>
+                <div style={{ width: `${breadth}%`, height: '100%', background: breadth >= 50 ? 'var(--green)' : 'var(--amber)' }} />
+              </div>
+            </div>
+            <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 6 }}>1M / 3M benchmark returns</div>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-// ── 2. Emerging Themes ────────────────────────────────────────────────────────
-function EmergingThemesTable({ themes }: { themes: EmergingTheme[] }) {
+// ── 2. Breakout leaderboard ────────────────────────────────────────────────────
+function BreakoutLeaderboard({ rows, onTicker }: { rows: BreakoutRow[]; onTicker: (s: string) => void }) {
+  if (!rows.length) return null
   return (
-    <div className="bb-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-mid)' }}>
-        <SectionHeader icon={TrendingUp} title="Emerging Themes — Early Signal Detection" subtitle="1M breakouts not yet confirmed in 3M · Narrative inflection or earnings revision just starting" color="var(--amber)" />
-      </div>
+    <div style={card}>
+      <SectionHeader icon={Rocket} color="var(--orange)" title="Breakout Leaderboard"
+        subtitle="Multi-year / 52-week breakouts with strong 1–2 month momentum — the leading edge of each theme" />
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-mid)', background: 'rgba(255,255,255,0.02)' }}>
-              {['Theme','Signal Type','Evidence','Key Stocks','Why It May Sustain'].map((h, i) => (
-                <th key={h} style={{ padding: '9px 12px', textAlign: i === 0 ? 'left' : 'left', color: 'var(--text-muted)', fontWeight: 600 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <thead><tr style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-mid)' }}>
+            {['#', 'Ticker', 'Region', 'Breakout', '1M', '2M', '3M', 'From 52WH', 'RSI', 'Theme', 'India read-across'].map((h, i) => (
+              <th key={h} style={{ ...thStyle, textAlign: i >= 4 && i <= 8 ? 'right' : 'left' }}>{h}</th>
+            ))}
+          </tr></thead>
           <tbody>
-            {themes.map(t => (
-              <tr key={t.name} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', verticalAlign: 'top' }}>
-                <td style={{ padding: '12px', fontWeight: 700, color: '#e8eeff', minWidth: 160 }}>{t.name}</td>
-                <td style={{ padding: '12px', minWidth: 120 }}>
-                  <span style={{ background: 'rgba(255,180,0,0.1)', color: 'var(--amber)', borderRadius: 4, padding: '2px 7px', fontSize: 10, fontWeight: 700 }}>
-                    {t.signal_type}
-                  </span>
+            {rows.map((r, i) => (
+              <tr key={`${r.ticker}-${i}`} style={{ borderBottom: '1px solid var(--border-mid)' }}>
+                <td style={{ padding: '8px 12px', color: 'var(--text-muted)', fontFamily: MONO }}>{i + 1}</td>
+                <td style={{ padding: '8px 12px' }}>
+                  {r.is_india
+                    ? <button onClick={() => onTicker(r.ticker)} style={tickerBtn}>{r.ticker}</button>
+                    : <span style={{ fontWeight: 800, fontFamily: MONO, color: 'var(--text-primary)' }}>{r.ticker}</span>}
+                  <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-muted)' }}>{r.name}</span>
                 </td>
-                <td style={{ padding: '12px', color: 'var(--text-dim,#8896b8)', maxWidth: 280, lineHeight: 1.5 }}>{t.signal_evidence}</td>
-                <td style={{ padding: '12px', fontFamily: 'monospace', fontSize: 10, color: 'var(--cyan)', minWidth: 120 }}>
-                  {(t.key_global_stocks || []).map(s => (
-                    <div key={s.ticker}><strong>{s.ticker}</strong> {s.name}</div>
-                  ))}
-                </td>
-                <td style={{ padding: '12px', color: 'var(--text-dim,#8896b8)', maxWidth: 260, lineHeight: 1.5 }}>
-                  {t.why_it_may_sustain}
-                  {t.analyst_note && (
-                    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-mid)', fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                      {t.analyst_note}
-                    </div>
-                  )}
-                </td>
+                <td style={{ padding: '8px 12px' }}><RegionBadge r={r.region} /></td>
+                <td style={{ padding: '8px 12px' }}><BreakoutBadge k={r.breakout_kind} /></td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: MONO, color: pctColor(r.ret_1m), fontWeight: 700 }}>{fmtPct(r.ret_1m)}</td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: MONO, color: pctColor(r.ret_2m) }}>{fmtPct(r.ret_2m)}</td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: MONO, color: pctColor(r.ret_3m) }}>{fmtPct(r.ret_3m)}</td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: MONO, color: 'var(--text-secondary)' }}>{fmtPct(r.pct_from_52w_high)}</td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: MONO, color: (r.rsi14 ?? 0) > 72 ? 'var(--red)' : 'var(--text-secondary)' }}>{r.rsi14 == null ? '—' : r.rsi14.toFixed(0)}</td>
+                <td style={{ padding: '8px 12px', fontSize: 10, color: 'var(--text-secondary)' }}>{r.theme}</td>
+                <td style={{ padding: '8px 12px', fontSize: 10, fontFamily: MONO, color: 'var(--green)' }}>{r.india_read_across || '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -305,118 +231,216 @@ function EmergingThemesTable({ themes }: { themes: EmergingTheme[] }) {
   )
 }
 
-// ── 3. India Opportunity Map ──────────────────────────────────────────────────
-function IndiaOpportunityMap({ opportunities, onTickerClick }: { opportunities: IndiaOpportunity[]; onTickerClick: (sym: string) => void }) {
-  const [filterTheme, setFilterTheme] = useState<string>('All')
-  const [filterPos,   setFilterPos]   = useState<string>('All')
+// ── 3. Global themes ───────────────────────────────────────────────────────────
+function ThemeRow({ t, onTicker }: { t: GlobalTheme; onTicker: (s: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const ret = t.returns || {}
+  const rel = t.rel || {}
+  return (
+    <>
+      <tr onClick={() => setOpen(o => !o)} style={{ borderBottom: '1px solid var(--border-mid)', cursor: 'pointer' }}
+        onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
+        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+        <td style={{ padding: '11px 12px', fontWeight: 800, color: 'var(--text-primary)' }}>
+          {open ? <ChevronUp size={13} style={{ verticalAlign: -2, marginRight: 5, color: 'var(--text-muted)' }} /> : <ChevronDown size={13} style={{ verticalAlign: -2, marginRight: 5, color: 'var(--text-muted)' }} />}
+          {t.name}
+          {t.anchor_etf && <span style={{ marginLeft: 7, fontSize: 9, fontWeight: 700, color: 'var(--text-muted)', fontFamily: MONO }}>via {t.anchor_etf}</span>}
+          {t.confirmed && <CheckCircle2 size={13} style={{ verticalAlign: -2, marginLeft: 6, color: 'var(--green)' }} />}
+        </td>
+        <td style={{ padding: '11px 12px' }}><RegionBadge r={t.region} /></td>
+        <td style={{ padding: '11px 12px', textAlign: 'center', fontFamily: MONO, color: 'var(--cyan)', fontSize: 10 }}>{(t.qualifying_timeframes || []).join(' · ') || '—'}</td>
+        <td style={{ padding: '11px 12px', textAlign: 'right', fontFamily: MONO, fontWeight: 800, color: pctColor(t.best_relative_perf_pct) }}>{fmtPct(t.best_relative_perf_pct)}</td>
+        <td style={{ padding: '11px 12px', textAlign: 'right', fontSize: 10, color: 'var(--text-muted)' }}>vs {t.benchmark_used}</td>
+        <td style={{ padding: '11px 12px', textAlign: 'right', fontFamily: MONO, color: t.breadth_50dma == null ? 'var(--text-muted)' : t.breadth_50dma >= 60 ? 'var(--green)' : 'var(--amber)' }}>{t.breadth_50dma == null ? '—' : `${t.breadth_50dma}%`}</td>
+        <td style={{ padding: '11px 12px', textAlign: 'right', fontFamily: MONO, color: t.breakout_breadth_pct >= 40 ? 'var(--orange)' : 'var(--text-muted)' }}>{t.breakout_breadth_pct}%</td>
+        <td style={{ padding: '11px 12px', textAlign: 'right' }}><StageBadge stage={t.stage} /></td>
+      </tr>
+      {open && (
+        <tr style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-mid)' }}>
+          <td colSpan={8} style={{ padding: '16px 20px' }}>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 14, fontFamily: MONO, fontSize: 11 }}>
+              {([['1M', ret.ret_1m], ['2M', ret.ret_2m], ['3M', ret.ret_3m], ['6M', ret.ret_6m], ['12M', ret.ret_12m]] as [string, number | null | undefined][]).map(([k, v]) => (
+                <span key={k} style={{ color: 'var(--text-muted)' }}>{k} <strong style={{ color: pctColor(v) }}>{fmtPct(v)}</strong></span>
+              ))}
+              <span style={{ color: 'var(--text-muted)' }}>| rel 1M/3M/6M <strong style={{ color: 'var(--text-secondary)' }}>{fmtPct(rel['1M'])} / {fmtPct(rel['3M'])} / {fmtPct(rel['6M'])}</strong></span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 20 }}>
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', letterSpacing: '0.06em', marginBottom: 6 }}>KEY DRIVERS</div>
+                {(t.key_drivers || []).map((d, i) => (
+                  <div key={i} style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginBottom: 5, paddingLeft: 10, borderLeft: '2px solid var(--accent)' }}>{d}</div>
+                ))}
+                {t.news_confirmation && (
+                  <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--green-dim)', border: '1px solid var(--green)', borderRadius: 6 }}>
+                    <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--green)', letterSpacing: '0.06em', marginBottom: 3 }}>✓ NEWS CONFIRMATION</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{t.news_confirmation}</div>
+                  </div>
+                )}
+                <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-secondary)', fontStyle: 'italic', lineHeight: 1.5 }}>{t.analyst_note}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--cyan)', letterSpacing: '0.06em', marginBottom: 6 }}>LEADING STOCKS</div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                  <tbody>
+                    {(t.top_global_stocks || []).map(s => (
+                      <tr key={s.ticker} style={{ borderBottom: '1px solid var(--border-mid)' }}>
+                        <td style={{ padding: '5px 4px', fontWeight: 800, fontFamily: MONO, color: 'var(--text-primary)' }}>{s.ticker}</td>
+                        <td style={{ padding: '5px 4px', color: 'var(--text-muted)', fontSize: 10 }}>{s.name}</td>
+                        <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: MONO, color: pctColor(s.ret_3m) }}>3M {fmtPct(s.ret_3m)}</td>
+                        <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: MONO, color: 'var(--text-muted)', fontSize: 10 }}>52WH {fmtPct(s.pct_from_52w_high)}</td>
+                        <td style={{ padding: '5px 4px', textAlign: 'right' }}>{s.breakout_kind ? <BreakoutBadge k={s.breakout_kind} /> : <span style={{ fontSize: 9, color: s.above_50dma ? 'var(--green)' : 'var(--red)' }}>{s.above_50dma ? '▲50D' : '▼50D'}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
 
-  const themes = ['All', ...Array.from(new Set(opportunities.map(o => o.global_theme)))]
-  const positions = ['All', 'Already outperforming', 'Early catch-up', 'Not yet priced in']
+function GlobalThemes({ themes, onTicker }: { themes: GlobalTheme[]; onTicker: (s: string) => void }) {
+  return (
+    <div style={card}>
+      <SectionHeader icon={Globe} color="var(--accent)" title="Confirmed Global Themes"
+        subtitle={`${themes.length} ETF-anchored theme${themes.length !== 1 ? 's' : ''} confirmed outperforming + trending · staged Emerging → Medium-term → Long-term → Outdone · click to expand`} />
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <thead><tr style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-mid)' }}>
+            {['Theme', 'Region', 'Timeframe', 'Rel Perf', 'Benchmark', 'Breadth', 'Breakout', 'Stage'].map((h, i) => (
+              <th key={h} style={{ ...thStyle, textAlign: i >= 3 ? 'right' : i === 2 ? 'center' : 'left' }}>{h}</th>
+            ))}
+          </tr></thead>
+          <tbody>{themes.map(t => <ThemeRow key={t.name} t={t} onTicker={onTicker} />)}</tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
 
-  const filtered = opportunities.filter(o =>
-    (filterTheme === 'All' || o.global_theme === filterTheme) &&
-    (filterPos   === 'All' || o.positioning  === filterPos)
+// ── 4. Emerging themes ───────────────────────────────────────────────────────
+function EmergingThemes({ themes }: { themes: GlobalTheme[] }) {
+  if (!themes.length) return null
+  return (
+    <div style={card}>
+      <SectionHeader icon={TrendingUp} color="var(--amber)" title="Emerging Themes — Early Signal"
+        subtitle="1-month relative strength not yet confirmed in 3 months · improving breadth" />
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <thead><tr style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-mid)' }}>
+            {['Theme', 'Region', 'Signal Evidence', 'Leading Stocks', 'Why It May Sustain'].map(h => (
+              <th key={h} style={{ ...thStyle, textAlign: 'left' }}>{h}</th>
+            ))}
+          </tr></thead>
+          <tbody>
+            {themes.map(t => (
+              <tr key={t.name} style={{ borderBottom: '1px solid var(--border-mid)', verticalAlign: 'top' }}>
+                <td style={{ padding: '11px 12px', fontWeight: 800, color: 'var(--text-primary)', minWidth: 150 }}>{t.name}</td>
+                <td style={{ padding: '11px 12px' }}><RegionBadge r={t.region} /></td>
+                <td style={{ padding: '11px 12px', color: 'var(--text-secondary)', maxWidth: 280, lineHeight: 1.5 }}>{t.signal_evidence}</td>
+                <td style={{ padding: '11px 12px', fontFamily: MONO, fontSize: 10, color: 'var(--cyan)' }}>{(t.top_global_stocks || []).slice(0, 4).map(s => s.ticker).join(' · ')}</td>
+                <td style={{ padding: '11px 12px', color: 'var(--text-secondary)', maxWidth: 260, lineHeight: 1.5 }}>{t.why_it_may_sustain}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// ── 5. India opportunity map ─────────────────────────────────────────────────
+function IndiaMap({ opps, onTicker }: { opps: IndiaOpp[]; onTicker: (s: string) => void }) {
+  const [theme, setTheme] = useState('All')
+  const [pos, setPos] = useState('All')
+  const [ben, setBen] = useState('All')
+  const themes = ['All', ...Array.from(new Set(opps.map(o => o.global_theme)))]
+  const filtered = opps.filter(o =>
+    (theme === 'All' || o.global_theme === theme) &&
+    (pos === 'All' || o.positioning === pos) &&
+    (ben === 'All' || o.beneficiary_type === ben))
+
+  const FilterRow = ({ label, opts, val, set, color }: { label: string; opts: string[]; val: string; set: (s: string) => void; color: string }) => (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>{label}</span>
+      {opts.map(o => (
+        <button key={o} onClick={() => set(o)} style={{
+          padding: '3px 10px', borderRadius: 5, fontSize: 10, fontWeight: 700, cursor: 'pointer',
+          border: `1px solid ${val === o ? color : 'var(--border-mid)'}`,
+          background: val === o ? `${color}1a` : 'transparent', color: val === o ? color : 'var(--text-muted)',
+        }}>{o}</button>
+      ))}
+    </div>
   )
 
   return (
-    <div className="bb-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-mid)' }}>
-        <SectionHeader icon={Map} title="India Opportunity Map" subtitle="NSE-listed stocks with direct linkage to global themes · Click ticker to open Fundamental Analyser" color="var(--green)" />
-        {/* Filters */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          <div style={{ fontSize: 10, color: 'var(--text-muted)', alignSelf: 'center' }}>THEME:</div>
-          {themes.map(th => (
-            <button key={th} onClick={() => setFilterTheme(th)}
-              style={{ padding: '3px 10px', borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: 'pointer', border: `1px solid ${filterTheme === th ? 'var(--green)' : 'var(--border-mid)'}`, background: filterTheme === th ? 'rgba(16,217,136,0.1)' : 'transparent', color: filterTheme === th ? 'var(--green)' : 'var(--text-muted)' }}>
-              {th}
-            </button>
-          ))}
-          <div style={{ width: 1, background: 'var(--border-mid)', margin: '0 4px' }} />
-          <div style={{ fontSize: 10, color: 'var(--text-muted)', alignSelf: 'center' }}>POSITIONING:</div>
-          {positions.map(pos => (
-            <button key={pos} onClick={() => setFilterPos(pos)}
-              style={{ padding: '3px 10px', borderRadius: 4, fontSize: 10, fontWeight: 600, cursor: 'pointer', border: `1px solid ${filterPos === pos ? 'var(--accent)' : 'var(--border-mid)'}`, background: filterPos === pos ? 'rgba(74,122,245,0.1)' : 'transparent', color: filterPos === pos ? 'var(--accent)' : 'var(--text-muted)' }}>
-              {pos === 'All' ? 'All' : pos === 'Already outperforming' ? '▲ Hot' : pos === 'Early catch-up' ? '→ Early' : '○ Unpriced'}
-            </button>
-          ))}
+    <div style={card}>
+      <SectionHeader icon={Map} color="var(--green)" title="India Opportunity Map"
+        subtitle="NSE plays mapped to each global theme · click a ticker to open Company Intelligence" />
+      <div style={{ padding: '12px 18px', display: 'flex', flexDirection: 'column', gap: 8, borderBottom: '1px solid var(--border-mid)' }}>
+        <FilterRow label="THEME" opts={themes} val={theme} set={setTheme} color="var(--green)" />
+        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+          <FilterRow label="POSITIONING" opts={['All', 'Already outperforming', 'Early catch-up', 'Not yet priced in']} val={pos} set={setPos} color="var(--accent)" />
+          <FilterRow label="TYPE" opts={['All', 'Direct', 'Indirect']} val={ben} set={setBen} color="var(--purple)" />
         </div>
       </div>
-
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-mid)', background: 'rgba(255,255,255,0.02)' }}>
-              {['Global Theme','Indian Sector','Company','Ticker','Cap','Specific Linkage','Positioning','Key Catalyst'].map((h, i) => (
-                <th key={h} style={{ padding: '9px 12px', textAlign: 'left', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <thead><tr style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-mid)' }}>
+            {['Theme', 'Sector', 'Company', 'Ticker', 'Cap', 'Type', 'Linkage', '3M', 'Positioning', 'Catalyst'].map(h => (
+              <th key={h} style={{ ...thStyle, textAlign: h === '3M' ? 'right' : 'left' }}>{h}</th>
+            ))}
+          </tr></thead>
           <tbody>
-            {filtered.map((o, idx) => (
-              <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', verticalAlign: 'top' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.02)')}
-                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-              >
-                <td style={{ padding: '11px 12px', fontSize: 10, color: 'var(--text-muted)', maxWidth: 140 }}>{o.global_theme}</td>
-                <td style={{ padding: '11px 12px', fontSize: 10, color: 'var(--cyan)', maxWidth: 120 }}>{o.indian_sector}</td>
-                <td style={{ padding: '11px 12px', fontWeight: 600, color: '#e8eeff', maxWidth: 160 }}>{o.company_name}</td>
-                <td style={{ padding: '11px 12px' }}>
-                  <button
-                    onClick={() => onTickerClick(o.nse_ticker)}
-                    style={{ padding: '3px 10px', borderRadius: 4, background: 'rgba(74,122,245,0.15)', color: 'var(--accent)', border: '1px solid rgba(74,122,245,0.4)', fontWeight: 800, fontSize: 11, cursor: 'pointer', fontFamily: 'monospace' }}
-                    title="Open in Fundamental Analyser"
-                  >
-                    {o.nse_ticker}
-                  </button>
-                </td>
-                <td style={{ padding: '11px 12px' }}><McapBadge b={o.market_cap_bucket} /></td>
-                <td style={{ padding: '11px 12px', color: 'var(--text-dim,#8896b8)', maxWidth: 280, lineHeight: 1.5 }}>
-                  {o.specific_linkage}
-                  {o.analyst_note && (
-                    <div style={{ marginTop: 5, fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.4 }}>
-                      {o.analyst_note}
-                    </div>
-                  )}
-                </td>
-                <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}><PositioningBadge p={o.positioning} /></td>
-                <td style={{ padding: '11px 12px', color: 'var(--amber)', fontSize: 10, maxWidth: 180, lineHeight: 1.5 }}>{o.key_catalyst}</td>
+            {filtered.map((o, i) => (
+              <tr key={i} style={{ borderBottom: '1px solid var(--border-mid)', verticalAlign: 'top' }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                <td style={{ padding: '10px 12px', fontSize: 10, color: 'var(--text-muted)', maxWidth: 130 }}>{o.global_theme}</td>
+                <td style={{ padding: '10px 12px', fontSize: 10, color: 'var(--cyan)', maxWidth: 120 }}>{o.indian_sector}</td>
+                <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--text-primary)', maxWidth: 150 }}>{o.company_name}</td>
+                <td style={{ padding: '10px 12px' }}><button onClick={() => onTicker(o.nse_ticker)} style={tickerBtn}>{o.nse_ticker}</button></td>
+                <td style={{ padding: '10px 12px' }}><McapBadge b={o.market_cap_bucket} /></td>
+                <td style={{ padding: '10px 12px' }}><Pill text={o.beneficiary_type} color={o.beneficiary_type === 'Direct' ? 'var(--green)' : 'var(--text-secondary)'} /></td>
+                <td style={{ padding: '10px 12px', color: 'var(--text-secondary)', maxWidth: 300, lineHeight: 1.5 }}>{o.specific_linkage}</td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: MONO, color: pctColor(o.ret_3m_pct) }}>{fmtPct(o.ret_3m_pct)}</td>
+                <td style={{ padding: '10px 12px' }}><PositioningBadge p={o.positioning} /></td>
+                <td style={{ padding: '10px 12px', fontSize: 10, color: 'var(--amber)', maxWidth: 170, lineHeight: 1.4 }}>{o.key_catalyst}</td>
               </tr>
             ))}
-            {filtered.length === 0 && (
-              <tr><td colSpan={8} style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>No matches for selected filters</td></tr>
-            )}
+            {!filtered.length && <tr><td colSpan={10} style={{ padding: 26, textAlign: 'center', color: 'var(--text-muted)' }}>No matches for selected filters</td></tr>}
           </tbody>
         </table>
       </div>
       <div style={{ padding: '8px 14px', fontSize: 10, color: 'var(--text-muted)', borderTop: '1px solid var(--border-mid)' }}>
-        {filtered.length} of {opportunities.length} opportunities shown · Click any ticker badge to open in Fundamental Analyser
+        {filtered.length} of {opps.length} opportunities · Direct = clear business linkage · Indirect = supply chain / ancillary / read-across
       </div>
     </div>
   )
 }
 
-// ── 4. Theme Summary Cards ────────────────────────────────────────────────────
-function ThemeSummaryCards({ summaries, onTickerClick }: { summaries: ThemeSummary[]; onTickerClick: (sym: string) => void }) {
+// ── 6. Conviction summary ─────────────────────────────────────────────────────
+function ConvictionSummary({ rows, onTicker }: { rows: ThemeSummary[]; onTicker: (s: string) => void }) {
+  if (!rows.length) return null
   return (
-    <div className="bb-card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-mid)' }}>
-        <SectionHeader icon={BookOpen} title="Theme Summary & Conviction Rankings" subtitle="All themes ranked by conviction with India plays" color="var(--purple)" />
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 1 }}>
-        {summaries.map((s, i) => (
-          <div key={i} style={{ padding: '16px 18px', borderBottom: '1px solid rgba(255,255,255,0.03)', borderRight: '1px solid rgba(255,255,255,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-              <div style={{ fontWeight: 700, color: '#e8eeff', fontSize: 12, maxWidth: 200, lineHeight: 1.3 }}>{s.theme}</div>
+    <div style={card}>
+      <SectionHeader icon={BookOpen} color="var(--purple)" title="Conviction Ranking"
+        subtitle="All live themes ranked by relative strength, breadth & breakout participation" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}>
+        {rows.map((s, i) => (
+          <div key={i} style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-mid)', borderRight: '1px solid var(--border-mid)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 7 }}>
+              <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: 12.5, lineHeight: 1.3 }}>
+                {s.theme} {s.is_emerging && <span style={{ fontSize: 9, color: 'var(--amber)', fontWeight: 700 }}>· emerging</span>}
+              </div>
               <ConvictionBadge c={s.conviction} />
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-dim,#8896b8)', lineHeight: 1.6, marginBottom: 10 }}>{s.brief_reasoning}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.55, marginBottom: 9 }}>{s.brief_reasoning}</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(s.india_plays || []).map(ticker => (
-                <button key={ticker} onClick={() => onTickerClick(ticker)}
-                  style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(16,217,136,0.08)', color: 'var(--green)', border: '1px solid rgba(16,217,136,0.25)', fontWeight: 700, fontSize: 10, cursor: 'pointer', fontFamily: 'monospace' }}>
-                  {ticker}
-                </button>
-              ))}
+              {(s.india_plays || []).map(t => <button key={t} onClick={() => onTicker(t)} style={tickerBtn}>{t}</button>)}
             </div>
           </div>
         ))}
@@ -425,253 +449,54 @@ function ThemeSummaryCards({ summaries, onTickerClick }: { summaries: ThemeSumma
   )
 }
 
-// ── 5. Benchmark Snapshot (from yfinance) ─────────────────────────────────────
-function BenchmarkSnapshotChart({ benchmarks }: { benchmarks: Record<string, any> }) {
-  const names  = Object.keys(benchmarks)
-  const r1m    = names.map(n => benchmarks[n]?.ret_1m ?? 0)
-  const r3m    = names.map(n => benchmarks[n]?.ret_3m ?? 0)
+const tickerBtn: React.CSSProperties = {
+  padding: '2px 9px', borderRadius: 5, background: 'var(--accent-dim)', color: 'var(--accent)',
+  border: '1px solid var(--accent)', fontWeight: 800, fontSize: 11, cursor: 'pointer', fontFamily: MONO,
+}
 
+// ── Loading ────────────────────────────────────────────────────────────────────
+function Loading({ phase, elapsed }: { phase?: string; elapsed?: number }) {
   return (
-    <div className="bb-card" style={{ padding: 16, marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: '#e8eeff', marginBottom: 10 }}>Live Benchmark Returns (yfinance)</div>
-      <PlotlyChart
-        data={[
-          { name: '1M Return', x: names, y: r1m, type: 'bar', marker: { color: r1m.map(v => v >= 0 ? 'rgba(74,122,245,0.6)' : 'rgba(239,68,68,0.6)') } },
-          { name: '3M Return', x: names, y: r3m, type: 'bar', marker: { color: r3m.map(v => v >= 0 ? 'rgba(16,217,136,0.6)' : 'rgba(239,68,68,0.45)') } },
-        ]}
-        layout={{
-          barmode: 'group',
-          yaxis: { tickformat: '.1f', ticksuffix: '%', zeroline: true, zerolinecolor: '#253050' },
-          xaxis: { tickfont: { size: 9 } },
-          legend: { orientation: 'h', y: 1.12, x: 0, font: { size: 10 } },
-          margin: { t: 10, b: 60, l: 45, r: 10 },
-        }}
-        height={200}
-      />
+    <div style={{ ...card, padding: 50, textAlign: 'center' }}>
+      <RefreshCw size={30} style={{ color: 'var(--accent)', animation: 'spin 1.2s linear infinite', marginBottom: 16 }} />
+      <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 6 }}>Scanning global markets…</div>
+      {elapsed != null && <div style={{ fontSize: 12, color: 'var(--amber)', fontFamily: MONO, marginBottom: 10 }}>⏱ {elapsed}s elapsed</div>}
+      {phase && <div style={{ fontSize: 12, color: 'var(--cyan)', fontFamily: MONO }}>{phase}</div>}
     </div>
   )
 }
 
-// ── Loading state ─────────────────────────────────────────────────────────────
-function LoadingDashboard({ phase, elapsed }: { phase?: string; elapsed?: number }) {
-  const steps = ['Fetching market data', 'Extended thinking + web search', 'Generating India map', 'Parsing & saving']
-  const activeStep = phase?.includes('yfinance') || phase?.includes('market') ? 0
-    : phase?.includes('Claude') || phase?.includes('thinking') ? 1
-    : phase?.includes('India') || phase?.includes('Parsing') ? 2 : 1
-
-  return (
-    <div className="bb-card" style={{ padding: 60, textAlign: 'center' }}>
-      <div style={{ marginBottom: 20 }}>
-        <RefreshCw size={32} style={{ color: 'var(--accent)', animation: 'spin 1.2s linear infinite' }} />
-      </div>
-      <div style={{ fontSize: 14, fontWeight: 700, color: '#e8eeff', marginBottom: 6 }}>Generating Hedge Fund Dashboard</div>
-      {elapsed != null && (
-        <div style={{ fontSize: 12, color: 'var(--amber)', fontFamily: 'monospace', marginBottom: 16 }}>
-          ⏱ {elapsed}s elapsed · usually 2–4 minutes total
-        </div>
-      )}
-      {phase && (
-        <div style={{ fontSize: 12, color: 'var(--cyan)', marginBottom: 20, fontFamily: 'monospace' }}>{phase}</div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-        {steps.map((s, i) => (
-          <div key={s} style={{
-            padding: '5px 12px', borderRadius: 4, fontSize: 10, fontFamily: 'monospace',
-            background: i === activeStep ? 'rgba(74,122,245,0.2)' : i < activeStep ? 'rgba(16,217,136,0.1)' : 'rgba(255,255,255,0.04)',
-            color: i === activeStep ? 'var(--accent)' : i < activeStep ? 'var(--green)' : 'var(--text-muted)',
-            border: `1px solid ${i === activeStep ? 'rgba(74,122,245,0.4)' : i < activeStep ? 'rgba(16,217,136,0.3)' : 'var(--border-mid)'}`,
-          }}>
-            {i < activeStep ? '✓ ' : i === activeStep ? '▶ ' : ''}{s}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ── Cost display helper ────────────────────────────────────────────────────────
-function CostBadge({ meta, onForce }: { meta: RunMeta; onForce: () => void }) {
-  const [confirm, setConfirm] = useState(false)
-  const ageLabel = meta.cache_age_h != null
-    ? meta.cache_age_h < 1 ? 'just now' : `${meta.cache_age_h}h ago`
-    : 'live'
-
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', background: meta.from_cache ? 'rgba(16,217,136,0.06)' : 'rgba(74,122,245,0.08)', borderRadius: 8, border: `1px solid ${meta.from_cache ? 'rgba(16,217,136,0.2)' : 'rgba(74,122,245,0.2)'}`, flexWrap: 'wrap' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-        <Database size={11} style={{ color: meta.from_cache ? 'var(--green)' : 'var(--accent)' }} />
-        <span style={{ fontSize: 11, color: meta.from_cache ? 'var(--green)' : 'var(--accent)', fontWeight: 700 }}>
-          {meta.from_cache ? `Cached — ${ageLabel}` : 'Fresh generation'}
-        </span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <DollarSign size={10} style={{ color: 'var(--amber)' }} />
-        <span style={{ fontSize: 11, color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
-          ${meta.cost_usd?.toFixed(4)}
-        </span>
-        {(meta as any).cost_global != null && (
-          <span style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-            (themes ${((meta as any).cost_global||0).toFixed(3)} · emerging ${((meta as any).cost_emerging||0).toFixed(3)} · india ${((meta as any).cost_india||0).toFixed(3)})
-          </span>
-        )}
-      </div>
-      {meta.from_cache && (
-        <div style={{ marginLeft: 'auto' }}>
-          {!confirm ? (
-            <button onClick={() => setConfirm(true)}
-              style={{ fontSize: 10, padding: '3px 10px', borderRadius: 4, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-mid)' }}>
-              Force new run (~$0.50–1.00)
-            </button>
-          ) : (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: 10, color: 'var(--amber)' }}>Will cost ~$0.50-1.00. Confirm?</span>
-              <button onClick={() => { setConfirm(false); onForce() }}
-                style={{ fontSize: 10, padding: '3px 10px', borderRadius: 4, cursor: 'pointer', background: 'rgba(239,68,68,0.15)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.3)' }}>
-                Yes, regenerate
-              </button>
-              <button onClick={() => setConfirm(false)}
-                style={{ fontSize: 10, padding: '3px 10px', borderRadius: 4, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-mid)' }}>
-                Cancel
-            </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── Run history modal ──────────────────────────────────────────────────────────
-function HistoryModal({ onLoad, onClose, activeRunId }: {
-  onLoad: (run_id: string) => void
-  onClose: () => void
-  activeRunId?: string | null
-}) {
+// ── History modal ───────────────────────────────────────────────────────────
+function HistoryModal({ onLoad, onClose, activeRunId }: { onLoad: (id: string) => void; onClose: () => void; activeRunId?: string | null }) {
   const { data: history = [], isLoading } = useQuery<HistoryRun[]>({
-    queryKey: ['explore-history'],
-    queryFn:  () => axios.get(`${API}/api/explore/history`).then(r => r.data),
-    staleTime: 30_000,
+    queryKey: ['explore-history'], queryFn: () => axios.get(`${API}/api/explore/history`).then(r => r.data), staleTime: 30_000,
   })
-
-  const totalCost = history.reduce((s, r) => s + (r.cost_usd || 0), 0)
-  const statusColor = (s: string) =>
-    s === 'complete' ? 'var(--green)' : s === 'partial' ? 'var(--amber)' : 'var(--text-muted)'
-
+  const statusColor = (s: string) => (s === 'complete' ? 'var(--green)' : s === 'partial' ? 'var(--amber)' : 'var(--text-muted)')
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 999,
-        background: 'rgba(0,0,0,0.7)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 24,
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          background: 'var(--surface)', border: '1px solid var(--border-mid)',
-          borderRadius: 12, width: '100%', maxWidth: 860,
-          maxHeight: '80vh', display: 'flex', flexDirection: 'column',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '14px 20px', borderBottom: '1px solid var(--border-mid)',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Clock size={14} style={{ color: 'var(--purple)' }} />
-            <span style={{ fontSize: 14, fontWeight: 700, color: '#e8eeff' }}>Run History</span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {history.length} runs stored permanently
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <span style={{ fontSize: 12, color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
-              Total spend: ${totalCost.toFixed(4)}
-            </span>
-            <button onClick={onClose} style={{
-              background: 'none', border: 'none', color: 'var(--text-muted)',
-              cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0 4px',
-            }}>×</button>
-          </div>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(15,23,42,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div onClick={e => e.stopPropagation()} style={{ ...card, width: '100%', maxWidth: 820, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-mid)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}><Clock size={14} style={{ verticalAlign: -2, marginRight: 6, color: 'var(--purple)' }} />Run History</span>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 22 }}>×</button>
         </div>
-
-        {/* Body */}
-        <div style={{ overflowY: 'auto', flex: 1 }}>
-          {isLoading && (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-              <RefreshCw size={18} style={{ animation: 'spin 1s linear infinite', display: 'block', margin: '0 auto 10px' }} />
-              Loading history…
-            </div>
-          )}
-
-          {!isLoading && history.length === 0 && (
-            <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-              No runs stored yet. Click <strong style={{ color: 'var(--accent)' }}>Generate Dashboard</strong> to create your first run.
-            </div>
-          )}
-
-          {history.length > 0 && (
+        <div style={{ overflowY: 'auto' }}>
+          {isLoading && <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>Loading…</div>}
+          {!isLoading && !history.length && <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>No runs stored yet.</div>}
+          {!!history.length && (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1 }}>
-                <tr style={{ borderBottom: '2px solid var(--border-mid)' }}>
-                  {['Generated At', 'Data Date', 'Status', 'Cost', 'Themes', 'India Plays', 'Age', ''].map(h => (
-                    <th key={h} style={{
-                      padding: '10px 14px', textAlign: 'left',
-                      color: 'var(--text-muted)', fontWeight: 600,
-                      whiteSpace: 'nowrap', fontSize: 11,
-                    }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
+              <thead><tr style={{ borderBottom: '1px solid var(--border-mid)' }}>{['Generated', 'Data', 'Status', 'Themes', 'India', 'Age', ''].map(h => <th key={h} style={{ ...thStyle, textAlign: 'left' }}>{h}</th>)}</tr></thead>
               <tbody>
                 {history.map(r => {
-                  const isActive = r.run_id === activeRunId
+                  const active = r.run_id === activeRunId
                   return (
-                    <tr key={r.run_id}
-                      style={{
-                        borderBottom: '1px solid rgba(255,255,255,0.04)',
-                        background: isActive ? 'rgba(74,122,245,0.1)' : 'transparent',
-                      }}
-                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.03)' }}
-                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-                    >
-                      <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: '#e8eeff', fontWeight: isActive ? 700 : 400 }}>
-                        {r.generated_at}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: 'var(--cyan)', fontFamily: 'monospace' }}>{r.data_as_of}</td>
-                      <td style={{ padding: '10px 14px' }}>
-                        <span style={{ color: statusColor(r.status), fontWeight: 700, fontSize: 11 }}>
-                          {r.status === 'complete' ? '✓ Complete' : r.status === 'partial' ? '⚠ Partial' : r.status}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 14px', color: 'var(--amber)', fontFamily: 'monospace', fontWeight: 700 }}>
-                        ${(r.cost_usd || 0).toFixed(4)}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.global_themes}</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--green)', fontFamily: 'monospace' }}>{r.india_opps}</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--text-muted)' }}>
-                        {r.age_hours < 1 ? '<1h' : r.age_hours < 24 ? `${r.age_hours}h` : `${Math.floor(r.age_hours / 24)}d`} ago
-                      </td>
-                      <td style={{ padding: '10px 14px' }}>
-                        {isActive ? (
-                          <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>← viewing</span>
-                        ) : (
-                          <button
-                            onClick={() => { onLoad(r.run_id); onClose() }}
-                            style={{
-                              fontSize: 11, padding: '4px 14px', borderRadius: 5, cursor: 'pointer',
-                              background: 'rgba(74,122,245,0.15)', color: 'var(--accent)',
-                              border: '1px solid rgba(74,122,245,0.4)', fontWeight: 600,
-                            }}
-                          >
-                            Load
-                          </button>
-                        )}
-                      </td>
+                    <tr key={r.run_id} style={{ borderBottom: '1px solid var(--border-mid)', background: active ? 'var(--accent-dim)' : 'transparent' }}>
+                      <td style={{ padding: '9px 12px', fontFamily: MONO, color: 'var(--text-primary)' }}>{r.generated_at}</td>
+                      <td style={{ padding: '9px 12px', fontFamily: MONO, color: 'var(--cyan)' }}>{r.data_as_of}</td>
+                      <td style={{ padding: '9px 12px', color: statusColor(r.status), fontWeight: 700 }}>{r.status}</td>
+                      <td style={{ padding: '9px 12px', fontFamily: MONO, color: 'var(--green)' }}>{r.global_themes}</td>
+                      <td style={{ padding: '9px 12px', fontFamily: MONO, color: 'var(--green)' }}>{r.india_opps}</td>
+                      <td style={{ padding: '9px 12px', color: 'var(--text-muted)' }}>{r.age_hours < 1 ? '<1h' : r.age_hours < 24 ? `${r.age_hours}h` : `${Math.floor(r.age_hours / 24)}d`}</td>
+                      <td style={{ padding: '9px 12px' }}>{active ? <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>← viewing</span> : <button onClick={() => { onLoad(r.run_id); onClose() }} style={tickerBtn}>Load</button>}</td>
                     </tr>
                   )
                 })}
@@ -684,233 +509,137 @@ function HistoryModal({ onLoad, onClose, activeRunId }: {
   )
 }
 
-// ── Main page ──────────────────────────────────────────────────────────────────
+// ── Main ──────────────────────────────────────────────────────────────────────
 export default function Explore() {
   const navigate = useNavigate()
-  const [result, setResult]       = useState<DashboardResult | null>(null)
+  const [result, setResult] = useState<Dashboard | null>(null)
   const [showHistory, setShowHistory] = useState(false)
-  const [jobId, setJobId]         = useState<string | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
-  // Auto-load most recent stored run on page open (no TTL — always shows last run)
-  const { data: latestData, isLoading: isLatestLoading } = useQuery<DashboardResult>({
-    queryKey: ['explore-latest'],
-    queryFn:  () => axios.get(`${API}/api/explore/latest`).then(r => r.data),
-    staleTime: Infinity,
-    retry: false,
+  const { data: latestData, isLoading: isLatestLoading } = useQuery<Dashboard>({
+    queryKey: ['explore-latest'], queryFn: () => axios.get(`${API}/api/explore/latest`).then(r => r.data), staleTime: Infinity, retry: false,
   })
-
-  // onSuccess was removed in TanStack Query v5 — use useEffect instead
   const latestApplied = useRef(false)
   useEffect(() => {
     if (latestData && !latestApplied.current && !jobId) {
-      latestApplied.current = true
-      setResult(latestData)
-      setActiveRunId(latestData.run_id ?? null)
+      latestApplied.current = true; setResult(latestData); setActiveRunId(latestData.run_id ?? null)
     }
-  }, [latestData])
+  }, [latestData, jobId])
 
-  // ── Kick off a generate request (returns immediately) ──────────────────────
-  const generateMut = useMutation<{ run_id?: string } & Partial<DashboardResult>, Error, boolean>({
-    mutationFn: (force: boolean) =>
-      axios.post(`${API}/api/explore/generate?force=${force}`, {}, { timeout: 15_000 }).then(r => r.data),
-    onSuccess: data => {
-      if (data.run_id) {
-        setJobId(data.run_id)  // pipeline started → start polling /run/{id}
-      } else {
-        setResult(data as DashboardResult)  // cache hit → instant result
-      }
-    },
+  const generateMut = useMutation<{ run_id?: string } & Partial<Dashboard>, Error, boolean>({
+    mutationFn: (force: boolean) => axios.post(`${API}/api/explore/generate?force=${force}`, {}, { timeout: 15_000 }).then(r => r.data),
+    onSuccess: data => { if (data.run_id) setJobId(data.run_id); else setResult(data as Dashboard) },
   })
 
-  // ── Poll /run/{run_id} every 3s — partial results appear as stages complete ─
-  // In TanStack Query v5, refetchInterval receives a Query object (not the data directly)
-  const { data: runData } = useQuery<DashboardResult>({
-    queryKey: ['explore-run', jobId],
-    queryFn:  () => axios.get(`${API}/api/explore/run/${jobId}`).then(r => r.data),
-    enabled:  !!jobId,
-    refetchInterval: (query) => {
-      const d = query.state.data
-      if (!d) return 3000
-      if (d.status === 'complete' || d.status === 'failed' || d.status === 'partial') return false
-      return 3000
-    },
+  const { data: runData } = useQuery<Dashboard>({
+    queryKey: ['explore-run', jobId], queryFn: () => axios.get(`${API}/api/explore/run/${jobId}`).then(r => r.data),
+    enabled: !!jobId,
+    refetchInterval: q => { const d = q.state.data; if (!d) return 3000; return ['complete', 'failed', 'partial'].includes(d.status || '') ? false : 3000 },
   })
-
-  // Progressive render: show partial data as it arrives, stop polling on done
   useEffect(() => {
     if (!runData) return
-    if (runData.status === 'complete' || runData.status === 'partial') {
-      setResult(runData)
-      setActiveRunId(runData.run_id || null)
-      setJobId(null)
-    } else if (runData.status === 'failed') {
-      setJobId(null)
-    } else if (runData.status === 'running' && (runData.global_themes || []).length > 0) {
-      // Show partial results while still running
-      setResult(runData)
-    }
-  }, [runData?.status, (runData?.global_themes || []).length, (runData?.india_opportunities || []).length])
+    if (runData.status === 'complete' || runData.status === 'partial') { setResult(runData); setActiveRunId(runData.run_id || null); setJobId(null) }
+    else if (runData.status === 'failed') setJobId(null)
+    else if (runData.status === 'running' && (runData.global_themes || []).length >= 0) setResult(runData)
+  }, [runData?.status, (runData?.global_themes || []).length, (runData?.breakout_leaderboard || []).length])
 
-  const isRunning    = !!jobId && runData?.status === 'running'
+  const isRunning = !!jobId && runData?.status === 'running'
   const isGenerating = generateMut.isPending || isRunning
-  const displayResult = result ?? null
+  const r = result
 
-  function handleLoad(run_id: string) {
-    axios.get(`${API}/api/explore/run/${run_id}`)
-      .then(r => {
-        setResult(r.data)
-        setActiveRunId(run_id)
-        setShowHistory(false)
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      })
-      .catch(err => console.error('Load run failed:', err))
+  const onTicker = (ticker: string) => navigate(`/company?symbol=${encodeURIComponent(ticker.replace(/\.(NS|BO)$/i, ''))}`)
+  function handleLoad(id: string) {
+    axios.get(`${API}/api/explore/run/${id}`).then(res => { setResult(res.data); setActiveRunId(id); setShowHistory(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }).catch(() => null)
   }
 
-  function handleForceRegenerate() {
-    setResult(null)
-    setActiveRunId(null)
-    generateMut.mutate(true)
-  }
-
-  function handleTickerClick(ticker: string) {
-    // Strip .NS suffix if present for the fundamental page
-    const sym = ticker.replace(/\.NS$/i, '').replace(/\.BO$/i, '')
-    navigate('/fundamental', { state: { symbol: sym } })
-  }
-
-  const snap = displayResult?.price_data_snapshot
+  const meta = r?.run_meta
+  const scan = r?.scan_meta
+  const snap = r?.price_data_snapshot
 
   return (
     <div style={{ padding: '20px 24px', minHeight: '100vh' }}>
-      {/* Page header */}
+      {/* Header */}
       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#e8eeff', marginBottom: 3 }}>Global Thematic Explorer</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-            yfinance live prices · Claude claude-sonnet-4-6 + extended thinking + web search · Cached to save API costs
-          </div>
+          <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-primary)' }}>Global Thematic Explorer</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Data-first scan · multi-year breakouts & momentum across US / Europe / China-EM / Japan → mapped to India</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button onClick={() => setShowHistory(h => !h)}
-            style={{ padding: '8px 14px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-mid)' }}>
-            <Clock size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />Run History
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={() => setShowHistory(true)} style={{ padding: '8px 14px', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-mid)' }}>
+            <Clock size={12} style={{ verticalAlign: -2, marginRight: 4 }} />History
           </button>
-          <button
-            onClick={() => displayResult ? handleForceRegenerate() : generateMut.mutate(false)}
-            disabled={isGenerating}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '10px 24px', borderRadius: 8, fontSize: 13, fontWeight: 700,
-              cursor: isGenerating ? 'not-allowed' : 'pointer',
-              background: isGenerating ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg,#4a7af5,#9966ee)',
-              color: isGenerating ? 'var(--text-muted)' : '#fff', border: 'none',
-              boxShadow: isGenerating ? 'none' : '0 4px 20px rgba(74,122,245,0.35)',
-            }}
-          >
-            {isGenerating
-              ? <><RefreshCw size={13} style={{ animation: 'spin 1s linear infinite' }} />Generating…</>
-              : <><Zap size={13} fill="white" />{displayResult ? 'Regenerate' : 'Generate Dashboard'}</>
-            }
+          <button onClick={() => generateMut.mutate(true)} disabled={isGenerating} style={{
+            display: 'flex', alignItems: 'center', gap: 7, padding: '9px 20px', borderRadius: 8, fontSize: 13, fontWeight: 800,
+            cursor: isGenerating ? 'not-allowed' : 'pointer', border: 'none',
+            background: isGenerating ? 'var(--border-mid)' : 'linear-gradient(135deg,var(--accent),var(--purple))',
+            color: isGenerating ? 'var(--text-muted)' : '#fff', boxShadow: isGenerating ? 'none' : '0 4px 16px rgba(74,122,245,0.3)',
+          }}>
+            {isGenerating ? <><RefreshCw size={13} style={{ animation: 'spin 1s linear infinite' }} />Scanning…</> : <><Zap size={13} fill="#fff" />{r ? 'Re-run Scan' : 'Run Scan'}</>}
           </button>
         </div>
       </div>
 
-      {/* Run history modal */}
-      {showHistory && (
-        <HistoryModal
-          onLoad={handleLoad}
-          onClose={() => setShowHistory(false)}
-          activeRunId={activeRunId}
-        />
-      )}
+      {showHistory && <HistoryModal onLoad={handleLoad} onClose={() => setShowHistory(false)} activeRunId={activeRunId} />}
 
-      {/* Error */}
       {(generateMut.isError || runData?.status === 'failed') && (
-        <div className="bb-card" style={{ padding: 14, marginBottom: 14, borderLeft: '3px solid var(--red)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)', marginBottom: 4 }}>Generation failed</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            {(generateMut.error?.message || runData?.current_stage || '').toLowerCase().includes('billing')
-              ? '⚠️ Anthropic billing issue — check console.anthropic.com for credit balance or quota limits.'
-              : generateMut.error?.message || runData?.current_stage}
-          </div>
+        <div style={{ ...card, padding: 14, marginBottom: 14, borderLeft: '3px solid var(--red)' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--red)', marginBottom: 4 }}>Scan failed</div>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{generateMut.error?.message || runData?.current_stage}</div>
         </div>
       )}
 
-      {/* Loading state — shows stage progress and partial results as they land */}
-      {isRunning && (
-        <LoadingDashboard
-          phase={runData?.current_stage || 'Starting pipeline…'}
-          elapsed={runData?.elapsed_s}
-        />
+      {isRunning && <div style={{ marginBottom: 14 }}><Loading phase={runData?.current_stage} elapsed={runData?.elapsed_s} /></div>}
+
+      {isLatestLoading && !r && !isGenerating && (
+        <div style={{ textAlign: 'center', padding: 70, color: 'var(--text-muted)' }}><RefreshCw size={20} style={{ animation: 'spin 1s linear infinite' }} /><div style={{ fontSize: 13, marginTop: 10 }}>Loading last scan…</div></div>
       )}
 
-      {/* Loading — fetching cached run from backend */}
-      {isLatestLoading && !displayResult && !isGenerating && (
-        <div style={{ textAlign: 'center', padding: 80, color: 'var(--text-muted)' }}>
-          <RefreshCw size={22} style={{ animation: 'spin 1s linear infinite', marginBottom: 12, display: 'block', margin: '0 auto 12px' }} />
-          <div style={{ fontSize: 13 }}>Loading last run…</div>
+      {!isLatestLoading && !isGenerating && !r && (
+        <div style={{ ...card, padding: 56, textAlign: 'center' }}>
+          <Globe size={34} style={{ opacity: 0.4, marginBottom: 12 }} />
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 6 }}>No scan yet</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Click <strong style={{ color: 'var(--purple)' }}>Run Scan</strong> to find outperforming global themes.</div>
         </div>
       )}
 
-      {/* Empty state — API responded but no runs exist yet */}
-      {!isLatestLoading && !isGenerating && !displayResult && (
-        <div className="bb-card" style={{ padding: 60, textAlign: 'center' }}>
-          <Globe size={36} style={{ marginBottom: 14, opacity: 0.4, display: 'block', margin: '0 auto 14px' }} />
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#e8eeff', marginBottom: 8 }}>No runs yet</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6, lineHeight: 1.7 }}>
-            Click <strong style={{ color: '#a78bfa' }}>Generate Dashboard</strong> (top right) to run the analysis.
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--amber)', fontFamily: 'monospace' }}>
-            ~$0.50–1.00 per run · cached for 24h
-          </div>
-        </div>
-      )}
-
-      {/* Result */}
-      {displayResult && !displayResult.parse_error && !generateMut.isPending && (
+      {r && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Cache / cost banner */}
-          {displayResult.run_meta && (
-            <CostBadge meta={displayResult.run_meta} onForce={handleForceRegenerate} />
-          )}
-
           {/* Meta strip */}
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-            <span>Generated: <strong style={{ color: 'var(--green)' }}>{displayResult.generated_at}</strong></span>
-            <span>Data as of: <strong style={{ color: 'var(--cyan)' }}>{displayResult.data_as_of}</strong></span>
-            <span>Sources: <strong style={{ color: 'var(--accent)' }}>{(displayResult.web_search_citations || []).length}</strong></span>
-            <span>Global themes: <strong style={{ color: '#e8eeff' }}>{(displayResult.global_themes || []).length}</strong></span>
-            <span>Emerging: <strong style={{ color: '#e8eeff' }}>{(displayResult.emerging_themes || []).length}</strong></span>
-            <span>India plays: <strong style={{ color: 'var(--green)' }}>{(displayResult.india_opportunities || []).length}</strong></span>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
+            <span style={{ fontFamily: MONO }}>Generated <strong style={{ color: 'var(--text-secondary)' }}>{r.generated_at}</strong></span>
+            <span style={{ fontFamily: MONO }}>Global <strong style={{ color: 'var(--cyan)' }}>{snap?.as_of_global}</strong> · India <strong style={{ color: 'var(--cyan)' }}>{snap?.as_of_india}</strong></span>
+            <span style={{ fontFamily: MONO }}>{snap?.tickers_loaded} tickers</span>
+            {scan && <span style={{ fontFamily: MONO }}>Scanned <strong style={{ color: 'var(--text-secondary)' }}>{scan.themes_scanned}</strong> → <strong style={{ color: 'var(--green)' }}>{scan.themes_qualified} qualified</strong></span>}
+            {meta && <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{meta.from_cache ? <Database size={11} style={{ color: 'var(--green)' }} /> : <DollarSign size={11} style={{ color: 'var(--amber)' }} />}<span style={{ fontFamily: MONO, color: meta.from_cache ? 'var(--green)' : 'var(--amber)' }}>{meta.from_cache ? `cached ${meta.cache_age_h != null && meta.cache_age_h < 1 ? 'now' : (meta.cache_age_h ?? '') + 'h'}` : `$${(meta.cost_usd || 0).toFixed(3)}`}</span></span>}
           </div>
 
-          {/* Benchmark chart */}
-          {snap && Object.keys(snap.benchmarks).length > 0 && (
-            <BenchmarkSnapshotChart benchmarks={snap.benchmarks} />
-          )}
+          <ChangesBanner changes={r.changes} />
 
-          {(displayResult.global_themes || []).length > 0 && (
-            <GlobalThemesDashboard themes={displayResult.global_themes} />
-          )}
-          {(displayResult.emerging_themes || []).length > 0 && (
-            <EmergingThemesTable themes={displayResult.emerging_themes} />
-          )}
-          {(displayResult.india_opportunities || []).length > 0 && (
-            <IndiaOpportunityMap opportunities={displayResult.india_opportunities} onTickerClick={handleTickerClick} />
-          )}
-          {(displayResult.theme_summary || []).length > 0 && (
-            <ThemeSummaryCards summaries={displayResult.theme_summary} onTickerClick={handleTickerClick} />
-          )}
+          {Object.keys(r.regional_benchmarks || {}).length > 0 && <RegionalLeadership data={r.regional_benchmarks} />}
 
-          {/* Web citations */}
-          {(displayResult.web_search_citations || []).length > 0 && (
-            <div className="bb-card" style={{ padding: 14 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8, letterSpacing: '0.07em' }}>WEB SOURCES CONSULTED</div>
+          {(r.theme_summary || []).length > 0 && <ConvictionSummary rows={r.theme_summary} onTicker={onTicker} />}
+
+          {(r.breakout_leaderboard || []).length > 0 && <BreakoutLeaderboard rows={r.breakout_leaderboard} onTicker={onTicker} />}
+
+          {(r.global_themes || []).length > 0
+            ? <GlobalThemes themes={r.global_themes} onTicker={onTicker} />
+            : (r.status === 'complete' && (
+              <div style={{ ...card, padding: 30, textAlign: 'center', borderLeft: '3px solid var(--amber)' }}>
+                <AlertCircle size={26} style={{ color: 'var(--amber)', marginBottom: 8 }} />
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>No themes currently confirmed</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No theme ETF is both outperforming its benchmark (≥5%) and trending up right now. Honest read: stay patient.</div>
+              </div>
+            ))}
+
+          {(r.emerging_themes || []).length > 0 && <EmergingThemes themes={r.emerging_themes} />}
+          {(r.india_opportunities || []).length > 0 && <IndiaMap opps={r.india_opportunities} onTicker={onTicker} />}
+
+          {(r.web_search_citations || []).length > 0 && (
+            <div style={{ ...card, padding: 14 }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 8 }}>WEB SOURCES CONSULTED ({r.web_search_citations.length})</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {displayResult.web_search_citations.map((c, i) => (
-                  <span key={i} style={{ fontSize: 10, color: 'var(--text-muted)', background: 'rgba(255,255,255,0.04)', borderRadius: 4, padding: '2px 8px', fontFamily: 'monospace' }}>{c}</span>
-                ))}
+                {r.web_search_citations.map((c, i) => <span key={i} style={{ fontSize: 10, color: 'var(--text-secondary)', background: 'var(--bg-base)', borderRadius: 4, padding: '2px 8px', fontFamily: MONO }}>{c}</span>)}
               </div>
             </div>
           )}

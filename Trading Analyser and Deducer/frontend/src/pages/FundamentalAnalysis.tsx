@@ -581,7 +581,7 @@ export default function FundamentalAnalysis() {
         </div>
 
         {showDrop && filtered.length > 0 && (
-          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: 'var(--bg-card, #0f1320)', border: '1px solid var(--border-mid)', borderTop: 'none', borderRadius: '0 0 8px 8px', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: 'var(--bg-card, var(--bg-elevated))', border: '1px solid var(--border-mid)', borderTop: 'none', borderRadius: '0 0 8px 8px', overflow: 'hidden' }}>
             {filtered.map(s => (
               <div
                 key={s.symbol}

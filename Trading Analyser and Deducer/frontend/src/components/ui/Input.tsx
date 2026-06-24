@@ -55,7 +55,7 @@ export function Select({ label, options, className = '', ...props }: SelectProps
         className={`bb-select ${className}`}
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value} style={{ background: '#0a1728' }}>
+          <option key={o.value} value={o.value} style={{ background: 'var(--bg-elevated)' }}>
             {o.label}
           </option>
         ))}

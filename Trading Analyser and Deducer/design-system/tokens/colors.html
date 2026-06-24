@@ -1,0 +1,35 @@
+<!-- @dsCard group="Tokens" name="Colors" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+:root{--bg-base:#f1f5f9;--bg-elevated:#ffffff;--border-mid:#cbd5e1;--text-primary:#0f172a;--text-label:#64748b;
+--accent:#4a7af5;--amber:#e09010;--green:#00c855;--red:#f02244;--yellow:#f0b800;--purple:#9966ee;--cyan:#0099cc;--orange:#e87020;--radius:3px;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-base);color:var(--text-primary);font-family:'Inter',sans-serif;padding:20px}
+h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-label);margin:0 0 12px;font-family:'JetBrains Mono',monospace}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sw{border:1px solid var(--border-mid);border-radius:var(--radius);overflow:hidden;background:var(--bg-elevated)}
+.chip{height:54px}.meta{padding:6px 8px;font-family:'JetBrains Mono',monospace;font-size:10px}
+.meta b{display:block;color:var(--text-primary);font-size:11px}.meta span{color:var(--text-label)}
+</style></head><body>
+<h2>Semantic & Brand Colors</h2>
+<div class="grid">
+  <div class="sw"><div class="chip" style="background:var(--accent)"></div><div class="meta"><b>accent</b><span>#4a7af5</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--green)"></div><div class="meta"><b>green · buy</b><span>#00c855</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--red)"></div><div class="meta"><b>red · sell</b><span>#f02244</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--yellow)"></div><div class="meta"><b>yellow · value</b><span>#f0b800</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--amber)"></div><div class="meta"><b>amber · pledge</b><span>#e09010</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--purple)"></div><div class="meta"><b>purple · insider</b><span>#9966ee</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--cyan)"></div><div class="meta"><b>cyan · block</b><span>#0099cc</span></div></div>
+  <div class="sw"><div class="chip" style="background:var(--orange)"></div><div class="meta"><b>orange</b><span>#e87020</span></div></div>
+</div>
+<h2 style="margin-top:18px">Greyscale (bg / border / text)</h2>
+<div class="grid">
+  <div class="sw"><div class="chip" style="background:#f1f5f9"></div><div class="meta"><b>bg-base</b><span>#f1f5f9</span></div></div>
+  <div class="sw"><div class="chip" style="background:#ffffff;border-bottom:1px solid #cbd5e1"></div><div class="meta"><b>bg-card</b><span>#ffffff</span></div></div>
+  <div class="sw"><div class="chip" style="background:#cbd5e1"></div><div class="meta"><b>border-mid</b><span>#cbd5e1</span></div></div>
+  <div class="sw"><div class="chip" style="background:#0f172a"></div><div class="meta"><b>text-primary</b><span>#0f172a</span></div></div>
+  <div class="sw"><div class="chip" style="background:#334155"></div><div class="meta"><b>text-secondary</b><span>#334155</span></div></div>
+  <div class="sw"><div class="chip" style="background:#64748b"></div><div class="meta"><b>text-label</b><span>#64748b</span></div></div>
+  <div class="sw"><div class="chip" style="background:#94a3b8"></div><div class="meta"><b>text-muted</b><span>#94a3b8</span></div></div>
+  <div class="sw"><div class="chip" style="background:#e2e8f0"></div><div class="meta"><b>border</b><span>#e2e8f0</span></div></div>
+</div>
+</body></html>

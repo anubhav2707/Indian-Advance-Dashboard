@@ -1,0 +1,33 @@
+<!-- @dsCard group="Components" name="Buttons" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+:root{--bg-base:#f1f5f9;--bg-elevated:#ffffff;--border-mid:#cbd5e1;--text-primary:#0f172a;--text-secondary:#334155;--text-label:#64748b;--accent:#4a7af5;--amber:#e09010;--green:#00c855;--red:#f02244;--radius:3px;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-base);color:var(--text-primary);font-family:'Inter',sans-serif;padding:20px}
+h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-label);margin:0 0 12px;font-family:'JetBrains Mono',monospace}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-weight:600;border:1px solid;cursor:pointer;letter-spacing:.04em;border-radius:3px;font-family:'Inter',sans-serif}
+.primary{background:var(--accent);color:#fff;border-color:transparent}
+.secondary{background:var(--bg-elevated);color:var(--text-primary);border-color:var(--border-mid)}
+.ghost{background:transparent;color:var(--text-secondary);border-color:transparent}
+.danger{background:rgba(240,34,68,.08);color:var(--red);border-color:rgba(240,34,68,.25)}
+.success{background:rgba(0,200,85,.08);color:var(--green);border-color:rgba(0,200,85,.25)}
+.amber{background:rgba(224,144,16,.08);color:var(--amber);border-color:rgba(224,144,16,.25)}
+.xs{height:20px;padding:0 8px;font-size:9px}.sm{height:24px;padding:0 12px;font-size:10px}.md{height:32px;padding:0 16px;font-size:11px}.lg{height:36px;padding:0 20px;font-size:12px}
+</style></head><body>
+<h2>Variants · size md</h2>
+<div class="row">
+  <button class="btn primary md">Primary</button>
+  <button class="btn secondary md">Secondary</button>
+  <button class="btn ghost md">Ghost</button>
+  <button class="btn danger md">Danger</button>
+  <button class="btn success md">Success</button>
+  <button class="btn amber md">Amber</button>
+</div>
+<h2>Sizes · variant primary</h2>
+<div class="row">
+  <button class="btn primary xs">XS</button>
+  <button class="btn primary sm">SM</button>
+  <button class="btn primary md">MD</button>
+  <button class="btn primary lg">LG</button>
+</div>
+</body></html>

@@ -774,6 +774,156 @@ def _fetch_screener_excel(symbol: str, csrf: str, session: str, headers: dict) -
     }
 
 
+def _sched_num(v):
+    """Clean a schedule cell ('128,165', '79%', '-13.64%') → float, else raw/None."""
+    if v is None:
+        return None
+    s = str(v).replace(",", "").replace("%", "").strip()
+    if s in ("", "-"):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return v
+
+
+def fetch_screener_schedules(symbol: str, pace: float = 0.5) -> dict:
+    """
+    Fetch Screener.in's expandable "+" dropdown breakdowns (the AJAX 'schedules'
+    that the Excel export and basic HTML tables do NOT contain) — e.g. Expenses →
+    material/employee/other cost; Borrowings → long/short-term; Other Assets/
+    Liabilities/Investments/Fixed Assets/Receivables sub-items; Sales/Net Profit
+    growth, across P&L / Balance Sheet / Cash Flow / Quarters.
+
+    Returns {section: {parent: {sub_label: {period: value}}}}.
+    """
+    import re as _re
+    import time as _time
+    try:
+        from api.screener_session import screener_session, screener_get
+    except Exception:
+        return {}
+
+    html = None
+    consolidated = True
+    for suffix in ("/consolidated/", "/"):
+        h = screener_get(f"https://www.screener.in/company/{symbol.upper()}{suffix}")
+        if h and "data-company-id" in h:
+            html, consolidated = h, ("consolidated" in suffix)
+            break
+    if not html:
+        return {}
+
+    m = _re.search(r'data-company-id="(\d+)"', html)
+    if not m:
+        return {}
+    cid = m.group(1)
+    # every "+" dropdown → showSchedule('Parent', 'section', this) (single OR double quotes)
+    _SHOW = r"showSchedule\(\s*[\"']([^\"']+)[\"']\s*,\s*[\"']([^\"']+)[\"']"
+    queue = list(set(_re.findall(_SHOW, html)))
+    if not queue:
+        return {}
+
+    client = screener_session()
+    out: dict = {}
+    seen: set = set()
+    while queue and len(seen) < 80:                # cap to avoid runaway recursion
+        parent, section = queue.pop(0)
+        if (parent, section) in seen:
+            continue
+        seen.add((parent, section))
+        if pace:
+            _time.sleep(pace)                         # throttle AJAX burst (429 guard)
+        try:
+            r = client.get(
+                f"https://www.screener.in/api/company/{cid}/schedules/",
+                params={"parent": parent, "section": section,
+                        "consolidated": "true" if consolidated else "false"},
+                timeout=15,
+            )
+            if r.status_code != 200:
+                continue
+            raw = r.json()
+        except Exception:
+            continue
+        if not isinstance(raw, dict) or not raw:
+            continue
+        clean: dict = {}
+        for sub, vals in raw.items():
+            if not isinstance(vals, dict):
+                continue
+            nested = vals.pop("isExpandable", None)     # marker, not a data point
+            clean[sub] = {p: _sched_num(val) for p, val in vals.items()}
+            if nested:                                  # follow nested "+" dropdowns
+                nm = _re.search(_SHOW, str(nested))
+                if nm and (nm.group(1), nm.group(2)) not in seen:
+                    queue.append((nm.group(1), nm.group(2)))
+        out.setdefault(section, {})[parent] = clean
+    return out
+
+
+def fetch_screener_raw_rows(symbol: str) -> dict:
+    """
+    Raw screener.in statement tables AS DISPLAYED — preserves each company's OWN
+    row labels, so banks/NBFCs/finance/insurers (Financing Profit, Interest Earned,
+    etc.) and any company-specific lines render correctly, not forced into a fixed
+    manufacturing schema. Returns:
+       {section: {periods: [...], rows: {label: [float|None|str, ...]}}}
+    for profit-loss / balance-sheet / cash-flow / quarters / ratios.
+    """
+    try:
+        from bs4 import BeautifulSoup
+        from api.screener_session import screener_get
+    except Exception:
+        return {}
+
+    html = None
+    for suffix in ("/consolidated/", "/"):
+        h = screener_get(f"https://www.screener.in/company/{symbol.upper()}{suffix}")
+        if h and "profit-loss" in h:
+            html = h
+            break
+    if not html:
+        return {}
+    soup = BeautifulSoup(html, "html.parser")
+
+    def _num(s):
+        s = (s or "").replace(",", "").replace("%", "").strip()
+        if s in ("", "-"):
+            return None
+        try:
+            return float(s)
+        except ValueError:
+            return s or None
+
+    def _table(section_id: str):
+        sec = soup.find("section", id=section_id)
+        tbl = sec.find("table") if sec else None
+        if not tbl:
+            return None
+        thead = tbl.find("thead")
+        periods = [th.get_text(strip=True) for th in thead.find_all("th")[1:]] if thead else []
+        rows: dict = {}
+        tbody = tbl.find("tbody")
+        if tbody:
+            for tr in tbody.find_all("tr"):
+                tds = tr.find_all("td")
+                if not tds:
+                    continue
+                label = tds[0].get_text(" ", strip=True).replace("+", "").strip()
+                if not label:
+                    continue
+                rows[label] = [_num(td.get_text(strip=True)) for td in tds[1:]]
+        return {"periods": periods, "rows": rows} if rows else None
+
+    out: dict = {}
+    for sid in ("profit-loss", "balance-sheet", "cash-flow", "quarters", "ratios"):
+        t = _table(sid)
+        if t:
+            out[sid] = t
+    return out
+
+
 def fetch_screener_statements(symbol: str) -> dict:
     """
     Scrape annual P&L, Balance Sheet, Cash Flow from Screener.in.
@@ -793,17 +943,19 @@ def fetch_screener_statements(symbol: str) -> dict:
         "Referer":         "https://www.screener.in/",
     }
 
-    # ── Try Excel export first (requires screener.in session cookies in .env) ──
+    # ── Try Excel export first — auto-login via SCREENER_EMAIL/PASSWORD ──────────
     import os, re as _re
-    screener_csrf    = os.getenv("SCREENER_CSRF", "").strip()
-    screener_session = os.getenv("SCREENER_SESSION", "").strip()
-    if screener_csrf and screener_session:
-        try:
-            excel_result = _fetch_screener_excel(symbol.upper(), screener_csrf, screener_session, headers)
+    try:
+        from api.screener_session import screener_session as _scr_session
+        _scr_client = _scr_session()
+        csrf_cookie = _scr_client.cookies.get("csrftoken", "")
+        sess_cookie = _scr_client.cookies.get("sessionid", "")
+        if csrf_cookie and sess_cookie:
+            excel_result = _fetch_screener_excel(symbol.upper(), csrf_cookie, sess_cookie, headers)
             if excel_result and "error" not in excel_result:
                 return excel_result
-        except Exception:
-            pass  # fall through to HTML scraping
+    except Exception:
+        pass  # fall through to HTML scraping
 
     # ── Fallback: HTML scraping ───────────────────────────────────────────────
     # Try consolidated, then standalone

@@ -1,0 +1,29 @@
+meta:
+  entity_id: "lg_electronics"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "LG Electronics India"
+  aliases:
+    - "LG Electronics"
+    - "LG India"
+    - "LG"
+    - "LG appliances"
+    - "LG air conditioners"
+    - "LG AC"
+  kind: "consumer electronics & appliance OEM"
+
+exposure:
+  regions: ["India", "South Korea"]
+  end_markets: ["room air conditioners", "washing machines", "refrigerators", "TVs"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["air conditioners", "appliances"] }
+
+links_to_universe:
+  - company: "AMBER"
+    edge: customer_of
+    segment: "RAC Components"
+    revenue_share_est: 0.10
+    note: "LG outsources RAC indoor/outdoor unit sub-assembly and heat exchanger components to Amber; ~10% of Amber RAC revenue"

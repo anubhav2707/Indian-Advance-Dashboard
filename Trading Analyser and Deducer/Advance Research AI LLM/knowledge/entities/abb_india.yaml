@@ -1,0 +1,37 @@
+meta:
+  entity_id: "abb_india"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "ABB India Limited"
+  aliases:
+    - "ABB India"
+    - "ABB"
+    - "ABB order"
+    - "ABB contract"
+    - "ABB automation"
+    - "ABB drives"
+    - "ABB motors"
+    - "ABB switchgear"
+  kind: "industrial automation and electrification OEM"
+
+exposure:
+  regions: ["India", "Switzerland"]
+  end_markets: ["industrial automation", "drives", "motors", "switchgear", "power infrastructure"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 80, segments: ["automation", "electrification", "drives"] }
+  - { region: "europe", revenue_share_pct: 20, segments: ["automation"] }
+
+links_to_universe:
+  - company: "KAYNES"
+    edge: customer_of
+    segment: "Industrial Electronics / Motor Drive PCBAs"
+    revenue_share_est: 0.07
+    note: "ABB India sources industrial automation PCBAs, drive control boards, and motor electronics from Kaynes; ~7% of Kaynes industrial revenue"
+  - company: "AVALON"
+    edge: customer_of
+    segment: "Industrial PCBA / Cable Harness"
+    revenue_share_est: 0.08
+    note: "ABB India sources PCBAs and cable harnesses from Avalon for drives and automation products; ~8% of Avalon industrial/export revenue"

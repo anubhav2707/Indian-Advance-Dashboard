@@ -31,7 +31,7 @@ const DEFAULT_COMMODITY_SHOCKS = [
 const SECTOR_COLORS: Record<string, string> = {
   'Oil & Gas':'#f97316','IT':'#4f7ef8','Banking':'#22d3ee','NBFC':'#06b6d4',
   'Pharma':'#84cc16','Paints':'#a78bfa','Aviation':'#f05252','Tyres':'#8b7cf7',
-  'Auto':'#fb923c','Metals':'#eab308','FMCG':'#10d988','Chemicals':'#64748b',
+  'Auto':'#fb923c','Metals':'#eab308','FMCG':'#10d988','Chemicals':'var(--text-muted)',
   'Real Estate':'#fbbf24','Power':'#f59e0b','Cement':'#a8a29e',
   'Jewellery':'#fde68a','Logistics':'#67e8f9','Telecom':'#818cf8',
   'Consumer Durables':'#f87171','Retail':'#c084fc',
@@ -367,7 +367,7 @@ export default function MacroIntelligence() {
                       onChange={e => setShocks(sh => sh.map((x, j) => j===i ? {...x, factor: e.target.value} : x))}
                       className="flex-1 h-8 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl text-[11px] text-[var(--text-primary)] px-2 focus:outline-none focus:border-[var(--accent)]">
                       {FACTORS.map(f => (
-                        <option key={f.key} value={f.key} style={{background:'#0f1320'}}>
+                        <option key={f.key} value={f.key} style={{background:'var(--bg-elevated)'}}>
                           {f.icon} {f.label}
                         </option>
                       ))}

@@ -1,0 +1,31 @@
+meta:
+  entity_id: "tata_electronics"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Tata Electronics"
+  aliases:
+    - "Tata Electronics"
+    - "Tata Technology"
+    - "Tata iPhone"
+    - "Tata Apple iPhone"
+    - "Tata Wistron"
+    - "Tata Samsung"
+    - "Tata EMS"
+    - "TEPL"
+  kind: "Tata Group large-scale EMS player — Apple iPhone and Samsung"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["smartphones", "IoT devices", "consumer electronics"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["smartphones", "consumer electronics"] }
+
+links_to_universe:
+  - company: "SYRMA"
+    edge: customer_of
+    segment: "IoT/Consumer Electronics PCBA"
+    revenue_share_est: 0.18
+    note: "Tata Electronics sources IoT and smart device PCBAs from Syrma SGS; ~18% of Syrma revenue. Largest single customer. Tata's own iPhone assembly doesn't compete with Syrma — it sources sub-assemblies from Syrma."

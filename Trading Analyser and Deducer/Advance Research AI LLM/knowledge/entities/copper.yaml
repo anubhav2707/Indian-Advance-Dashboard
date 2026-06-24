@@ -1,0 +1,42 @@
+meta:
+  entity_id: "copper"
+  type: commodity
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Copper (LME / MCX)"
+  aliases:
+    - "copper"
+    - "LME copper"
+    - "MCX copper"
+    - "copper prices"
+    - "copper rally"
+    - "copper shortage"
+    - "red metal"
+  kind: "metal commodity"
+
+exposure:
+  regions: ["Global", "Chile", "China", "India"]
+  end_markets: ["heat exchangers", "motors", "wiring", "EV batteries", "power infrastructure"]
+
+themes: []
+links_to_entities: []
+links_to_sectors: []
+
+# Copper is a DIRECT input cost for Amber's RAC components (heat exchangers, motors)
+# Use exposed_to edge — existing R12 rule handles this: exposed_to + input_price_up → negative
+links_to_universe:
+  - { company: "AMBER", edge: exposed_to, segment: "RAC Components",
+      cost_share_pct: 15,
+      note: "copper = ~15% of AMBER RAC component COGS (heat exchangers, motor windings); LME spike directly hits EBITDA" }
+
+status:
+  health: "cyclical"
+  watch_for:
+    - "LME copper spot price"
+    - "MCX copper futures"
+    - "China PMI manufacturing (drives copper demand)"
+    - "Chile / Peru mining disruptions"
+    - "India AC industry summer channel fill (demand proxy)"
+  as_of: "2026-06"
+  source: "LME / MCX"

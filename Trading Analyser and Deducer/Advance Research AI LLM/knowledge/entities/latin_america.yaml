@@ -1,0 +1,33 @@
+# =====================================================================
+# REGION NODE — Latin America
+# =====================================================================
+meta:
+  entity_id: "latin_america"
+  type: region
+  last_updated: "2026-06-09"
+
+identity:
+  name: "Latin America"
+  kind: "geographic region"
+  aliases:
+    - "Latin America"
+    - "LatAm"
+    - "LATAM"
+    - "Latin American market"
+    - "South America"
+    - "Brazil"
+    - "Mexico"
+    - "Latin America demand"
+    - "Latin American demand"
+    - "LatAm smartphone"
+
+coverage:
+  description: "Demand originating in Latin America — key for Motorola via Lenovo"
+  key_segments: ["smartphones", "consumer electronics"]
+  key_entities_exposed:
+    - { entity: "motorola", revenue_share_pct: 15, note: "Motorola LatAm is historically strong via Lenovo distribution" }
+
+themes: []
+links_to_universe: []
+links_to_entities: []
+links_to_sectors: []

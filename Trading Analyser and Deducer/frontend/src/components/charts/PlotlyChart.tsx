@@ -10,23 +10,23 @@ const Plot: any = typeof PlotlyImport === 'function' ? PlotlyImport : (PlotlyImp
 const DARK_LAYOUT: Record<string, any> = {
   paper_bgcolor: 'transparent',
   plot_bgcolor:  'transparent',
-  font: { family: "'JetBrains Mono', 'Inter', sans-serif", color: '#8896b8', size: 11 },
+  font: { family: "'JetBrains Mono', 'Inter', sans-serif", color: '#334155', size: 11 },
   margin: { l: 55, r: 20, t: 10, b: 45, pad: 0 },
   showlegend: false,
   xaxis: {
-    gridcolor: '#1a2035', gridwidth: 1,
-    linecolor: '#1a2035', tickcolor: '#1a2035',
+    gridcolor: '#e2e8f0', gridwidth: 1,
+    linecolor: '#cbd5e1', tickcolor: '#cbd5e1',
     zeroline: false,
   },
   yaxis: {
-    gridcolor: '#1a2035', gridwidth: 1,
-    linecolor: '#1a2035', tickcolor: '#1a2035',
+    gridcolor: '#e2e8f0', gridwidth: 1,
+    linecolor: '#cbd5e1', tickcolor: '#cbd5e1',
     zeroline: false,
   },
   hoverlabel: {
-    bgcolor: '#0f1320',
-    bordercolor: '#253050',
-    font: { family: "'JetBrains Mono', monospace", color: '#e8eeff', size: 12 },
+    bgcolor: '#ffffff',
+    bordercolor: '#cbd5e1',
+    font: { family: "'JetBrains Mono', monospace", color: '#0f172a', size: 12 },
   },
 }
 
@@ -35,9 +35,10 @@ interface PlotlyChartProps {
   layout?: Record<string, any>
   height?: number
   className?: string
+  config?: Record<string, any>
 }
 
-export function PlotlyChart({ data, layout = {}, height = 300, className }: PlotlyChartProps) {
+export function PlotlyChart({ data, layout = {}, height = 300, className, config = {} }: PlotlyChartProps) {
   const mergedLayout = {
     ...DARK_LAYOUT,
     ...layout,
@@ -59,6 +60,7 @@ export function PlotlyChart({ data, layout = {}, height = 300, className }: Plot
         displaylogo: false,
         modeBarButtonsToRemove: ['lasso2d', 'select2d', 'toImage'],
         responsive: true,
+        ...config,
       }}
       style={{ width: '100%', height }}
       useResizeHandler

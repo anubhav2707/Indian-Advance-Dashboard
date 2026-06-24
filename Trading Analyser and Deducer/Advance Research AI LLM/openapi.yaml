@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info:
+  title: Trading Analyser and Deducer
+  version: 0.1.0
+  description: >
+    News-impact reasoning microservice. Ingests a news item, resolves the
+    entity + event, propagates impact across the knowledge graph using the
+    dossiers + propagation rules, and returns a structured impact note.
+    This is the contract your main system calls — keep it stable.
+
+servers:
+  - url: http://localhost:8080
+    description: local
+
+paths:
+  /health:
+    get:
+      summary: Liveness/readiness
+      responses: { "200": { description: ok } }
+
+  /v1/analyse:
+    post:
+      summary: Analyse a single news item synchronously
+      description: The core endpoint. Returns an impact note (see docs/impact_note.schema.md).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewsItem" }
+      responses:
+        "200":
+          description: impact note
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImpactNote" }
+
+  /v1/ingest:
+    post:
+      summary: Push a news event for async processing (from your scraper)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewsItem" }
+      responses:
+        "202": { description: accepted; impact note delivered via webhook/queue }
+
+  /v1/universe:
+    get:
+      summary: List covered tickers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /v1/dossiers/{ticker}:
+    get:
+      summary: Fetch a company dossier
+      parameters:
+        - { name: ticker, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: dossier yaml/json }
+        "404": { description: not covered }
+
+components:
+  schemas:
+    NewsItem:
+      type: object
+      required: [text, published_at]
+      properties:
+        text:         { type: string }
+        headline:     { type: string }
+        url:          { type: string }
+        source:       { type: string }
+        published_at: { type: string, format: date-time, description: "point-in-time; engine refuses price views using any price before this" }
+    ImpactNote:
+      type: object
+      description: See docs/impact_note.schema.md for the full shape.
+      properties:
+        id:          { type: string }
+        trigger:     { type: object }
+        affected:    { type: array, items: { type: object } }
+        summary:     { type: string }

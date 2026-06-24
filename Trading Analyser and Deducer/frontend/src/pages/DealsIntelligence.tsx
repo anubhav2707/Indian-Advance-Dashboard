@@ -1,766 +1,588 @@
-import { useState, useMemo, Component, type ReactNode } from 'react'
+import { useState, useMemo, Component, type ReactNode, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, TrendingUp, TrendingDown, Activity, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  Search, TrendingUp, Activity, AlertTriangle, Flame, Crown,
+  Users, ShieldAlert, ChevronDown, ChevronRight, X, ChevronLeft, ArrowUpRight, ArrowDownRight,
+} from 'lucide-react'
 import { PlotlyChart } from '@/components/charts/PlotlyChart'
 import { Spinner } from '@/components/ui/Spinner'
-import { Badge } from '@/components/ui/Badge'
 import api from '@/api/client'
 
-// ── Error boundary ─────────────────────────────────────────────────────────────
-class TabErrorBoundary extends Component<{ children: ReactNode }, { err: string | null }> {
-  state = { err: null }
-  static getDerivedStateFromError(e: Error) { return { err: e.message } }
+// ── helpers ───────────────────────────────────────────────────────────────────
+const fmtCr  = (n: number | null | undefined) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
+const fmtNum = (n: number | null | undefined) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
+const fmtPx  = (n: number | null | undefined) => n ? `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'
+
+type Cat = 'legend' | 'legend_entity' | 'amc_dii' | 'fii' | 'promoter' | 'inst' | 'prop_hft' | 'large'
+const CAT: Record<Cat, { label: string; color: string }> = {
+  legend:        { label: 'Legend',      color: '#f0b800' },
+  legend_entity: { label: 'Legend Co',   color: '#e09010' },
+  amc_dii:       { label: 'AMC / DII',   color: '#4a7af5' },
+  fii:           { label: 'FII',         color: '#9966ee' },
+  promoter:      { label: 'Promoter',    color: '#ec4899' },
+  inst:          { label: 'Institution', color: '#06b6d4' },
+  prop_hft:      { label: 'Prop / HFT',  color: '#64748b' },
+  large:         { label: 'Large Deal',  color: '#94a3b8' },
+}
+const ALL_CATS: Cat[] = ['legend', 'legend_entity', 'amc_dii', 'fii', 'promoter', 'inst', 'prop_hft', 'large']
+const DEFAULT_CATS: Cat[] = ['legend', 'legend_entity', 'amc_dii', 'fii', 'promoter', 'inst', 'large']
+const dirColor = (t: string) => t === 'B' ? '#00c855' : t === 'S' ? '#f02244' : '#e09010'
+const dirWord  = (t: string) => t === 'B' ? 'BOUGHT' : t === 'S' ? 'SOLD' : 'PLEDGED'
+// value ÷ market-cap significance colour: >=5% very notable, >=1% notable
+const vmcColor = (p: number) => p >= 5 ? '#f02244' : p >= 1 ? '#e09010' : 'var(--text-secondary)'
+
+// ── shared inline styles (matched to Live Feed) ────────────────────────────────
+const PANEL: CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 10 }
+const mono: CSSProperties = { fontFamily: "'JetBrains Mono', monospace" }
+const dateInput: CSSProperties = { background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '5px 10px', color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600, cursor: 'pointer', colorScheme: 'dark' }
+const btn = (active: boolean, color = '#4a7af5'): CSSProperties => ({
+  background: active ? color + '14' : 'var(--bg-elevated)',
+  border: `1px solid ${active ? color + '99' : 'var(--border-mid)'}`,
+  color: active ? color : 'var(--text-label)',
+  borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 600,
+  display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', transition: 'all .1s',
+})
+const TH: CSSProperties = { padding: '9px 14px', color: 'var(--text-label)', fontWeight: 700, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'left', position: 'sticky', top: 0, background: 'var(--bg-elevated)', whiteSpace: 'nowrap', zIndex: 1 }
+const TD: CSSProperties = { padding: '9px 14px', fontSize: 12.5, verticalAlign: 'middle' }
+
+function Panel({ children, title, icon, right, style }: { children: ReactNode; title?: string; icon?: ReactNode; right?: ReactNode; style?: CSSProperties }) {
+  return (
+    <div style={{ ...PANEL, ...style }}>
+      {title && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 16px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{icon}{title}</div>
+          {right}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+function Chip({ category }: { category: Cat | string | null }) {
+  if (!category || !(category in CAT)) return null
+  const c = CAT[category as Cat]
+  return <span style={{ display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, background: c.color + '1a', color: c.color, border: `1px solid ${c.color}3a`, whiteSpace: 'nowrap' }}>{c.label}</span>
+}
+function DirTag({ t }: { t: string }) {
+  const c = dirColor(t); const Icon = t === 'S' ? ArrowDownRight : ArrowUpRight
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, background: c + '1a', color: c }}><Icon size={11} />{dirWord(t)}</span>
+}
+function Tag({ text, color }: { text: string; color: string }) {
+  return <span style={{ display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 6, fontSize: 10.5, fontWeight: 700, background: color + '1a', color }}>{text}</span>
+}
+function SymBtn({ sym, onPick }: { sym: string; onPick: (s: string) => void }) {
+  return <button onClick={() => onPick(sym)} style={{ ...mono, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>{sym}</button>
+}
+function Select({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}
+      style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '6px 12px', color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  )
+}
+function Empty({ icon, title, sub }: { icon: ReactNode; title: string; sub?: string }) {
+  return (
+    <div style={{ ...PANEL, padding: '48px 24px', textAlign: 'center' }}>
+      <div style={{ margin: '0 auto 14px', width: 52, height: 52, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)', color: 'var(--text-muted)' }}>{icon}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-secondary)' }}>{title}</div>
+      {sub && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text-muted)', maxWidth: 520, margin: '6px auto 0', lineHeight: 1.5 }}>{sub}</div>}
+    </div>
+  )
+}
+function TableWrap({ children, maxH = 600 }: { children: ReactNode; maxH?: number }) {
+  return <div style={{ maxHeight: maxH, overflow: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse' }}>{children}</table></div>
+}
+const rowStyle = (i: number, tint?: string): CSSProperties => ({
+  borderTop: '1px solid var(--border)',
+  background: tint || (i % 2 ? 'transparent' : 'var(--bg-surface)'),
+})
+
+class TabErrorBoundary extends Component<{ name: string; children: ReactNode }, { err: boolean }> {
+  state = { err: false }
+  static getDerivedStateFromError() { return { err: true } }
   render() {
-    if (this.state.err) return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <AlertTriangle size={24} className="text-[var(--red)] mb-3"/>
-        <p className="text-[var(--text-secondary)] font-semibold text-[12px]">Render error</p>
-        <p className="text-[10px] text-[var(--text-muted)] mt-1 max-w-md font-mono">{this.state.err}</p>
-        <button onClick={() => this.setState({ err: null })}
-          className="mt-4 px-4 py-1.5 text-[11px] border border-[var(--border)] text-[var(--text-secondary)] rounded-lg hover:bg-[var(--bg-elevated)] cursor-pointer">
-          Retry
-        </button>
-      </div>
-    )
+    if (this.state.err) return <Empty icon={<AlertTriangle size={24} />} title={`The ${this.props.name} section hit a render error.`} />
     return this.props.children
   }
 }
 
-type Tab = 'overview' | 'signals' | 'explorer' | 'short'
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 1 — Big-Player Activity
+// ════════════════════════════════════════════════════════════════════════════
+function ActivityRow({ d, i, onPick }: { d: any; i: number; onPick: (s: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const { data: accum, isLoading } = useQuery({
+    queryKey: ['accum', d.symbol, d.deal_date, d.client],
+    queryFn: () => api.get(`/deals/accumulation/${d.symbol}`, { params: { asof: d.deal_date, lookback_days: 45, exclude_client: d.client } }).then((r) => r.data),
+    enabled: open,
+  })
+  return (
+    <>
+      <tr style={{ ...rowStyle(i), cursor: 'pointer' }} onClick={() => setOpen((o) => !o)}>
+        <td style={{ ...TD, width: 26, color: 'var(--text-muted)' }}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</td>
+        <td style={TD}>
+          <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13 }}>{d.matched_name || d.party || d.client}</div>
+          {d.matched_name && d.client && d.client !== d.matched_name && (
+            <div style={{ color: 'var(--text-muted)', fontSize: 10.5, maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.client}</div>
+          )}
+        </td>
+        <td style={TD}><Chip category={d.category} /></td>
+        <td style={TD}><DirTag t={d.deal_type} /></td>
+        <td style={TD} onClick={(e) => e.stopPropagation()}><SymBtn sym={d.symbol} onPick={onPick} /></td>
+        <td style={{ ...TD, color: 'var(--text-muted)', fontSize: 11.5, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.company}</td>
+        <td style={{ ...TD, ...mono, textAlign: 'center', fontWeight: 700, color: (d.n_deals || 1) > 1 ? 'var(--accent)' : 'var(--text-muted)' }}>{(d.n_deals || 1) > 1 ? `${d.n_deals}×` : '1'}</td>
+        <td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtNum(d.quantity)}<div style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>@ {fmtPx(d.avg_price ?? d.trade_price)}</div></td>
+        <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, color: dirColor(d.deal_type) }}>{fmtCr(d.value_cr)}</td>
+        <td style={{ ...TD, ...mono, textAlign: 'right' }}>
+          {d.val_mcap_pct != null
+            ? <span style={{ fontWeight: 700, color: vmcColor(d.val_mcap_pct) }}>{d.val_mcap_pct.toFixed(2)}%</span>
+            : <span style={{ color: 'var(--text-muted)' }}>—</span>}
+          {d.mcap_cr ? <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>{fmtCr(d.mcap_cr)} mc</div> : null}
+        </td>
+        <td style={{ ...TD, ...mono, textAlign: 'right', fontSize: 11, color: 'var(--text-secondary)' }}>{d.last_date || d.deal_date}{d.first_date && d.first_date !== d.last_date && <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>since {d.first_date}</div>}<div style={{ fontSize: 9.5, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{d.source}</div></td>
+      </tr>
+      {open && (
+        <tr style={{ background: 'var(--bg-surface)' }}>
+          <td colSpan={11} style={{ padding: '12px 18px', borderTop: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>📈 Others who bought {d.symbol} in the last 45 days</div>
+            {isLoading ? <Spinner /> : !accum?.length ? (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No other recorded buyers — solo accumulation.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {accum.map((a: any, j: number) => (
+                  <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                    <span style={{ width: 20, color: 'var(--text-muted)' }}>{j + 1}.</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.is_watchlist ? `🐋 ${a.matched_name || a.client}` : a.client}</span>
+                    <span style={{ ...mono, marginLeft: 'auto', color: 'var(--text-secondary)' }}>{fmtNum(a.total_qty)} sh</span>
+                    <span style={{ ...mono, fontWeight: 700, width: 96, textAlign: 'right', color: '#f0b800' }}>{fmtCr(a.total_notional_cr)}</span>
+                    <span style={{ ...mono, color: 'var(--text-muted)', width: 64, textAlign: 'right' }}>{a.sessions} sess</span>
+                    <span style={{ ...mono, color: 'var(--text-muted)', width: 88, textAlign: 'right' }}>{a.last_date}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
 
-// ── Pagination control ─────────────────────────────────────────────────────────
-function Pagination({ page, total, pageSize, onChange }: {
-  page: number; total: number; pageSize: number; onChange: (p: number) => void
-}) {
-  const pages = Math.max(1, Math.ceil(total / pageSize))
-  if (pages <= 1) return null
-  const from = page * pageSize + 1
-  const to   = Math.min((page + 1) * pageSize, total)
-
-  // Build page number list — always show first, last, and ±2 around current
-  const nums: (number | '...')[] = []
-  for (let i = 0; i < pages; i++) {
-    if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 2) nums.push(i)
-    else if (nums[nums.length - 1] !== '...') nums.push('...')
-  }
+function BigPlayersTab({ onPick, timeline }: { onPick: (s: string) => void; timeline: any[] }) {
+  const [cats, setCats] = useState<Cat[]>(DEFAULT_CATS)
+  const [dir, setDir] = useState<'all' | 'B' | 'S'>('all')
+  const [lookback, setLookback] = useState(1)
+  const [rangeMode, setRangeMode] = useState<'preset' | 'custom'>('preset')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [sortBy, setSortBy] = useState<'value' | 'qty' | 'deals' | 'date' | 'mcap'>('value')
+  const [minCr, setMinCr] = useState(50)
+  const useCustom = rangeMode === 'custom' && !!start
+  const { data, isLoading } = useQuery({
+    queryKey: ['bpa', lookback, sortBy, minCr, rangeMode, start, end],
+    queryFn: () => api.get('/deals/big-player-activity', { params: {
+      ...(useCustom ? { start, end: end || undefined } : { lookback_days: lookback }),
+      limit: 600, sort: sortBy, min_value_cr: minCr,
+    } }).then((r) => r.data),
+  })
+  const rows = useMemo(() => (data || []).filter((d: any) => cats.includes(d.category) && (dir === 'all' || d.deal_type === dir)), [data, cats, dir])
+  const stats = useMemo(() => {
+    let bC = 0, sC = 0, bV = 0, sV = 0
+    for (const d of (data || []).filter((d: any) => cats.includes(d.category))) {
+      if (d.deal_type === 'B') { bC++; bV += d.value_cr } else if (d.deal_type === 'S') { sC++; sV += d.value_cr }
+    }
+    return { bC, sC, bV, sV }
+  }, [data, cats])
+  const toggle = (c: Cat) => setCats((cs) => cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c])
+  const tot = stats.bV + stats.sV || 1
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border)] bg-[var(--bg-card)]">
-      <span className="text-[11px] text-[var(--text-muted)] mono">
-        Showing <span className="text-[var(--text-primary)] font-semibold">{from}–{to}</span> of <span className="text-[var(--text-primary)] font-semibold">{total.toLocaleString('en-IN')}</span> deals
-      </span>
-      <div className="flex items-center gap-1.5">
-        <button
-          onClick={() => onChange(page - 1)} disabled={page === 0}
-          className="flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30 disabled:cursor-not-allowed hover:enabled:bg-[var(--accent-dim)] hover:enabled:border-[var(--accent)] hover:enabled:text-[var(--accent)] transition-all cursor-pointer">
-          <ChevronLeft size={15}/>
-        </button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {timeline?.length > 1 && (
+        <div style={{ ...PANEL, padding: '12px 16px' }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>Daily deal flow · 30 days</div>
+          <PlotlyChart height={120} config={{ displayModeBar: false }}
+            data={[
+              { x: timeline.map((t: any) => t.date), y: timeline.map((t: any) => t.bulk), name: 'Bulk', type: 'bar', marker: { color: '#9966ee' } },
+              { x: timeline.map((t: any) => t.date), y: timeline.map((t: any) => t.block), name: 'Block', type: 'bar', marker: { color: '#0099cc' } },
+              { x: timeline.map((t: any) => t.date), y: timeline.map((t: any) => t.insider), name: 'Insider', type: 'bar', marker: { color: '#f0b800' } },
+            ]}
+            layout={{ barmode: 'stack', showlegend: true, legend: { orientation: 'h', y: 1.35, font: { size: 10 } }, margin: { l: 34, r: 8, t: 4, b: 24 } }} />
+        </div>
+      )}
 
-        {nums.map((n, i) => n === '...'
-          ? <span key={`e${i}`} className="w-9 text-center text-[var(--text-muted)] text-[12px]">…</span>
-          : (
-            <button key={n} onClick={() => onChange(n as number)}
-              className={`w-9 h-9 rounded-lg border text-[12px] font-semibold transition-all cursor-pointer ${
-                n === page
-                  ? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
-              }`}>
-              {(n as number) + 1}
-            </button>
-          )
+      <div style={{ ...PANEL, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-label)' }}>Show</span>
+        {ALL_CATS.map((c) => (
+          <button key={c} onClick={() => toggle(c)} style={btn(cats.includes(c), CAT[c].color)}>
+            <span style={{ width: 7, height: 7, borderRadius: 99, background: cats.includes(c) ? CAT[c].color : 'var(--border-bright)' }} />
+            {CAT[c].label}
+          </button>
+        ))}
+        <div style={{ width: 1, height: 24, background: 'var(--border-mid)', margin: '0 4px' }} />
+        <button onClick={() => setDir('all')} style={btn(dir === 'all')}>All</button>
+        <button onClick={() => setDir('B')} style={btn(dir === 'B', '#00c855')}>Buys</button>
+        <button onClick={() => setDir('S')} style={btn(dir === 'S', '#f02244')}>Sells</button>
+        <div style={{ flex: 1 }} />
+        <Select value={sortBy} onChange={(v) => setSortBy(v as any)} options={[
+          { value: 'value', label: 'Sort: Value' }, { value: 'mcap', label: 'Sort: Val/MCap' },
+          { value: 'qty', label: 'Sort: Qty' }, { value: 'deals', label: 'Sort: # Deals' },
+          { value: 'date', label: 'Sort: Recent' }]} />
+        <Select value={String(minCr)} onChange={(v) => setMinCr(Number(v))} options={[0, 25, 50, 100, 250, 500].map((d) => ({ value: String(d), label: d === 0 ? '≥ any value' : `≥ ₹${d} Cr` }))} />
+        <Select value={rangeMode === 'custom' ? 'custom' : String(lookback)}
+          onChange={(v) => { if (v === 'custom') setRangeMode('custom'); else { setRangeMode('preset'); setLookback(Number(v)) } }}
+          options={[{ value: '1', label: 'Today' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' },
+            { value: '45', label: '45 days' }, { value: '90', label: '90 days' }, { value: '180', label: '180 days' },
+            { value: '365', label: '1 year' }, { value: 'custom', label: 'Custom range…' }]} />
+        {rangeMode === 'custom' && (
+          <>
+            <input type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} style={dateInput} />
+            <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>→</span>
+            <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} style={dateInput} />
+          </>
         )}
+      </div>
 
-        <button
-          onClick={() => onChange(page + 1)} disabled={page >= pages - 1}
-          className="flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30 disabled:cursor-not-allowed hover:enabled:bg-[var(--accent-dim)] hover:enabled:border-[var(--accent)] hover:enabled:text-[var(--accent)] transition-all cursor-pointer">
-          <ChevronRight size={15}/>
-        </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '0 2px' }}>
+        <div style={{ display: 'flex', gap: 14, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' }}>
+          <span style={{ color: '#00c855' }}>▲ {stats.bC} buys · {fmtCr(stats.bV)}</span>
+          <span style={{ color: '#f02244' }}>▼ {stats.sC} sells · {fmtCr(stats.sV)}</span>
+        </div>
+        <div style={{ flex: 1, height: 6, borderRadius: 99, overflow: 'hidden', display: 'flex', background: 'var(--bg-base)', minWidth: 100 }}>
+          <div style={{ width: `${stats.bV / tot * 100}%`, background: '#00c855' }} />
+          <div style={{ width: `${stats.sV / tot * 100}%`, background: '#f02244' }} />
+        </div>
+        <span style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{rows.length} shown</span>
+      </div>
+
+      {isLoading ? <Spinner /> : !rows.length ? (
+        <Empty icon={<Crown size={24} />} title="No deals match these filters"
+          sub="Widen the lookback, lower the value floor, or enable more categories. The feed clubs repeat deals by the same party and includes watchlist names, keyword-matched promoters/institutions, and any deal above the value floor." />
+      ) : (
+        <Panel>
+          <TableWrap maxH={640}>
+            <thead><tr>
+              <th style={TH}></th><th style={TH}>Player</th><th style={TH}>Category</th><th style={TH}>Action</th><th style={TH}>Symbol</th>
+              <th style={TH}>Company</th><th style={{ ...TH, textAlign: 'center' }}>Deals</th><th style={{ ...TH, textAlign: 'right' }}>Qty</th><th style={{ ...TH, textAlign: 'right' }}>Value</th><th style={{ ...TH, textAlign: 'right' }}>Val/MCap</th><th style={{ ...TH, textAlign: 'right' }}>Date</th>
+            </tr></thead>
+            <tbody>{rows.map((d: any, i: number) => <ActivityRow key={i} d={d} i={i} onPick={onPick} />)}</tbody>
+          </TableWrap>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 2 — Conviction
+// ════════════════════════════════════════════════════════════════════════════
+function ConvictionTab({ onPick }: { onPick: (s: string) => void }) {
+  const [lookback, setLookback] = useState(90)
+  const { data: lb, isLoading: lbLoad } = useQuery({ queryKey: ['leaderboard', lookback], queryFn: () => api.get('/deals/player-leaderboard', { params: { lookback_days: lookback } }).then((r) => r.data) })
+  const { data: cl, isLoading: clLoad } = useQuery({ queryKey: ['clusters', lookback], queryFn: () => api.get('/deals/conviction-clusters', { params: { lookback_days: lookback, min_sessions: 3, min_institutions: 2 } }).then((r) => r.data) })
+  const maxNet = useMemo(() => Math.max(1, ...((lb || []).map((p: any) => Math.abs(p.net_notional_cr)))), [lb])
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Window</span>
+        <Select value={String(lookback)} onChange={(v) => setLookback(Number(v))} options={[30, 60, 90, 180, 365].map((d) => ({ value: String(d), label: `${d} days` }))} />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 16 }} className="max-[1100px]:!grid-cols-1">
+        <Panel title="Smart-Money Leaderboard" icon={<Users size={15} />}>
+          {lbLoad ? <Spinner /> : (
+            <TableWrap maxH={560}>
+              <thead><tr><th style={TH}>Player</th><th style={{ ...TH, textAlign: 'right' }}>Syms</th><th style={{ ...TH, textAlign: 'right' }}>Net</th><th style={{ ...TH, textAlign: 'right' }}>Buy ₹Cr</th><th style={{ ...TH, textAlign: 'right' }}>Net ₹Cr</th><th style={TH}>Bias</th></tr></thead>
+              <tbody>{(lb || []).map((p: any, i: number) => {
+                const pos = p.net_notional_cr >= 0; const w = Math.min(100, Math.abs(p.net_notional_cr) / maxNet * 100)
+                return (
+                  <tr key={i} style={rowStyle(i)}>
+                    <td style={TD}><div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{p.display_name}</div><Chip category={p.category} /></td>
+                    <td style={{ ...TD, ...mono, textAlign: 'right' }}>{p.symbols_touched}</td>
+                    <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, color: pos ? '#00c855' : '#f02244' }}>{pos ? '+' : ''}{p.net_count}</td>
+                    <td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtCr(p.buy_notional_cr)}</td>
+                    <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, color: pos ? '#00c855' : '#f02244' }}>{fmtCr(p.net_notional_cr)}</td>
+                    <td style={TD}><div style={{ height: 6, borderRadius: 99, width: 84, background: 'var(--bg-base)' }}><div style={{ height: '100%', borderRadius: 99, width: `${w}%`, background: pos ? '#00c855' : '#f02244' }} /></div></td>
+                  </tr>
+                )
+              })}</tbody>
+            </TableWrap>
+          )}
+          {!lbLoad && !lb?.length && <div style={{ padding: 28, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}>No matched players in window.</div>}
+        </Panel>
+        <Panel title="Conviction Clusters" icon={<Activity size={15} />}>
+          {clLoad ? <Spinner /> : !cl?.clusters?.length ? (
+            <div style={{ padding: 28, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}>No multi-institution clusters — try a longer window.</div>
+          ) : (
+            <TableWrap maxH={560}>
+              <thead><tr><th style={TH}>Symbol</th><th style={{ ...TH, textAlign: 'right' }}>Insts</th><th style={{ ...TH, textAlign: 'right' }}>Sessions</th><th style={TH}>Flags</th></tr></thead>
+              <tbody>{cl.clusters.map((c: any, i: number) => (
+                <tr key={i} style={rowStyle(i)}><td style={TD}><SymBtn sym={c.symbol} onPick={onPick} /></td>
+                  <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, fontSize: 14, color: 'var(--accent)' }}>{c.institution_count}</td>
+                  <td style={{ ...TD, ...mono, textAlign: 'right' }}>{c.total_sessions}</td>
+                  <td style={TD}>{c.promoter_co_buy && <Tag text="+ Promoter" color="#00c855" />}</td></tr>
+              ))}</tbody>
+            </TableWrap>
+          )}
+        </Panel>
       </div>
     </div>
   )
 }
 
-// ── KPI Strip ──────────────────────────────────────────────────────────────────
-function KpiStrip({ summary }: { summary: any }) {
-  const items = [
-    { label: 'BULK DEALS',    value: (summary.bulk_count  ?? 0).toLocaleString('en-IN'), color: 'var(--accent)'  },
-    { label: 'BLOCK DEALS',   value: (summary.block_count ?? 0).toLocaleString('en-IN'), color: 'var(--purple)'  },
-    { label: 'SHORT SELLING', value: (summary.short_selling_count ?? 0).toLocaleString('en-IN'), color: 'var(--yellow)' },
-    { label: 'SMART MONEY',   value: (summary.smart_money_count ?? 0).toLocaleString('en-IN'), color: 'var(--green)'   },
-    { label: 'SM BUYS',       value: (summary.smart_money_buys  ?? 0).toLocaleString('en-IN'), color: 'var(--green)'   },
-    { label: 'SM SELLS',      value: (summary.smart_money_sells ?? 0).toLocaleString('en-IN'), color: 'var(--red)'     },
-  ]
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 3 — Insider & SAST
+// ════════════════════════════════════════════════════════════════════════════
+function InsiderTab({ onPick }: { onPick: (s: string) => void }) {
+  const { data, isLoading } = useQuery({ queryKey: ['insider'], queryFn: () => api.get('/deals/insider', { params: { lookback_days: 120 } }).then((r) => r.data) })
+  if (isLoading) return <Spinner />
+  if (!data?.has_data) return (
+    <Empty icon={<ShieldAlert size={24} />} title="No insider / SAST disclosures yet"
+      sub="The insider table is schema-ready but empty. It fills once the screener-backed scraper runs (NSE PIT returns 0 / SAST 404s, so screener.in is the source). Run `python main.py screener-test`, then a fetch." />
+  )
   return (
-    <div className="grid grid-cols-6 border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--bg-card)]">
-      {items.map((k, i) => (
-        <div key={k.label}
-          className={`px-5 py-3.5 flex flex-col justify-center ${i > 0 ? 'border-l border-[var(--border)]' : ''}`}>
-          <p className="text-[9px] font-bold tracking-widest uppercase text-[var(--text-muted)]">{k.label}</p>
-          <p className="text-[22px] font-bold mono mt-1 leading-none" style={{ color: k.color }}>{k.value}</p>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="max-[1000px]:!grid-cols-1">
+      <Panel title="Insider / Promoter Buys" icon={<TrendingUp size={15} color="#00c855" />}>
+        <TableWrap><thead><tr><th style={TH}>Date</th><th style={TH}>Symbol</th><th style={TH}>Insider</th><th style={TH}>Type</th><th style={{ ...TH, textAlign: 'right' }}>₹Cr</th></tr></thead>
+          <tbody>{data.buys.map((r: any, i: number) => (
+            <tr key={i} style={rowStyle(i)}><td style={{ ...TD, ...mono }}>{r.deal_date}</td><td style={TD}><SymBtn sym={r.symbol} onPick={onPick} /></td>
+              <td style={{ ...TD, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.client}</td><td style={{ ...TD, color: 'var(--text-muted)' }}>{r.insider_type}</td>
+              <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, color: '#f0b800' }}>{fmtCr(r.value_cr)}</td></tr>
+          ))}{!data.buys.length && <tr><td colSpan={5} style={{ padding: 24, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}>No insider buys.</td></tr>}</tbody>
+        </TableWrap>
+      </Panel>
+      <Panel title="SAST / Pledge" icon={<AlertTriangle size={15} color="#e09010" />}>
+        <TableWrap><thead><tr><th style={TH}>Date</th><th style={TH}>Symbol</th><th style={TH}>Entity</th><th style={TH}>Action</th></tr></thead>
+          <tbody>{data.sast.map((r: any, i: number) => (
+            <tr key={i} style={rowStyle(i, r.deal_type === 'P' ? 'rgba(224,144,16,0.07)' : undefined)}><td style={{ ...TD, ...mono }}>{r.deal_date}</td><td style={TD}><SymBtn sym={r.symbol} onPick={onPick} /></td>
+              <td style={{ ...TD, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.client}</td>
+              <td style={TD}><Tag text={r.remark || r.deal_type} color={dirColor(r.deal_type)} /></td></tr>
+          ))}{!data.sast.length && <tr><td colSpan={4} style={{ padding: 24, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}>No SAST/pledge events.</td></tr>}</tbody>
+        </TableWrap>
+      </Panel>
+    </div>
+  )
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 4 — Unusual
+// ════════════════════════════════════════════════════════════════════════════
+function UnusualTab({ onPick }: { onPick: (s: string) => void }) {
+  const { data, isLoading } = useQuery({ queryKey: ['unusual'], queryFn: () => api.get('/deals/unusual', { params: { multiplier: 3 } }).then((r) => r.data) })
+  if (isLoading) return <Spinner />
+  if (!data?.length) return <Empty icon={<Activity size={24} />} title="No unusual-activity spikes" sub="No symbol's latest-session deal count exceeded 3× its historical average (needs ≥10 days of history)." />
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }} className="max-[1100px]:!grid-cols-3 max-[800px]:!grid-cols-2">
+      {data.map((u: any, i: number) => (
+        <div key={i} style={{ ...PANEL, padding: 16, borderTop: '2px solid #f0b800' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}><SymBtn sym={u.symbol} onPick={onPick} /><Tag text={`${Number(u.ratio).toFixed(1)}× avg`} color="#f0b800" /></div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 10 }}><span style={{ ...mono, fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>{u.today_count}</span><span style={{ fontSize: 11, color: 'var(--text-muted)' }}>vs {Number(u.hist_mean).toFixed(1)} avg</span></div>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><Tag text={`${u.buy_count} buy`} color="#00c855" /><Tag text={`${u.sell_count} sell`} color="#f02244" /></div>
+          <div style={{ fontSize: 10.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={u.entities}>{u.entities}</div>
         </div>
       ))}
     </div>
   )
 }
 
-// ── Signal badge ───────────────────────────────────────────────────────────────
-function SignalBadge({ signal }: { signal: string }) {
-  const cfg: Record<string, { v: 'green'|'red'|'yellow'|'blue'; icon: any }> = {
-    'Strong Accumulation': { v: 'green',  icon: <TrendingUp  size={11}/> },
-    'Accumulation':        { v: 'green',  icon: <TrendingUp  size={11}/> },
-    'Strong Distribution': { v: 'red',    icon: <TrendingDown size={11}/> },
-    'Distribution':        { v: 'red',    icon: <TrendingDown size={11}/> },
-    'Mixed Activity':      { v: 'yellow', icon: <Activity    size={11}/> },
-  }
-  const c = cfg[signal] ?? { v: 'blue' as const, icon: null }
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 5 — Squeeze
+// ════════════════════════════════════════════════════════════════════════════
+function SqueezeTab({ onPick }: { onPick: (s: string) => void }) {
+  const [showReg, setShowReg] = useState(false)
+  const { data, isLoading } = useQuery({ queryKey: ['squeeze'], queryFn: () => api.get('/deals/short-squeeze').then((r) => r.data) })
+  const { data: reg } = useQuery({ queryKey: ['shortreg'], enabled: showReg, queryFn: () => api.get('/deals/short-selling', { params: { limit: 200 } }).then((r) => r.data) })
   return (
-    <Badge variant={c.v}>
-      <span className="flex items-center gap-1.5 text-[11px] py-0.5">{c.icon}{signal}</span>
-    </Badge>
-  )
-}
-
-// ── BuySell badge ──────────────────────────────────────────────────────────────
-function BuySellBadge({ dealType, size = 'md' }: { dealType: string; size?: 'sm'|'md'|'lg' }) {
-  const isBuy = String(dealType ?? '').toUpperCase().startsWith('B')
-  const sizes = { sm: 'px-2 py-0.5 text-[10px]', md: 'px-3 py-1 text-[11px]', lg: 'px-4 py-1.5 text-[12px]' }
-  return (
-    <span className={`inline-flex items-center justify-center font-bold mono rounded-md min-w-[52px] ${sizes[size]} ${
-      isBuy
-        ? 'bg-[rgba(16,217,136,0.15)] text-[var(--green)] border border-[rgba(16,217,136,0.3)]'
-        : 'bg-[rgba(239,68,68,0.15)] text-[var(--red)] border border-[rgba(239,68,68,0.3)]'
-    }`}>
-      {isBuy ? '▲ BUY' : '▼ SELL'}
-    </span>
-  )
-}
-
-// ── Overview tab ───────────────────────────────────────────────────────────────
-function OverviewTab({ summary }: { summary: any }) {
-  const topBuyers  = summary.top_buyers   ?? []
-  const smartMoney = summary.smart_money  ?? []
-  const timeline   = summary.timeline     ?? []
-
-  // Institution leaderboard — aggregate smart money deals by client
-  const institutionMap: Record<string, { buys: number; sells: number; value: number }> = {}
-  smartMoney.forEach((d: any) => {
-    const key = String(d.client_name ?? '').trim().toUpperCase().slice(0, 40) || 'UNKNOWN'
-    if (!institutionMap[key]) institutionMap[key] = { buys: 0, sells: 0, value: 0 }
-    const isBuy = String(d.deal_type ?? '').toUpperCase().startsWith('B')
-    if (isBuy) institutionMap[key].buys += 1
-    else       institutionMap[key].sells += 1
-    institutionMap[key].value += Number(d.deal_value ?? 0)
-  })
-  const institutions = Object.entries(institutionMap)
-    .map(([name, v]) => ({ name, ...v, net: v.buys - v.sells }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 12)
-
-  // Sector flow from smart money
-  const sectorFlow: Record<string, { buy: number; sell: number }> = {}
-  smartMoney.forEach((d: any) => {
-    const sec = String(d.company ?? 'Other').slice(0, 20)
-    if (!sectorFlow[sec]) sectorFlow[sec] = { buy: 0, sell: 0 }
-    if (String(d.deal_type ?? '').toUpperCase().startsWith('B'))
-      sectorFlow[sec].buy  += Number(d.deal_value ?? 0)
-    else
-      sectorFlow[sec].sell += Number(d.deal_value ?? 0)
-  })
-
-  // High-conviction stocks: top_buyers sorted by value
-  const highConviction = [...topBuyers]
-    .sort((a: any, b: any) => b.deal_value - a.deal_value)
-    .slice(0, 8)
-
-  return (
-    <div className="space-y-5">
-      {/* Row 1: 3 charts */}
-      <div className="grid grid-cols-3 gap-4">
-        {/* Top stocks by deal value */}
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border)]">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Top Stocks by Deal Value</p>
-            <p className="text-[9px] text-[var(--text-muted)] mt-0.5">Cumulative bulk + block deals (₹ Cr)</p>
-          </div>
-          <PlotlyChart height={260}
-            data={[{
-              y: topBuyers.slice(0, 10).map((b: any) => b.symbol),
-              x: topBuyers.slice(0, 10).map((b: any) => b.deal_value / 1e7),
-              type: 'bar', orientation: 'h',
-              marker: { color: topBuyers.slice(0, 10).map((_: any, i: number) => `rgba(79,126,248,${1 - i * 0.07})`) },
-              hovertemplate: '<b>%{y}</b><br>₹%{x:.1f} Cr<extra></extra>',
-            }]}
-            layout={{ margin: { l: 90, r: 55, t: 8, b: 35 }, xaxis: { tickprefix: '₹', ticksuffix: ' Cr', tickfont: { size: 9 } }, yaxis: { tickfont: { size: 10 } } }}
-          />
-        </div>
-
-        {/* Daily deal timeline */}
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border)]">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Daily Deal Volume (30d)</p>
-            <p className="text-[9px] text-[var(--text-muted)] mt-0.5">Number of bulk + block deals per day</p>
-          </div>
-          <PlotlyChart height={260}
-            data={[{
-              x: timeline.map((t: any) => t.date),
-              y: timeline.map((t: any) => t.count),
-              type: 'scatter', mode: 'lines+markers',
-              fill: 'tozeroy',
-              line: { color: '#a78bfa', width: 2 },
-              marker: { size: 4, color: '#a78bfa' },
-              fillcolor: 'rgba(167,139,250,0.08)',
-              hovertemplate: '%{x}<br><b>%{y} deals</b><extra></extra>',
-            }]}
-            layout={{ margin: { l: 45, r: 15, t: 8, b: 35 }, xaxis: { tickfont: { size: 9 } }, yaxis: { tickfont: { size: 9 } } }}
-          />
-        </div>
-
-        {/* Smart money flow donut */}
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border)]">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Smart Money Flow</p>
-            <p className="text-[9px] text-[var(--text-muted)] mt-0.5">Buy vs Sell split among institutional participants</p>
-          </div>
-          <PlotlyChart height={260}
-            data={[{
-              labels: ['Smart Buys', 'Smart Sells'],
-              values: [summary.smart_money_buys ?? 0, summary.smart_money_sells ?? 0],
-              type: 'pie', hole: 0.6,
-              marker: { colors: ['#10d988', '#ef4444'] },
-              textinfo: 'label+percent',
-              textfont: { size: 11 },
-              hovertemplate: '%{label}: %{value} deals (%{percent})<extra></extra>',
-            }]}
-            layout={{ margin: { l: 15, r: 15, t: 15, b: 15 }, showlegend: false }}
-          />
-        </div>
-      </div>
-
-      {/* Row 2: Institution Leaderboard + High-Conviction Stocks */}
-      <div className="grid grid-cols-[1fr_400px] gap-4">
-        {/* Institution Leaderboard */}
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Institution Activity Leaderboard</p>
-              <p className="text-[9px] text-[var(--text-muted)] mt-0.5">Smart money participants ranked by total deal value</p>
-            </div>
-            <span className="text-[9px] bg-[rgba(16,217,136,0.1)] text-[var(--green)] border border-[rgba(16,217,136,0.2)] px-2 py-1 rounded-full font-semibold">
-              {institutions.length} entities
-            </span>
-          </div>
-          <div className="overflow-auto" style={{ maxHeight: 320 }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  {['#', 'Institution', 'Buys', 'Sells', 'Net', 'Total Value (₹ Cr)', 'Bias'].map(h => (
-                    <th key={h} className="text-[10px]">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {institutions.map((inst, i) => {
-                  const total = inst.buys + inst.sells || 1
-                  const buyRatio = inst.buys / total
-                  return (
-                    <tr key={inst.name}>
-                      <td className="text-[var(--text-muted)] mono text-[11px] w-8">{i + 1}</td>
-                      <td className="font-semibold text-[var(--text-primary)] text-[11px] max-w-[220px] truncate" title={inst.name}>{inst.name}</td>
-                      <td className="mono text-[var(--green)] font-bold text-[12px]">{inst.buys}</td>
-                      <td className="mono text-[var(--red)] font-bold text-[12px]">{inst.sells}</td>
-                      <td className={`mono font-bold text-[12px] ${inst.net >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
-                        {inst.net >= 0 ? '+' : ''}{inst.net}
-                      </td>
-                      <td className="mono text-[var(--yellow)] font-semibold text-[12px] text-right">
-                        ₹{(inst.value / 1e7).toFixed(1)}
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 w-24 bg-[var(--bg-elevated)] rounded-full overflow-hidden">
-                            <div className="h-full rounded-full" style={{
-                              width: `${buyRatio * 100}%`,
-                              background: buyRatio > 0.6 ? 'var(--green)' : buyRatio < 0.4 ? 'var(--red)' : 'var(--yellow)',
-                            }}/>
-                          </div>
-                          <span className="text-[9px] mono text-[var(--text-muted)]">{(buyRatio * 100).toFixed(0)}% B</span>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* High Conviction Stocks */}
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-[var(--border)]">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">High Conviction Targets</p>
-            <p className="text-[9px] text-[var(--text-muted)] mt-0.5">Stocks with largest institutional deal volumes</p>
-          </div>
-          <div className="flex-1 overflow-auto p-3 space-y-2">
-            {highConviction.map((stock: any, i: number) => {
-              const val = (stock.deal_value ?? 0) / 1e7
-              const maxVal = (highConviction[0]?.deal_value ?? 1) / 1e7
-              return (
-                <div key={stock.symbol} className="flex items-center gap-3 p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)]">
-                  <span className="text-[10px] text-[var(--text-muted)] mono w-4 flex-shrink-0">{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[13px] font-bold text-[var(--accent)]">{stock.symbol}</span>
-                      <span className="text-[12px] font-bold mono text-[var(--yellow)]">₹{val.toFixed(1)} Cr</span>
-                    </div>
-                    <div className="h-1.5 bg-[var(--bg-card)] rounded-full overflow-hidden">
-                      <div className="h-full rounded-full" style={{
-                        width: `${(val / maxVal) * 100}%`,
-                        background: 'linear-gradient(90deg, var(--accent), var(--purple))',
-                      }}/>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Row 3: Smart Money Activity Table */}
-      <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--border)] flex items-center gap-3">
-          <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Smart Money Transactions</p>
-          <span className="text-[9px] bg-[rgba(16,217,136,0.1)] text-[var(--green)] border border-[rgba(16,217,136,0.2)] px-2 py-1 rounded-full font-semibold">
-            {smartMoney.length} deals
-          </span>
-        </div>
-        <div className="overflow-auto" style={{ maxHeight: 360 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                {['Date', 'Symbol', 'Company', 'Client / Institution', 'Action', 'Qty', 'Price (₹)', 'Value (₹ Cr)'].map(h => (
-                  <th key={h} className="text-[11px] py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {smartMoney.slice(0, 40).map((d: any, i: number) => (
-                <tr key={i} className="h-11">
-                  <td className="text-[var(--text-muted)] mono text-[11px]">{String(d.date ?? '').slice(0, 10)}</td>
-                  <td className="font-bold text-[var(--accent)] text-[12px]">{d.symbol}</td>
-                  <td className="text-[var(--text-secondary)] text-[11px] max-w-[150px] truncate">{d.company}</td>
-                  <td className="text-[var(--text-secondary)] text-[11px] max-w-[180px] truncate font-semibold" title={d.client_name}>{d.client_name}</td>
-                  <td><BuySellBadge dealType={d.deal_type} size="md"/></td>
-                  <td className="mono text-right text-[11px]">{Number(d.qty ?? 0).toLocaleString('en-IN')}</td>
-                  <td className="mono text-right text-[11px]">₹{Number(d.price ?? 0).toFixed(2)}</td>
-                  <td className="mono font-bold text-right text-[13px] text-[var(--yellow)]">
-                    ₹{(Number(d.deal_value ?? 0) / 1e7).toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Signals tab ────────────────────────────────────────────────────────────────
-function SignalsTab() {
-  const { data: signals, isLoading } = useQuery({
-    queryKey: ['deals-signals'],
-    queryFn: () => api.get('/deals/signals').then(r => r.data),
-    retry: false, staleTime: 10 * 60 * 1000, gcTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
-  })
-
-  if (isLoading && !signals) return <div className="flex justify-center py-20"><Spinner size={28}/></div>
-  if (!signals?.length) return (
-    <div className="flex flex-col items-center justify-center py-24 text-center">
-      <AlertTriangle size={28} className="text-[var(--text-muted)] mb-3"/>
-      <p className="text-[var(--text-secondary)] font-medium">No smart money signals found</p>
-      <p className="text-[11px] text-[var(--text-muted)] mt-1">Smart money clients may not match detection keywords</p>
-    </div>
-  )
-
-  const accum = signals.filter((s: any) => s.signal.includes('Accumulation'))
-  const dist  = signals.filter((s: any) => s.signal.includes('Distribution'))
-  const mixed = signals.filter((s: any) => s.signal === 'Mixed Activity')
-
-  return (
-    <div className="space-y-4">
-      {/* Signal summary */}
-      <div className="grid grid-cols-4 border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--bg-card)]">
-        {[
-          { label: 'ACCUMULATING',  value: accum.length,    color: 'var(--green)'   },
-          { label: 'DISTRIBUTING',  value: dist.length,     color: 'var(--red)'     },
-          { label: 'MIXED',         value: mixed.length,    color: 'var(--yellow)'  },
-          { label: 'TOTAL SIGNALS', value: signals.length,  color: 'var(--accent)'  },
-        ].map((k, i) => (
-          <div key={k.label} className={`px-5 py-4 ${i > 0 ? 'border-l border-[var(--border)]' : ''}`}>
-            <p className="text-[9px] font-bold tracking-widest uppercase text-[var(--text-muted)]">{k.label}</p>
-            <p className="text-[26px] font-bold mono mt-1 leading-none" style={{ color: k.color }}>{k.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Signals table — no pagination needed, max 50 rows */}
-      <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-        <div className="overflow-auto" style={{ maxHeight: '65vh' }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                {['#', 'Symbol', 'Signal', 'Confidence', 'SM Buys', 'SM Sells', 'Net Qty', 'Total Deals', 'Value (₹ Cr)'].map(h => (
-                  <th key={h} className="text-[11px] py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {signals.map((s: any, i: number) => (
-                <tr key={s.symbol} className="h-12">
-                  <td className="text-[var(--text-muted)] mono text-[11px] w-8">{i + 1}</td>
-                  <td className="font-bold text-[var(--accent)] text-[13px]">{s.symbol}</td>
-                  <td><SignalBadge signal={s.signal}/></td>
-                  <td>
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-2 w-24 bg-[var(--bg-elevated)] rounded-full overflow-hidden">
-                        <div className="h-full rounded-full" style={{
-                          width: `${s.confidence * 100}%`,
-                          background: s.signal.includes('Accum') ? 'var(--green)' : s.signal.includes('Dist') ? 'var(--red)' : 'var(--yellow)',
-                        }}/>
-                      </div>
-                      <span className="mono text-[11px] text-[var(--text-secondary)] font-semibold">{(s.confidence * 100).toFixed(0)}%</span>
-                    </div>
-                  </td>
-                  <td className="mono text-[var(--green)] font-bold text-[13px]">{s.smart_money_buys}</td>
-                  <td className="mono text-[var(--red)] font-bold text-[13px]">{s.smart_money_sells}</td>
-                  <td className={`mono font-bold text-[13px] ${s.net_qty >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
-                    {s.net_qty >= 0 ? '+' : ''}{s.net_qty?.toLocaleString('en-IN')}
-                  </td>
-                  <td className="mono text-[var(--text-secondary)] text-[12px]">{s.deal_count}</td>
-                  <td className="mono text-[var(--yellow)] font-bold text-right text-[13px]">₹{s.total_value_cr?.toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Explorer tab ───────────────────────────────────────────────────────────────
-function ExplorerTab({ summary }: { summary: any }) {
-  const [search,    setSearch]    = useState('')
-  const [srcFilter, setSrcFilter] = useState<'all'|'Bulk'|'Block'>('all')
-  const [dirFilter, setDirFilter] = useState<'all'|'B'|'S'>('all')
-  const [smOnly,    setSmOnly]    = useState(false)
-  const [page,      setPage]      = useState(0)
-  const PAGE_SIZE = 30
-
-  const recent = summary.recent_deals ?? []
-
-  const filtered = useMemo(() => {
-    setPage(0)
-    return recent.filter((d: any) => {
-      if (search && !String(d.symbol ?? '').toLowerCase().includes(search.toLowerCase())
-                 && !String(d.client_name ?? '').toLowerCase().includes(search.toLowerCase())) return false
-      if (srcFilter !== 'all' && d._src !== srcFilter) return false
-      if (dirFilter !== 'all' && !String(d.deal_type ?? '').toUpperCase().startsWith(dirFilter)) return false
-      if (smOnly && !d.is_smart_money) return false
-      return true
-    })
-  }, [recent, search, srcFilter, dirFilter, smOnly])
-
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-
-  return (
-    <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex items-center gap-3 flex-wrap p-4 border border-[var(--border)] rounded-xl bg-[var(--bg-card)]">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[200px] max-w-[320px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/>
-          <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Symbol or client…"
-            className="w-full pl-9 pr-3 h-10 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-lg text-[12px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
-          />
-        </div>
-
-        {/* Source filter */}
-        <div className="flex items-center h-10 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-lg overflow-hidden">
-          {(['all','Bulk','Block'] as const).map(v => (
-            <button key={v} onClick={() => setSrcFilter(v)}
-              className={`px-4 h-full text-[11px] font-semibold transition-all cursor-pointer ${
-                srcFilter === v ? 'bg-[var(--accent-dim)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}>
-              {v === 'all' ? 'All' : v}
-            </button>
-          ))}
-        </div>
-
-        {/* Buy / Sell filter — big and prominent */}
-        <div className="flex items-center gap-2">
-          {([['all','All Directions'], ['B','▲ BUY'], ['S','▼ SELL']] as const).map(([v, label]) => (
-            <button key={v} onClick={() => setDirFilter(v)}
-              className={`px-5 h-10 rounded-lg text-[12px] font-bold border transition-all cursor-pointer ${
-                dirFilter === v
-                  ? v === 'B' ? 'bg-[rgba(16,217,136,0.15)] border-[rgba(16,217,136,0.4)] text-[var(--green)]'
-                    : v === 'S' ? 'bg-[rgba(239,68,68,0.15)] border-[rgba(239,68,68,0.4)] text-[var(--red)]'
-                    : 'bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)]'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Smart money toggle */}
-        <button onClick={() => setSmOnly(v => !v)}
-          className={`flex items-center gap-2 h-10 px-4 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-            smOnly
-              ? 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.3)] text-[var(--yellow)]'
-              : 'bg-[var(--bg-elevated)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-          }`}>
-          ★ Smart Money Only
-        </button>
-
-        <span className="text-[11px] text-[var(--text-muted)] ml-auto mono font-semibold">
-          {filtered.length.toLocaleString('en-IN')} deals
-        </span>
-      </div>
-
-      {/* Table */}
-      <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-        <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 420px)', minHeight: 300 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                {['Date','Symbol','Source','Action','Company','Client / Entity','Qty','Price (₹)','Value (₹ Cr)','Smart $'].map(h => (
-                  <th key={h} className="text-[11px] py-3.5">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.map((d: any, i: number) => (
-                <tr key={i} className="h-12">
-                  <td className="text-[var(--text-muted)] mono text-[11px]">{String(d.date ?? '').slice(0, 10)}</td>
-                  <td className="font-bold text-[var(--accent)] text-[13px]">{d.symbol}</td>
-                  <td>
-                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
-                      d._src === 'Bulk'
-                        ? 'bg-[var(--accent-dim)] text-[var(--accent)] border-[rgba(79,126,248,0.3)]'
-                        : 'bg-[var(--purple-dim)] text-[var(--purple)] border-[rgba(167,139,250,0.3)]'
-                    }`}>{d._src}</span>
-                  </td>
-                  <td><BuySellBadge dealType={d.deal_type} size="md"/></td>
-                  <td className="text-[var(--text-secondary)] text-[11px] max-w-[140px] truncate">{d.company}</td>
-                  <td className="text-[var(--text-primary)] text-[11px] max-w-[180px] truncate font-medium" title={d.client_name}>{d.client_name}</td>
-                  <td className="mono text-right text-[12px]">{Number(d.qty ?? 0).toLocaleString('en-IN')}</td>
-                  <td className="mono text-right text-[12px]">₹{Number(d.price ?? 0).toFixed(2)}</td>
-                  <td className="mono font-bold text-right text-[13px] text-[var(--yellow)]">₹{(Number(d.deal_value ?? 0) / 1e7).toFixed(2)}</td>
-                  <td className="text-center">
-                    {d.is_smart_money
-                      ? <span className="text-[10px] bg-[rgba(245,158,11,0.12)] text-[var(--yellow)] border border-[rgba(245,158,11,0.25)] px-2 py-0.5 rounded-full font-bold">★ SM</span>
-                      : <span className="text-[var(--text-muted)] text-[12px]">—</span>}
-                  </td>
-                </tr>
-              ))}
-              {paginated.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="text-center py-16 text-[var(--text-muted)] text-[12px]">
-                    No deals match the current filters
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <Pagination page={page} total={filtered.length} pageSize={PAGE_SIZE} onChange={setPage}/>
-      </div>
-    </div>
-  )
-}
-
-// ── Short Selling tab ──────────────────────────────────────────────────────────
-function ShortSellingTab() {
-  const [search, setSearch] = useState('')
-  const [page,   setPage]   = useState(0)
-  const PAGE_SIZE = 30
-
-  const { data: shorts, isLoading } = useQuery({
-    queryKey: ['deals-short'],
-    queryFn:  () => api.get('/deals/short-selling?limit=500').then(r => r.data),
-    retry: false, staleTime: 10 * 60 * 1000, gcTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
-  })
-
-  const filtered = useMemo(() => {
-    setPage(0)
-    if (!shorts) return []
-    const q = search.toLowerCase()
-    return q
-      ? shorts.filter((d: any) =>
-          String(d.symbol ?? '').toLowerCase().includes(q) ||
-          String(d.company ?? '').toLowerCase().includes(q))
-      : shorts
-  }, [shorts, search])
-
-  const top10 = useMemo(() => {
-    if (!shorts) return []
-    return [...shorts].sort((a: any, b: any) => b.quantity - a.quantity).slice(0, 10)
-  }, [shorts])
-
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-
-  if (isLoading && !shorts) return <div className="flex justify-center py-20"><Spinner size={28}/></div>
-
-  return (
-    <div className="space-y-4">
-      {/* Chart */}
-      {top10.length > 0 && (
-        <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border)]">
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Top Short Positions by Qty</p>
-          </div>
-          <PlotlyChart height={220}
-            data={[{
-              y: top10.map((d: any) => d.symbol),
-              x: top10.map((d: any) => d.quantity),
-              type: 'bar', orientation: 'h',
-              marker: { color: 'rgba(239,68,68,0.75)', line: { color: '#ef4444', width: 1 } },
-              hovertemplate: '<b>%{y}</b><br>Qty: %{x:,}<extra></extra>',
-            }]}
-            layout={{ margin: { l: 90, r: 50, t: 8, b: 35 }, xaxis: { tickfont: { size: 9 } }, yaxis: { tickfont: { size: 11 } } }}
-          />
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Panel title="Short-Squeeze Watch" icon={<Flame size={15} color="#f02244" />}>
+        {isLoading ? <Spinner /> : !data?.length ? <div style={{ padding: 28, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}>No squeeze candidates.</div> : (
+          <TableWrap maxH={520}><thead><tr><th style={TH}>Symbol</th><th style={{ ...TH, textAlign: 'right' }}>Sell Qty</th><th style={{ ...TH, textAlign: 'right' }}>Buy Qty</th><th style={{ ...TH, textAlign: 'right' }}>Short Ratio</th><th style={TH}>Price</th><th style={TH}>Flag</th></tr></thead>
+            <tbody>{data.map((s: any, i: number) => (
+              <tr key={i} style={rowStyle(i, s.squeeze_flag ? 'rgba(240,34,68,0.07)' : undefined)}><td style={TD}><SymBtn sym={s.symbol} onPick={onPick} /></td>
+                <td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtNum(s.sell_qty)}</td><td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtNum(s.buy_qty)}</td>
+                <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, fontSize: 13.5, color: '#f02244' }}>{Number(s.short_ratio).toFixed(1)}×</td>
+                <td style={TD}>{s.price_direction === 'UP' ? <span style={{ color: '#00c855' }}>▲ up</span> : s.price_direction === 'DOWN' ? <span style={{ color: '#f02244' }}>▼ down</span> : '—'}</td>
+                <td style={TD}>{s.squeeze_flag && <Tag text="Squeeze" color="#f02244" />}</td></tr>
+            ))}</tbody>
+          </TableWrap>
+        )}
+      </Panel>
+      <button onClick={() => setShowReg((v) => !v)} style={{ ...btn(showReg), alignSelf: 'flex-start' }}>{showReg ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Raw short-selling register</button>
+      {showReg && reg && (
+        <Panel><TableWrap maxH={400}><thead><tr><th style={TH}>Date</th><th style={TH}>Symbol</th><th style={TH}>Company</th><th style={{ ...TH, textAlign: 'right' }}>Qty Shorted</th></tr></thead>
+          <tbody>{reg.map((r: any, i: number) => (<tr key={i} style={rowStyle(i)}><td style={{ ...TD, ...mono }}>{r.deal_date}</td><td style={TD}><SymBtn sym={r.symbol} onPick={onPick} /></td>
+            <td style={{ ...TD, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.company}</td><td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtNum(r.quantity)}</td></tr>))}</tbody>
+        </TableWrap></Panel>
       )}
+    </div>
+  )
+}
 
-      {/* Filter + table */}
-      <div className="border border-[var(--border)] rounded-xl bg-[var(--bg-card)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">Short Selling Register</p>
-            <p className="text-[9px] text-[var(--text-muted)] mt-0.5">{filtered.length.toLocaleString('en-IN')} records</p>
-          </div>
-          <div className="relative">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/>
-            <input value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="Search symbol or company…"
-              className="pl-9 pr-3 h-9 w-52 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-lg text-[11px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
-            />
-          </div>
+// ════════════════════════════════════════════════════════════════════════════
+// TAB 6 — Explorer
+// ════════════════════════════════════════════════════════════════════════════
+function ExplorerTab({ onPick }: { onPick: (s: string) => void }) {
+  const [q, setQ] = useState(''); const [src, setSrc] = useState('all'); const [dir, setDir] = useState('all'); const [page, setPage] = useState(0)
+  const PER = 40
+  const { data, isLoading } = useQuery({ queryKey: ['recent'], queryFn: () => api.get('/deals/recent', { params: { lookback_days: 60, limit: 2500 } }).then((r) => r.data) })
+  const filtered = useMemo(() => {
+    const ql = q.toLowerCase()
+    return (data || []).filter((d: any) => (src === 'all' || d.source === src) && (dir === 'all' || d.deal_type === dir) &&
+      (!ql || d.symbol?.toLowerCase().includes(ql) || d.client?.toLowerCase().includes(ql) || d.company?.toLowerCase().includes(ql)))
+  }, [data, q, src, dir])
+  const pages = Math.max(1, Math.ceil(filtered.length / PER)); const slice = filtered.slice(page * PER, page * PER + PER)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ ...PANEL, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+          <Search size={14} style={{ position: 'absolute', left: 11, top: 9, color: 'var(--text-muted)' }} />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="Search symbol, client or company…"
+            style={{ width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '7px 12px 7px 32px', color: 'var(--text-primary)', fontSize: 12.5, outline: 'none' }} />
         </div>
-        <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 500px)', minHeight: 260 }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                {['Date', 'Symbol', 'Company', 'Qty Shorted', 'Exchange'].map(h => (
-                  <th key={h} className="text-[11px] py-3.5">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.map((d: any, i: number) => (
-                <tr key={i} className="h-12">
-                  <td className="text-[var(--text-muted)] mono text-[11px]">{String(d.deal_date ?? '').slice(0, 10)}</td>
-                  <td className="font-bold text-[var(--red)] text-[13px]">{d.symbol}</td>
-                  <td className="text-[var(--text-secondary)] text-[11px] max-w-[220px] truncate">{d.company}</td>
-                  <td className="mono text-right font-bold text-[var(--red)] text-[13px]">{Number(d.quantity ?? 0).toLocaleString('en-IN')}</td>
-                  <td className="text-[var(--text-muted)] text-[11px]">{d.exchange}</td>
-                </tr>
-              ))}
-              {paginated.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="text-center py-16 text-[var(--text-muted)] text-[12px]">
-                    No records match your search
-                  </td>
-                </tr>
+        {['all', 'bulk', 'block', 'insider'].map((s) => <button key={s} onClick={() => { setSrc(s); setPage(0) }} style={btn(src === s)}>{s}</button>)}
+        <div style={{ width: 1, height: 24, background: 'var(--border-mid)' }} />
+        <button onClick={() => { setDir('all'); setPage(0) }} style={btn(dir === 'all')}>All</button>
+        <button onClick={() => { setDir('B'); setPage(0) }} style={btn(dir === 'B', '#00c855')}>Buy</button>
+        <button onClick={() => { setDir('S'); setPage(0) }} style={btn(dir === 'S', '#f02244')}>Sell</button>
+      </div>
+      {isLoading ? <Spinner /> : (
+        <Panel title={`Recent Deals · ${filtered.length}`} right={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button disabled={page === 0} onClick={() => setPage((p) => p - 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', opacity: page === 0 ? 0.3 : 1 }}><ChevronLeft size={16} /></button>
+            <span style={{ ...mono, fontSize: 11.5, color: 'var(--text-secondary)' }}>{page + 1} / {pages}</span>
+            <button disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', opacity: page >= pages - 1 ? 0.3 : 1 }}><ChevronRight size={16} /></button>
+          </div>}>
+          <TableWrap maxH={620}><thead><tr><th style={TH}>Date</th><th style={TH}>Symbol</th><th style={TH}>Src</th><th style={TH}>Dir</th><th style={TH}>Client</th><th style={TH}>Player</th><th style={{ ...TH, textAlign: 'right' }}>Qty</th><th style={{ ...TH, textAlign: 'right' }}>₹Cr</th></tr></thead>
+            <tbody>{slice.map((d: any, i: number) => (
+              <tr key={i} style={rowStyle(i)}><td style={{ ...TD, ...mono }}>{d.deal_date}</td><td style={TD}><SymBtn sym={d.symbol} onPick={onPick} /></td>
+                <td style={{ ...TD, fontSize: 10.5, textTransform: 'uppercase', fontWeight: 600, color: 'var(--text-muted)' }}>{d.source}</td>
+                <td style={TD}><Tag text={d.deal_type === 'B' ? 'Buy' : d.deal_type === 'S' ? 'Sell' : d.deal_type} color={dirColor(d.deal_type)} /></td>
+                <td style={{ ...TD, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.client}</td>
+                <td style={TD}>{d.category ? <Chip category={d.category} /> : <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
+                <td style={{ ...TD, ...mono, textAlign: 'right' }}>{fmtNum(d.quantity)}</td>
+                <td style={{ ...TD, ...mono, textAlign: 'right', fontWeight: 700, color: '#f0b800' }}>{fmtCr(d.value_cr)}</td></tr>
+            ))}</tbody>
+          </TableWrap>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Drilldown
+// ════════════════════════════════════════════════════════════════════════════
+function StockDrilldown({ symbol, onClose }: { symbol: string; onClose: () => void }) {
+  const { data, isLoading } = useQuery({ queryKey: ['drilldown', symbol], queryFn: () => api.get(`/deals/stock/${symbol}`, { params: { lookback_days: 180 } }).then((r) => r.data) })
+  const SL = ({ children }: { children: ReactNode }) => <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 10 }}>{children}</div>
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }} onClick={onClose}>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)' }} />
+      <div style={{ position: 'relative', width: 600, maxWidth: '94vw', height: '100%', background: 'var(--bg-card)', borderLeft: '1px solid var(--border-mid)', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ position: 'sticky', top: 0, background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border-mid)', padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
+          <div style={{ ...mono, fontSize: 18, fontWeight: 700, color: 'var(--accent)' }}>{symbol}</div>
+          <button onClick={onClose} style={{ width: 28, height: 28, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
+        </div>
+        {isLoading ? <div style={{ padding: 28 }}><Spinner /></div> : (
+          <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {data?.promoter?.stance && (
+              <div style={{ ...PANEL, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Promoter</span>
+                <Tag text={data.promoter.stance} color={data.promoter.stance === 'ACCUMULATING' ? '#00c855' : '#f02244'} /><span style={{ ...mono, fontSize: 11.5, color: 'var(--text-muted)' }}>net {fmtNum(data.promoter.net_qty)}</span></div>
+            )}
+            <section><SL>Watchlist deals · 180d</SL>
+              {!data?.deals?.filter((d: any) => d.matched_name).length ? <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No watchlist-matched deals.</div> : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{data.deals.filter((d: any) => d.matched_name).slice(0, 25).map((d: any, i: number) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}><DirTag t={d.deal_type} /><span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{d.matched_name}</span>
+                    <Chip category={d.category} /><span style={{ ...mono, marginLeft: 'auto', fontWeight: 700, color: '#f0b800' }}>{fmtCr(d.value_cr)}</span>
+                    <span style={{ ...mono, color: 'var(--text-muted)', width: 86, textAlign: 'right' }}>{d.deal_date}</span></div>
+                ))}</div>
               )}
-            </tbody>
-          </table>
-        </div>
-        <Pagination page={page} total={filtered.length} pageSize={PAGE_SIZE} onChange={setPage}/>
+            </section>
+            <section><SL>Accumulation · all buyers · 180d</SL>
+              {!data?.accumulation?.length ? <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No recorded buyers in window.</div> : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>{data.accumulation.map((a: any, i: number) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}><span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.is_watchlist ? `🐋 ${a.matched_name || a.client}` : a.client}</span>
+                    <span style={{ ...mono, marginLeft: 'auto', color: 'var(--text-muted)' }}>{fmtNum(a.total_qty)}</span><span style={{ ...mono, fontWeight: 700, width: 94, textAlign: 'right', color: '#f0b800' }}>{fmtCr(a.total_notional_cr)}</span></div>
+                ))}</div>
+              )}
+            </section>
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-// ── Main page ──────────────────────────────────────────────────────────────────
-export default function DealsIntelligence() {
-  const [tab, setTab] = useState<Tab>('overview')
+// ════════════════════════════════════════════════════════════════════════════
+// Page shell
+// ════════════════════════════════════════════════════════════════════════════
+const TABS = [
+  { key: 'players', label: 'Big Players', icon: Crown }, { key: 'conviction', label: 'Conviction', icon: Users },
+  { key: 'insider', label: 'Insider / SAST', icon: ShieldAlert }, { key: 'unusual', label: 'Unusual', icon: Activity },
+  { key: 'squeeze', label: 'Squeeze', icon: Flame }, { key: 'explorer', label: 'Explorer', icon: Search },
+] as const
 
-  const { data: summary, isLoading } = useQuery({
-    queryKey: ['deals-summary'],
-    queryFn:  () => api.get('/deals/summary').then(r => r.data),
-    retry: false, staleTime: 10 * 60 * 1000, gcTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
-  })
-
-  const TAB_CONFIG: { id: Tab; label: string; color: string }[] = [
-    { id: 'overview', label: '◉ Overview',      color: 'var(--accent)'  },
-    { id: 'signals',  label: '⚡ SM Signals',   color: 'var(--green)'   },
-    { id: 'explorer', label: '⊞ Explorer',      color: 'var(--purple)'  },
-    { id: 'short',    label: '▼ Short Selling', color: 'var(--red)'     },
-  ]
-
-  if (isLoading && !summary) return (
-    <div className="flex items-center justify-center h-full"><Spinner size={32}/></div>
-  )
-
-  if (!summary) return (
-    <div className="p-6 flex items-center justify-center h-full">
-      <div className="text-center max-w-sm">
-        <div className="w-12 h-12 rounded-xl bg-[var(--red-dim)] flex items-center justify-center mb-4 mx-auto">
-          <AlertTriangle size={20} className="text-[var(--red)]"/>
-        </div>
-        <p className="text-[var(--text-primary)] font-semibold mb-1">Deals database unavailable</p>
-        <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-          Place <code className="text-[var(--accent)]">deals.db</code> inside <code className="text-[var(--accent)]">DATA/</code> and restart the API server.
-        </p>
-      </div>
+function Kpi({ label, value, color, icon }: { label: string; value: ReactNode; color: string; icon: ReactNode }) {
+  return (
+    <div style={{ ...PANEL, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11 }}>
+      <div style={{ width: 34, height: 34, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: color + '1a', color }}>{icon}</div>
+      <div style={{ minWidth: 0 }}><div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
+        <div style={{ ...mono, fontSize: 18, fontWeight: 700, lineHeight: 1.1, color }}>{value}</div></div>
     </div>
   )
+}
+
+export default function DealsIntelligence() {
+  const [tab, setTab] = useState<typeof TABS[number]['key']>('players')
+  const [params, setParams] = useSearchParams()
+  const symbol = params.get('symbol')
+  const pick = (s: string) => setParams({ symbol: s }); const close = () => setParams({})
+  const { data: summary } = useQuery({ queryKey: ['deals-summary'], queryFn: () => api.get('/deals/summary').then((r) => r.data) })
+  const net = summary?.net_buy_cr_7d ?? 0
 
   return (
-    <div className="p-5 space-y-5 max-w-[1600px] mx-auto">
-
-      {/* Page header + tab bar */}
-      <div className="flex items-center justify-between">
+    <div style={{ maxWidth: 1560, margin: '0 auto', padding: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+        <Activity size={22} color="#4a7af5" />
         <div>
-          <h1 className="text-[14px] font-bold tracking-wider uppercase text-[var(--text-primary)]">Deals Intelligence</h1>
-          <p className="text-[10px] text-[var(--text-muted)] mt-0.5 tracking-wide">
-            NSE · Bulk Deals · Block Deals · Smart Money Tracking · Short Selling Register
-          </p>
-        </div>
-
-        {/* Tab bar — large, prominent */}
-        <div className="flex items-center gap-1.5 p-1.5 bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl">
-          {TAB_CONFIG.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className="px-5 py-2 rounded-lg text-[12px] font-semibold transition-all cursor-pointer"
-              style={{
-                color:      tab === t.id ? t.color : 'var(--text-muted)',
-                background: tab === t.id ? `${t.color}18` : 'transparent',
-                border:     `1px solid ${tab === t.id ? t.color + '40' : 'transparent'}`,
-              }}>
-              {t.label}
-            </button>
-          ))}
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>Deals Intelligence</h1>
+          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--text-label)' }}>Smart-money tracking across bulk, block, insider &amp; SAST — watchlist-tagged and accumulation-aware.</p>
         </div>
       </div>
 
-      {/* KPI strip */}
-      <KpiStrip summary={summary}/>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 18 }} className="max-[900px]:!grid-cols-2">
+        <Kpi label="Bulk Deals" value={fmtNum(summary?.bulk_count)} color="#4a7af5" icon={<Activity size={17} />} />
+        <Kpi label="Block Deals" value={fmtNum(summary?.block_count)} color="#0099cc" icon={<TrendingUp size={17} />} />
+        <Kpi label="Insider / SAST" value={fmtNum(summary?.insider_count)} color="#9966ee" icon={<ShieldAlert size={17} />} />
+        <Kpi label="Net Buy · 7d" value={fmtCr(net)} color={net >= 0 ? '#00c855' : '#f02244'} icon={net >= 0 ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />} />
+      </div>
 
-      {/* Tab content */}
-      <TabErrorBoundary>
-        {tab === 'overview' && <OverviewTab summary={summary}/>}
-        {tab === 'signals'  && <SignalsTab/>}
-        {tab === 'explorer' && <ExplorerTab summary={summary}/>}
-        {tab === 'short'    && <ShortSellingTab/>}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
+        {TABS.map((t) => {
+          const Icon = t.icon; const on = tab === t.key
+          return (
+            <button key={t.key} onClick={() => setTab(t.key)}
+              style={{
+                ...btn(on), padding: '8px 14px', fontSize: 12.5,
+                ...(on ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' } : {}),
+              }}>
+              <Icon size={14} /> {t.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <TabErrorBoundary name={tab}>
+        {tab === 'players'    && <BigPlayersTab onPick={pick} timeline={summary?.timeline || []} />}
+        {tab === 'conviction' && <ConvictionTab onPick={pick} />}
+        {tab === 'insider'    && <InsiderTab onPick={pick} />}
+        {tab === 'unusual'    && <UnusualTab onPick={pick} />}
+        {tab === 'squeeze'    && <SqueezeTab onPick={pick} />}
+        {tab === 'explorer'   && <ExplorerTab onPick={pick} />}
       </TabErrorBoundary>
+
+      {symbol && <StockDrilldown symbol={symbol} onClose={close} />}
     </div>
   )
 }

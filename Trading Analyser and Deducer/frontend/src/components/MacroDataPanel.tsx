@@ -39,7 +39,7 @@ export default function MacroDataPanel() {
       .catch(() => setRefreshing(false))
   }
 
-  const chgColor = (v: number) => v > 0 ? '#4ade80' : v < 0 ? '#f87171' : '#64748b'
+  const chgColor = (v: number) => v > 0 ? '#4ade80' : v < 0 ? '#f87171' : 'var(--text-muted)'
   const chgArrow = (v: number) => v > 0 ? '▲' : v < 0 ? '▼' : ''
   const fmtChg   = (v: number) => `${chgArrow(v)}${Math.abs(v).toFixed(2)}%`
 
@@ -59,23 +59,23 @@ export default function MacroDataPanel() {
   const dii = fiiDii.find(r => r.category === 'DII')
 
   const Section = ({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) => (
-    <div style={{ background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 8, padding: '10px 14px', minWidth: 180 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8, color: '#64748b', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+    <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '10px 14px', minWidth: 180 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8, color: 'var(--text-muted)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
         {icon}{title}
       </div>
       {children}
     </div>
   )
 
-  const Divider = () => <div style={{ height: 1, background: '#1e2d3d', margin: '5px 0' }}/>
+  const Divider = () => <div style={{ height: 1, background: 'var(--border-mid)', margin: '5px 0' }}/>
 
   const Row = ({ label, val, unit = '', chg, note }: {
     label: string; val?: number | string; unit?: string; chg?: number; note?: string
   }) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5, gap: 8 }}>
-      <span style={{ color: '#64748b', fontSize: 11, flexShrink: 0 }}>{label}</span>
+      <span style={{ color: 'var(--text-muted)', fontSize: 11, flexShrink: 0 }}>{label}</span>
       <div style={{ textAlign: 'right' }}>
-        <span style={{ color: '#e2e8f0', fontSize: 12, fontWeight: 600, fontFamily: 'monospace' }}>
+        <span style={{ color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, fontFamily: 'monospace' }}>
           {val !== undefined
             ? `${typeof val === 'number' ? val.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : val}${unit ? ' ' + unit : ''}`
             : '—'}
@@ -83,26 +83,26 @@ export default function MacroDataPanel() {
         {chg !== undefined && chg !== 0 && (
           <span style={{ color: chgColor(chg), fontSize: 10, marginLeft: 4 }}>{fmtChg(chg)}</span>
         )}
-        {note && <div style={{ color: '#334155', fontSize: 9 }}>{note}</div>}
+        {note && <div style={{ color: 'var(--text-muted)', fontSize: 9 }}>{note}</div>}
       </div>
     </div>
   )
 
   return (
-    <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 10, marginBottom: 20, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 10, marginBottom: 20, overflow: 'hidden' }}>
       {/* Header */}
       <div
         onClick={() => setOpen(o => !o)}
         style={{
           padding: '10px 16px', display: 'flex', alignItems: 'center',
           justifyContent: 'space-between', cursor: 'pointer',
-          borderBottom: open ? '1px solid #1e2d3d' : 'none',
+          borderBottom: open ? '1px solid var(--border-mid)' : 'none',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Activity size={14} color="#60a5fa"/>
-          <span style={{ color: '#e2e8f0', fontWeight: 700, fontSize: 13 }}>Macro Data Dashboard</span>
-          <span style={{ color: '#334155', fontSize: 10 }}>
+          <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 13 }}>Macro Data Dashboard</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>
             {data?.last_refresh
               ? `· last updated ${new Date(data.last_refresh.finished_at + 'Z').toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
               : '· not refreshed yet'}
@@ -114,8 +114,8 @@ export default function MacroDataPanel() {
             title="Refresh disabled to conserve API quota"
             style={{
               display: 'flex', alignItems: 'center', gap: 5,
-              background: '#0d1b2a', border: '1px solid #1e2d3d',
-              color: '#334155',
+              background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)',
+              color: 'var(--text-muted)',
               borderRadius: 6, padding: '4px 10px',
               cursor: 'not-allowed', fontSize: 11,
             }}
@@ -123,7 +123,7 @@ export default function MacroDataPanel() {
             <RefreshCw size={11}/>
             Refresh
           </button>
-          <span style={{ color: '#475569' }}>
+          <span style={{ color: 'var(--text-label)' }}>
             {open ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}
           </span>
         </div>
@@ -158,7 +158,7 @@ export default function MacroDataPanel() {
           <Section title="Sectors" icon={<BarChart3 size={10}/>}>
             {sectors.map(s => (
               <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
-                <span style={{ color: '#64748b', fontSize: 11 }}>{s.name.replace('Nifty ', '')}</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{s.name.replace('Nifty ', '')}</span>
                 <span style={{ color: chgColor(s.change_pct), fontSize: 11, fontWeight: 600, fontFamily: 'monospace' }}>
                   {chgArrow(s.change_pct)}{Math.abs(s.change_pct).toFixed(2)}%
                 </span>

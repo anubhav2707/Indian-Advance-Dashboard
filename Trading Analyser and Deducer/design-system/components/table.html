@@ -1,0 +1,28 @@
+<!-- @dsCard group="Components" name="Data Table" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+:root{--bg-base:#f1f5f9;--bg-elevated:#ffffff;--bg-card:#ffffff;--border:#e2e8f0;--border-mid:#cbd5e1;--text-primary:#0f172a;--text-label:#64748b;--accent:#4a7af5;--green:#00c855;--red:#f02244;--yellow:#f0b800;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-base);color:var(--text-primary);font-family:'Inter',sans-serif;padding:20px}
+h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-label);margin:0 0 12px;font-family:'JetBrains Mono',monospace}
+.data-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--bg-card);border:1px solid var(--border-mid);border-radius:3px;overflow:hidden}
+.data-table th{background:var(--bg-elevated);text-align:left;padding:5px 12px;font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-label);border-bottom:1px solid var(--border-mid)}
+.data-table td{padding:6px 12px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text-primary)}
+.data-table tbody tr:last-child td{border-bottom:none}
+.data-table tbody tr:hover{background:var(--bg-elevated)}
+.r{text-align:right;font-family:'JetBrains Mono',monospace}
+.sym{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent)}
+.badge{display:inline-flex;padding:2px 6px;font-size:9px;font-weight:700;border-radius:2px;border:1px solid;font-family:'JetBrains Mono',monospace}
+.g{background:rgba(0,204,85,.10);color:var(--green);border-color:rgba(0,204,85,.25)}
+.b{background:rgba(74,122,245,.10);color:var(--accent);border-color:rgba(74,122,245,.25)}
+.val{font-family:'JetBrains Mono',monospace;color:var(--yellow);font-weight:700}
+</style></head><body>
+<h2>Data Table — sticky header, hover rows, mono numerics</h2>
+<table class="data-table">
+  <thead><tr><th>Date</th><th>Player</th><th>Cat</th><th>Dir</th><th>Symbol</th><th class="r">Qty</th><th class="r">Value</th></tr></thead>
+  <tbody>
+    <tr><td class="r">2026-06-18</td><td>Kotak Mahindra MF</td><td><span class="badge b">AMC/DII</span></td><td><span class="badge g">Buy</span></td><td class="sym">SAMHI</td><td class="r">28,17,893</td><td class="r val">₹49.12 Cr</td></tr>
+    <tr><td class="r">2026-06-18</td><td>HDFC Mutual Fund</td><td><span class="badge b">AMC/DII</span></td><td><span class="badge g">Buy</span></td><td class="sym">NORTHARC</td><td class="r">12,40,000</td><td class="r val">₹21.40 Cr</td></tr>
+    <tr><td class="r">2026-06-17</td><td>Ashish Kacholia</td><td><span class="badge b">Legend</span></td><td><span class="badge g">Buy</span></td><td class="sym">AWFIS</td><td class="r">5,00,000</td><td class="r val">₹32.05 Cr</td></tr>
+  </tbody>
+</table>
+</body></html>

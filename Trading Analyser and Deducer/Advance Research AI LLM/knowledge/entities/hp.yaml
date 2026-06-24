@@ -1,0 +1,31 @@
+meta:
+  entity_id: "hp"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "HP Inc."
+  aliases: ["HP", "Hewlett-Packard", "HP Inc", "HP Inc.", "Hewlett Packard"]
+  kind: "PC/laptop OEM"
+
+exposure:
+  regions: ["North America", "Europe", "Asia Pacific", "India", "Latin America"]
+  end_markets: ["PCs", "laptops", "notebooks", "printers", "IT hardware"]
+
+# HP Inc. FY25 annual report regional revenue breakdown (approx)
+geographic_exposure:
+  - { region: "north_america", revenue_share_pct: 60, segments: ["PCs", "notebooks", "printers"], note: "HP's largest region; US retail + enterprise" }
+  - { region: "europe", revenue_share_pct: 20, segments: ["PCs", "notebooks"], note: "EMEA second largest region" }
+  - { region: "india", revenue_share_pct: 8, segments: ["notebooks", "IT hardware"], note: "India production hub; IT Hardware PLI beneficiary" }
+  - { region: "latin_america", revenue_share_pct: 7, segments: ["PCs"], note: "Brazil and Mexico HP market" }
+
+themes: ["pc-oem-india-shift"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "IT hardware", revenue_share_est: null, note: "IT hardware PLI partner; India notebook production", confidence: medium }
+
+status:
+  health: "stable"
+  watch_for: ["India PC/laptop production ramp", "IT Hardware PLI scheme", "US tariff actions on electronics", "China+1 sourcing shifts"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

@@ -57,10 +57,12 @@ class AnalyzeReq(BaseModel):
 
 
 class TradeReq(BaseModel):
-    symbol: str
-    qty:    float
-    side:   str       # 'buy' | 'sell'
-    price:  float
+    symbol:              str
+    qty:                 float
+    side:                str       # 'buy' | 'sell'
+    price:               float
+    stop_loss_pct:       Optional[float] = None
+    drawdown_budget_pct: Optional[float] = None
 
 
 class TradePreviewReq(BaseModel):

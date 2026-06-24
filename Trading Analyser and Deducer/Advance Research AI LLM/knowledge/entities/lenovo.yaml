@@ -1,0 +1,25 @@
+meta:
+  entity_id: "lenovo"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Lenovo Group Limited"
+  aliases: ["Lenovo", "Lenovo Group", "Lenovo Technology"]
+  kind: "PC/smartphone OEM"
+  subsidiaries: ["motorola"]
+
+exposure:
+  regions: ["Global", "China", "India", "North America", "Europe", "Asia Pacific"]
+  end_markets: ["PCs", "laptops", "tablets", "smartphones", "data centre"]
+
+themes: ["pc-oem-india-shift"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "IT hardware", revenue_share_est: null, note: "potential India IT-hardware PLI partner; Motorola mobile assembly via Dixon", confidence: low }
+
+status:
+  health: "stable"
+  watch_for: ["India PC/laptop production ramp", "IT Hardware PLI 2.0 allocations", "Motorola India operations (Lenovo subsidiary)"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

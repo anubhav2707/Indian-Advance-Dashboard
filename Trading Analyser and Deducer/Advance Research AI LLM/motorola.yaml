@@ -1,0 +1,40 @@
+# =====================================================================
+# ENTITY NODE  —  customers / suppliers / competitors as FIRST-CLASS nodes
+# Example: Motorola (a Dixon customer)
+# =====================================================================
+# WHY THIS EXISTS
+#   In dossier v1, customers were just strings. They can't carry news.
+#   Promoting them to nodes — with regions, end-markets, themes, and a
+#   link back to our universe — is what lets news about a customer OR its
+#   region propagate (example #1). Clone this file per material entity.
+#
+#   `aliases` feeds entity resolution (matching messy news mentions).
+#   `themes` feeds the thematic read-across layer (example #3).
+# =====================================================================
+
+meta:
+  entity_id: "motorola"
+  type: customer            # customer | supplier | competitor | partner | regulator
+  last_updated: "2026-06-05"
+
+identity:
+  name: "Motorola Mobility (Lenovo group)"
+  aliases: ["Motorola", "Moto", "Lenovo Motorola"]   # for NER / entity linking
+  kind: "smartphone OEM"
+  parent: "lenovo"          # -> see owns/subsidiary edges; news on parent can pass through
+
+exposure:
+  regions: ["North America", "Latin America", "India", "Europe"]
+  end_markets: ["smartphones"]
+  # region-level events (e.g. US tariff on phones) route here, then to our names
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS", revenue_share_est: null, note: "ramping NA export volumes via Dixon", confidence: medium }
+
+status:
+  health: "growing"         # growing | stable | weak | distressed
+  watch_for: ["Motorola US/LatAm volume guidance", "US tariff actions on smartphones", "Lenovo group strategy"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

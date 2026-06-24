@@ -202,22 +202,22 @@ export default function MacroAnalysisPanel() {
   const toggleSection = (i: number) => setExpandedSections(s => ({ ...s, [i]: !s[i] }))
 
   return (
-    <div style={{ background: '#060d1a', border: '1px solid #1e2d3d', borderRadius: 10, marginBottom: 20, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 10, marginBottom: 20, overflow: 'hidden' }}>
       {/* Header */}
       <div
         onClick={() => setOpen(o => !o)}
         style={{
           padding: '10px 16px', display: 'flex', alignItems: 'center',
           justifyContent: 'space-between', cursor: 'pointer',
-          borderBottom: open ? '1px solid #1e2d3d' : 'none',
+          borderBottom: open ? '1px solid var(--border-mid)' : 'none',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Brain size={14} color="#a78bfa"/>
-          <span style={{ color: '#e2e8f0', fontWeight: 700, fontSize: 13 }}>Macro Intelligence Analysis</span>
+          <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 13 }}>Macro Intelligence Analysis</span>
           <SignalChip s={overall}/>
         </div>
-        <span style={{ color: '#475569' }}>
+        <span style={{ color: 'var(--text-label)' }}>
           {open ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}
         </span>
       </div>
@@ -246,7 +246,7 @@ export default function MacroAnalysisPanel() {
               const sm = SIG[sec.signal]
               const isExp = expandedSections[i]
               return (
-                <div key={i} style={{ background: '#0a1628', border: '1px solid #1e2d3d', borderRadius: 8, overflow: 'hidden' }}>
+                <div key={i} style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 8, overflow: 'hidden' }}>
                   {/* Section header */}
                   <div
                     onClick={() => toggleSection(i)}
@@ -257,7 +257,7 @@ export default function MacroAnalysisPanel() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {isExp ? <ChevronDown size={12} color="#475569"/> : <ChevronRight size={12} color="#475569"/>}
+                      {isExp ? <ChevronDown size={12} color="var(--text-label)"/> : <ChevronRight size={12} color="var(--text-label)"/>}
                       <span style={{ color: '#cbd5e1', fontWeight: 600, fontSize: 12 }}>{sec.title}</span>
                     </div>
                     <SignalChip s={sec.signal}/>
@@ -271,8 +271,8 @@ export default function MacroAnalysisPanel() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
                         {sec.bullets.map((b, j) => (
                           <div key={j} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                            <span style={{ color: '#334155', fontSize: 14, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>▸</span>
-                            <p style={{ margin: 0, color: '#94a3b8', fontSize: 12, lineHeight: 1.7 }}>{b}</p>
+                            <span style={{ color: 'var(--text-muted)', fontSize: 14, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>▸</span>
+                            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 12, lineHeight: 1.7 }}>{b}</p>
                           </div>
                         ))}
                       </div>
@@ -280,7 +280,7 @@ export default function MacroAnalysisPanel() {
                       {/* Sector impact table */}
                       {sec.sectorImpacts && sec.sectorImpacts.length > 0 && (
                         <div style={{ marginTop: 14 }}>
-                          <div style={{ color: '#475569', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                          <div style={{ color: 'var(--text-label)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
                             Sector Implications
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -289,8 +289,8 @@ export default function MacroAnalysisPanel() {
                               return (
                                 <div key={k} style={{
                                   display: 'flex', alignItems: 'flex-start', gap: 10,
-                                  background: '#060d1a', borderRadius: 6, padding: '7px 10px',
-                                  border: `1px solid #1e2d3d`,
+                                  background: 'var(--bg-card)', borderRadius: 6, padding: '7px 10px',
+                                  border: `1px solid var(--border-mid)`,
                                 }}>
                                   <span style={{
                                     color: sm2.color, fontSize: 9, fontWeight: 700,
@@ -299,8 +299,8 @@ export default function MacroAnalysisPanel() {
                                   }}>
                                     {sm2.icon} {sm2.label}
                                   </span>
-                                  <span style={{ color: '#e2e8f0', fontSize: 12, fontWeight: 600, minWidth: 160, flexShrink: 0 }}>{si.sector}</span>
-                                  <span style={{ color: '#64748b', fontSize: 11, lineHeight: 1.5 }}>{si.reason}</span>
+                                  <span style={{ color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, minWidth: 160, flexShrink: 0 }}>{si.sector}</span>
+                                  <span style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5 }}>{si.reason}</span>
                                 </div>
                               )
                             })}
@@ -315,7 +315,7 @@ export default function MacroAnalysisPanel() {
           </div>
 
           {/* Footer disclaimer */}
-          <div style={{ marginTop: 12, color: '#334155', fontSize: 10, textAlign: 'right' }}>
+          <div style={{ marginTop: 12, color: 'var(--text-muted)', fontSize: 10, textAlign: 'right' }}>
             Rule-based analysis from live macro data · Not investment advice
           </div>
         </div>

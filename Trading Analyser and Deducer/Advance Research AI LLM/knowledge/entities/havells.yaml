@@ -1,0 +1,30 @@
+meta:
+  entity_id: "havells"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Havells India Limited"
+  aliases:
+    - "Havells"
+    - "Havells India"
+    - "Havells order"
+    - "Havells appliances"
+    - "Havells fans"
+    - "Lloyd AC"
+    - "Lloyd appliances"
+  kind: "consumer electricals, appliances, and cables OEM"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["fans", "cables", "switchgear", "consumer appliances", "air conditioners (Lloyd)"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 95, segments: ["consumer electricals", "appliances", "cables"] }
+
+links_to_universe:
+  - company: "SYRMA"
+    edge: customer_of
+    segment: "Consumer Electronics PCBA"
+    revenue_share_est: 0.07
+    note: "Havells sources PCBAs for fans, smart appliances, and Lloyd AC electronics from Syrma SGS; ~7% of Syrma consumer electronics revenue"

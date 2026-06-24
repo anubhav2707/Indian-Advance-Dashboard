@@ -1,0 +1,64 @@
+# =====================================================================
+# SECTOR NODE  —  India Electronics Manufacturing Services
+# =====================================================================
+# PURPOSE
+#   A sector node acts as a relay between macro/policy entities and every
+#   covered company in the sector. When a macro event fires (e.g. PLI
+#   extension, US tariff, semiconductor shortage), it hits this node and
+#   fans out to all members in one 2-hop path — far cheaper than adding
+#   individual exposed_to edges on every company.
+#
+# PER-COMPANY direction_overrides
+#   Each macro entity has a different direction for each company.
+#   Override key = entity_id of the macro entity that triggers the event.
+#   Allowed values: positive | negative | mixed | nonlinear
+#   If no override for a specific entity → defaults to "mixed".
+#
+# base_weight
+#   Scales the final conviction for this company within the sector.
+#   1.0 = fully exposed. 0.5 = half the sector conviction.
+# =====================================================================
+
+sector_id: "ems"
+name: "India Electronics Manufacturing Services"
+
+members:
+  - ticker: "DIXON"
+    base_weight: 1.0
+    direction_overrides:
+      india_pli_electronics:        positive   # mobile PLI is Dixon's lifeline
+      us_tariff_electronics:        mixed      # has export leg but mainly domestic
+      china_plus_one_manufacturing: positive   # direct beneficiary
+      india_defence_indigenisation: mixed      # minimal defence exposure
+
+  - ticker: "SYRMA"
+    base_weight: 0.75
+    direction_overrides:
+      india_pli_electronics:        positive   # medical PLI beneficiary
+      us_tariff_electronics:        mixed      # 25% exports but not US-heavy
+      china_plus_one_manufacturing: positive
+      india_defence_indigenisation: mixed      # small defence segment
+
+  - ticker: "AMBER"
+    base_weight: 0.65
+    direction_overrides:
+      india_pli_electronics:        positive   # adjacent PLI for components
+      us_tariff_electronics:        mixed      # mostly domestic RAC
+      china_plus_one_manufacturing: mixed      # RAC components, less direct
+      india_defence_indigenisation: mixed      # new ILJIN Technologies JV is early stage
+
+  - ticker: "KAYNES"
+    base_weight: 0.85
+    direction_overrides:
+      india_pli_electronics:        positive
+      us_tariff_electronics:        mixed      # some exports but mainly domestic defence
+      china_plus_one_manufacturing: positive
+      india_defence_indigenisation: positive   # DIRECT beneficiary — 28% defence revenue
+
+  - ticker: "AVALON"
+    base_weight: 0.90
+    direction_overrides:
+      india_pli_electronics:        positive
+      us_tariff_electronics:        negative   # 40% exports to US OEMs — most exposed
+      china_plus_one_manufacturing: positive   # core thesis
+      india_defence_indigenisation: mixed      # small defence exposure

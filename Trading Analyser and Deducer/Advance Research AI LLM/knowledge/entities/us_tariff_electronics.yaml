@@ -1,0 +1,38 @@
+meta:
+  entity_id: "us_tariff_electronics"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "US Tariffs on Electronics / Indian Goods"
+  aliases:
+    - "US tariffs electronics"
+    - "Section 301 tariffs"
+    - "US import tariffs India"
+    - "USTR tariff electronics"
+    - "US trade war electronics"
+    - "US tariff Indian goods"
+    - "reciprocal tariffs India"
+    - "tariff on Indian electronics"
+    - "trade tariff electronics"
+  kind: "trade policy / macro factor"
+
+exposure:
+  regions: ["India", "United States"]
+  end_markets: ["smartphones", "electronics exports", "IT hardware exports"]
+
+themes: []
+links_to_universe: []
+
+links_to_sectors:
+  - { sector: "ems", event_type: "tariff_adverse" }
+
+status:
+  health: "risk"
+  watch_for:
+    - "USTR tariff announcements on India"
+    - "US-India trade deal progress"
+    - "GSP reinstatement"
+    - "US tariffs on Chinese electronics (positive for India as China+1)"
+  as_of: "2026-06"
+  source: "USTR / trade policy monitoring"

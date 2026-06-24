@@ -1,0 +1,41 @@
+# =====================================================================
+# REGION NODE — India
+# =====================================================================
+meta:
+  entity_id: "india"
+  type: region
+  last_updated: "2026-06-09"
+
+identity:
+  name: "India"
+  kind: "geographic region"
+  aliases:
+    - "India"
+    - "Indian market"
+    - "India demand"
+    - "domestic market"
+    - "India smartphone market"
+    - "India mobile market"
+    - "India consumer"
+    - "India electronics"
+    - "Indian consumer demand"
+    - "India handset"
+    - "India IT market"
+    - "Indian electronics market"
+    - "domestic demand"
+    - "domestic smartphone"
+
+coverage:
+  description: "Demand originating in India — the primary market for most EMS customers"
+  key_segments: ["smartphones", "consumer electronics", "IT hardware", "RAC", "appliances"]
+  key_entities_exposed:
+    - { entity: "xiaomi", revenue_share_pct: 90, note: "India-dominant brand" }
+    - { entity: "samsung", revenue_share_pct: 50, note: "India largest single market" }
+    - { entity: "vivo", revenue_share_pct: 70, note: "India-primary brand" }
+    - { entity: "oppo", revenue_share_pct: 60, note: "India primary market" }
+    - { entity: "motorola", revenue_share_pct: 25, note: "India growing but smaller than NA" }
+
+themes: []
+links_to_universe: []
+links_to_entities: []
+links_to_sectors: []

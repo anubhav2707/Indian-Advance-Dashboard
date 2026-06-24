@@ -1,0 +1,14 @@
+# Secrets — never commit
+.env
+
+# Local database & generated reports
+deals.db
+deals.db-wal
+deals.db-shm
+data/alerts.csv
+data/daily_report.csv
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

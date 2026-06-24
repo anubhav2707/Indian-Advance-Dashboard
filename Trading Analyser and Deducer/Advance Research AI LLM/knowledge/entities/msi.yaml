@@ -1,0 +1,27 @@
+meta:
+  entity_id: "msi"
+  type: partner
+  last_updated: "2026-06-08"
+
+identity:
+  name: "MSI (Micro-Star International)"
+  aliases: ["MSI", "Micro-Star", "Micro-Star International", "MSI Gaming"]
+  kind: "PC/laptop/gaming hardware OEM"
+
+exposure:
+  regions: ["Global", "India", "Taiwan", "China", "North America", "Europe"]
+  end_markets: ["gaming PCs", "laptops", "notebooks", "motherboards", "graphics cards"]
+
+themes: ["pc-oem-india-shift"]
+
+links_to_universe: []
+
+# UC5: MSI competes with HP and Lenovo — when MSI gains market share,
+# HP/Lenovo lose → they order less from Dixon → negative for Dixon (1-hop cap enforced)
+competes_with_entities: ["hp", "lenovo", "asus", "dell", "acer"]
+
+status:
+  health: "growing"
+  watch_for: ["India sourcing/manufacturing announcements", "gaming hardware demand cycles", "China+1 supply chain moves"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

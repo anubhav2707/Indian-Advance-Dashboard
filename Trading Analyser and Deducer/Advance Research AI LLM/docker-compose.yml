@@ -1,0 +1,26 @@
+# Sketch — wiring for local dev. Adjust images/versions to your stack.
+services:
+  analyser:
+    build: ./service
+    ports: ["8080:8080"]
+    env_file: [.env]
+    depends_on: [postgres, redis, vectordb]
+    volumes:
+      - ./knowledge:/app/knowledge:ro   # the brain, mounted read-only
+
+  postgres:                              # graph edges + structured data
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  redis:                                 # cache + async ingest queue
+    image: redis:7
+
+  vectordb:                              # dossier retrieval (swap for your choice)
+    image: qdrant/qdrant:latest
+    ports: ["6333:6333"]
+
+volumes:
+  pgdata:

@@ -1,0 +1,339 @@
+# =====================================================================
+# EQUITY DOSSIER SCHEMA  —  v1
+# Worked example: Dixon Technologies (India) Ltd   (NSE: DIXON)
+# =====================================================================
+# PURPOSE
+#   One dossier per company. This is the structured "brain" that the
+#   news-impact engine reasons over. The structure is IDENTICAL for every
+#   company so the knowledge graph, retrieval, and cross-company
+#   comparison stay consistent. Dixon is just this template with values.
+#
+# DESIGN PRINCIPLES (why the schema looks like this)
+#   1. POINT-IN-TIME. Every material fact carries `as_of` + `source`.
+#      Append, never overwrite. This is what protects future backtests
+#      from look-ahead leakage and lets you reconstruct "what we knew on
+#      date D".
+#   2. MULTI-RESOLUTION. `thesis` (1 line) -> structured fields ->
+#      `narrative` (prose). The engine retrieves the SMALLEST layer that
+#      answers the question, to keep token cost down.
+#   3. SENSITIVITIES ARE FIRST-CLASS. The `sensitivities` block is the
+#      heart of the whole system — it is the analyst's "if X happens,
+#      this stock does Y" reflex, made explicit. Every sensitivity is
+#      ALSO a graph edge (mirrored in `relationships`).
+#   4. EXPECTATIONS OVER ABSOLUTES. The `expectations` block is what lets
+#      the engine reason "is this already priced in?" instead of just
+#      "good news / bad news". Without it the system is naive.
+#
+# CONTROLLED VOCAB (use these EXACT strings so the graph stays queryable)
+#   sensitivity.type : policy | demand | cost_input | fx | client |
+#                      competitive | capacity_execution | macro |
+#                      regulatory | sentiment
+#   direction        : positive | negative | mixed | nonlinear
+#   magnitude        : high | medium | low      # est. impact on EBITDA/EPS
+#   horizon          : immediate | days | weeks | quarters | structural
+#   confidence       : high | medium | low
+#   edge.type        : customer_of | supplies_to | competes_with |
+#                      sources_from | jv_partner | exposed_to |
+#                      regulated_by | subsidiary_of | owns
+#
+# CONVENTION: facts that matter use the {value, as_of, source} shape.
+#   TO_POPULATE = fill from your data feed.  TO_VERIFY = sanity-check.
+# =====================================================================
+
+meta:
+  schema_version: "1.0"
+  dossier_id: "DIXON"
+  last_updated: "2026-06-08"
+  review_cadence: "every results print + on any material news"
+  point_in_time_policy: "append-only; never edit past entries"
+
+identity:
+  name: "Dixon Technologies (India) Ltd"
+  ticker: "DIXON"
+  exchange: "NSE"
+  isin: null                       # TO_POPULATE
+  sector: "Electronics Manufacturing Services (EMS)"
+  sub_sector: "Mobile & consumer electronics assembly + backward integration"
+  business_model: "B2B contract manufacturing (EMS / ODM); structurally low value-add, assembly-heavy mix"
+  market_cap_cr:
+    value: 70200
+    as_of: "2026-05"
+    source: "screener.in/company/DIXON"
+  promoter_holding_pct:
+    value: 33.43
+    note: "down ~5.38pp over 3 yrs — watch for further declines"
+    as_of: "2026-05"
+    source: "screener.in"
+  index_membership: ["Nifty Midcap 150"]   # TO_VERIFY
+  fiscal_year_end: "March"
+
+# ---------------------------------------------------------------------
+# L0 — the one-line read. Cheapest layer; used for triage/routing.
+# ---------------------------------------------------------------------
+thesis:
+  one_line: "India's largest & fastest-growing EMS name; ~90% of revenue is low-margin mobile assembly, so the story hinges on mobile volumes, client wins, PLI continuity, and whether backward integration can lift structurally thin margins."
+  current_debate: "Growth is not the question. The market debate is MARGIN (blended OPM ~4%), mobile-PLI expiry, client concentration, and whether a ~45x multiple survives any expectations miss."
+  stance_bias: "high-beta, expectations-sensitive; reacts more to the margin/guidance delta than to the revenue headline"
+
+# ---------------------------------------------------------------------
+# BUSINESS — segments give DEPTH and tell the engine which news hits
+# which slice of revenue. Per-segment clients double as graph edges.
+# ---------------------------------------------------------------------
+business:
+  segments:
+    - name: "Mobile & EMS"
+      revenue_share_pct: { fy26: 90, fy25: 85, as_of: "2026-06", source: "screener.in/company/DIXON" }
+      products: ["smartphones", "feature phones", "IT hardware", "telecom", "hearables & wearables"]
+      key_clients: ["Samsung", "Motorola", "Xiaomi", "Oppo", "Vivo", "Transsion (Itel/Infinix/Tecno)", "Realme", "Nokia", "Jio", "Google (via Compal JV)"]
+      capacity: { smartphones_mn_pa: 50, feature_phones_mn_pa: 40, as_of: "FY25", source: "outlookbusiness.com" }
+      margin_character: "lowest-margin segment; pure assembly unless backward-integrated"
+      fy25_revenue_cr: { value: 33043, yoy_pct: 203, as_of: "FY25", source: "outlookbusiness.com" }
+      fy25_op_share_pct: 76
+    - name: "Consumer Electronics & Appliances"
+      revenue_share_pct: { fy26e: 6, fy25: 9, as_of: "2026-05", source: "screener.in" }
+      products: ["LED/Smart TVs 32-98in", "monitors", "commercial displays", "PCB & LCM panel assembly"]
+      key_clients: ["Xiaomi", "Samsung", "Hisense", "Panasonic", "Acer", "Toshiba", "Lloyd", "Motorola", "VU"]
+      market_position: "largest ODM in India; ~37% share of outsourced TV manufacturing"
+      note: "weak through FY25 (TV demand soft, -23% to -32% YoY in quarters); small now but a swing factor"
+    - name: "Home Appliances"
+      revenue_share_pct: { fy26e: null, fy25: null }   # TO_POPULATE (small)
+      products: ["washing machines (175+ SAWM, 20+ FATL models)"]
+      key_clients: ["Bosch", "Godrej", "Voltas-Beko", "Reliance", "Flipkart", "Croma", "Lloyd"]
+    - name: "Lighting"
+      revenue_share_pct: { fy26e: 1, fy25: 2, as_of: "2026-05", source: "screener.in" }
+      market_position: "~25% share of consumer lighting manufacturing (ODM)"
+      key_clients: ["Signify", "Wipro", "Crompton", "Havells", "Bajaj", "Orient", "Eveready"]
+  end_markets: ["smartphones (dominant)", "consumer durables", "TV/displays", "lighting"]
+  geography: { domestic_pct: null, export_pct: null }   # TO_POPULATE — Motorola NA export ramp is a growing export lever
+  moat_notes: "scale + client breadth + PLI access + growing backward integration (camera/display/motherboard). NOT a margin moat — assembly is commoditised."
+
+# ---------------------------------------------------------------------
+# CUSTOMERS — concentration is THE risk in EMS. Track explicitly.
+# ---------------------------------------------------------------------
+customers:
+  concentration_note: "Very high; top 3 clients = ~45% of mobile EMS revenue. Xiaomi is ~22%, Samsung ~15% of mobile segment. Single client loss = material earnings hit."
+  top_clients_est_pct:
+    - { client: "Xiaomi", segment: "Mobile & EMS", pct_of_segment: 22, source: "analyst estimates", as_of: "FY25" }
+    - { client: "Samsung", segment: "Mobile & EMS + CE", pct_of_segment: 15, source: "analyst estimates", as_of: "FY25" }
+    - { client: "Motorola", segment: "Mobile & EMS", note: "part of top-3 combined ~45%", source: "analyst estimates", as_of: "FY25" }
+  notable_dynamics:
+    - "Xiaomi: largest single client (~22% mobile EMS) — Xiaomi India volume is the primary volume driver"
+    - "Samsung: anchor across mobile + CE segments (~15% mobile); longstanding ODM relationship"
+    - "Transsion: Dixon is SOLE supplier via 56% stake in Ismartu (Itel/Infinix/Tecno) — leveraged to Transsion's Africa/EM volumes"
+    - "Motorola: ramping North-America export volumes — growing export mix and FX cushion"
+    - "Google: smartphone manufacturing via Compal JV"
+    - "Vivo: ramp-up phase (partnership since 2024); adds to diversification"
+
+# ---------------------------------------------------------------------
+# SUPPLY CHAIN / INPUTS — drives cost & FX sensitivities.
+# ---------------------------------------------------------------------
+supply_chain:
+  key_inputs: ["memory/DRAM", "display modules", "camera modules", "PCBs", "chipsets", "batteries"]
+  import_dependence: "high — most high-value components imported; rising INR cost flows to input cost"
+  backward_integration_status: "expanding: camera modules, motherboard assembly, battery packs; display module plant; display FAB JV with HKC"
+  fx_exposure: "USD-denominated component imports; partial natural hedge from growing exports"
+
+# ---------------------------------------------------------------------
+# FINANCIALS — point-in-time snapshot. Thin margins are the whole story.
+# Working capital / cash conversion now matters most to the market.
+# ---------------------------------------------------------------------
+financials:
+  fy25:
+    revenue_cr: { value: 38860, basis: "consolidated; mobile 33,043 = ~85%", as_of: "FY25", source: "screener.in/company/DIXON" }
+    revenue_growth_pct: { value: 120, as_of: "FY25", source: "screener.in" }
+    operating_profit_cr: { value: 1508, as_of: "FY25", source: "screener.in" }
+    blended_opm_pct: { value: 3.9, note: "structurally thin — assembly mix", as_of: "FY25", source: "screener.in" }
+    net_profit_cr: { value: 1233, as_of: "FY25", source: "screener.in" }
+    net_margin_pct: { value: 3.2, as_of: "FY25", source: "screener.in" }
+  fy26:
+    revenue_cr: { value: 49586, as_of: "FY26", source: "screener.in/company/DIXON" }
+    revenue_growth_pct: { value: 28, as_of: "FY26", source: "screener.in" }
+    net_profit_cr: { value: 1644, as_of: "FY26", source: "screener.in" }
+    net_profit_growth_pct: { value: 33, as_of: "FY26", source: "screener.in" }
+    segment_mix_note: "Mobile & EMS 90% | CE&A 6% | Home Appliances 3% | Lighting 1%"
+  balance_sheet:
+    net_debt_cr: null
+    working_capital_days: null
+    cash_conversion_note: "negative working capital structure enables superior RoCE (35%+)"
+    roce_pct: { value: 35, note: "approx; strong capital efficiency", as_of: "FY25" }
+
+# ---------------------------------------------------------------------
+# EXPECTATIONS & VALUATION — the "is it already priced in?" engine.
+# This block is what separates this system from naive sentiment.
+# ---------------------------------------------------------------------
+expectations:
+  valuation:
+    pe_ttm: { value: 45, as_of: "2026-03", source: "whalesbook.com" }
+    pe_fy26: { value: 30, note: "approx on FY26 PAT of 1,644cr; valuation normalising post-correction", as_of: "2026-06", source: "derived" }
+    pe_vs_history: null              # TO_POPULATE (z-score vs own 3-5yr band)
+    pe_vs_peers: "premium historically; peers 32-66x FY27E across the EMS set"
+  consensus:
+    revenue_est_cr: null             # TO_POPULATE from your data feed (fwd 1-2yr)
+    eps_est: null                    # TO_POPULATE
+    estimate_revisions_trend: null   # TO_POPULATE: up | flat | down (very predictive)
+  guidance:
+    management_guidance: null        # TO_POPULATE from latest concall
+  positioning_and_price:
+    price_action_note: "corrected ~29% over ~4 months into early 2026 as the market reset elevated expectations; sector laggard alongside Kaynes"
+    distance_from_52w_high_pct: null # TO_POPULATE
+    whats_priced_in: "high growth is fully expected; bar is on MARGIN delivery and PLI/backward-integration execution. In-line growth + soft margin = downside."
+    as_of: "2026-03"
+    source: "businesstoday.in / business-standard.com"
+
+# ---------------------------------------------------------------------
+# SENSITIVITIES — THE CORE. Each entry: a driver, its sign/size/horizon,
+# and the graph edge it maps to. This is what the engine scores news against.
+# ---------------------------------------------------------------------
+sensitivities:
+  - id: "SENS-01"
+    name: "Mobile PLI scheme expiry / replacement"
+    type: policy
+    direction: negative
+    magnitude: high
+    horizon: quarters
+    confidence: high
+    edge: { target: "Mobile PLI scheme", type: exposed_to }
+    rationale: "Mobile & EMS is ~85-90% of revenue; PLI accrues to this segment. Expiry (~Mar 2026) removes an incentive/margin tailwind."
+    watch_for: ["PLI extension or replacement", "ECMS as substitute", "Union Budget electronics announcements"]
+    asymmetry: "negative if it lapses with no replacement; positive surprise if extended/replaced"
+    as_of: "2026-03"
+    source: "whalesbook.com"
+  - id: "SENS-02"
+    name: "Mobile client order wins / losses (concentration)"
+    type: client
+    direction: nonlinear
+    magnitude: high
+    horizon: quarters
+    confidence: high
+    edge: { target: ["Samsung", "Motorola", "Transsion", "Xiaomi", "Oppo", "Vivo"], type: customer_of }
+    rationale: "Few clients drive most revenue. A new program win or a lost line moves the model materially."
+    watch_for: ["new client / new program announcements", "client volume guidance", "client market-share shifts"]
+  - id: "SENS-03"
+    name: "Motorola North-America export ramp"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: "Motorola", type: customer_of }
+    rationale: "Anchor export driver; ramps revenue + builds export mix (FX cushion)."
+    watch_for: ["Motorola US volume news", "US tariff / trade actions on electronics"]
+  - id: "SENS-04"
+    name: "Transsion volumes (Ismartu, sole supplier)"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: "Transsion", type: customer_of }
+    rationale: "Sole-supplier position via 56% Ismartu stake — leveraged to Transsion's global share gains."
+  - id: "SENS-05"
+    name: "Component input prices + INR/USD"
+    type: cost_input
+    direction: negative
+    magnitude: medium
+    horizon: weeks
+    confidence: medium
+    edge: { target: ["DRAM/memory", "display modules", "INR/USD"], type: exposed_to }
+    rationale: "High imported-component intensity; INR depreciation/memory price spikes raise input cost (partial pass-through)."
+    watch_for: ["memory price cycle", "INR moves", "component shortage headlines"]
+  - id: "SENS-06"
+    name: "Backward integration / HKC display-FAB execution"
+    type: capacity_execution
+    direction: mixed
+    magnitude: high
+    horizon: structural
+    confidence: medium
+    edge: { target: "HKC", type: jv_partner }
+    rationale: "$3bn capex into display fab + modules. Margin upside IF executed; near-term capex/execution & funding risk."
+    watch_for: ["FAB milestone news", "capex/funding updates", "module localisation wins"]
+  - id: "SENS-07"
+    name: "ECMS component scheme participation"
+    type: policy
+    direction: positive
+    magnitude: medium
+    horizon: quarters
+    confidence: medium
+    edge: { target: "ECMS scheme", type: exposed_to }
+    rationale: "₹40,000cr component scheme rewards downstream localisation (PCBs, modules) — aligned with Dixon's integration push."
+    watch_for: ["ECMS approvals/allocations to Dixon", "budget outlay changes"]
+    as_of: "2026-02"
+    source: "multibagg.ai"
+  - id: "SENS-08"
+    name: "Quarterly margin / guidance vs consensus"
+    type: sentiment
+    direction: nonlinear
+    magnitude: high
+    horizon: immediate
+    confidence: high
+    edge: { target: "consensus expectations", type: exposed_to }
+    rationale: "At ~45x, the stock trades on the margin/guidance DELTA, not the revenue headline. Surprise vs consensus drives the move."
+    watch_for: ["results print", "concall guidance", "estimate revisions"]
+  - id: "SENS-09"
+    name: "EMS competitive intensity / new entrants"
+    type: competitive
+    direction: negative
+    magnitude: medium
+    horizon: structural
+    confidence: medium
+    edge: { target: ["Bhagwati Products", "PG Electroplast", "peers"], type: competes_with }
+    rationale: "Rising assembly competition pressures already-thin margins and pricing."
+
+# ---------------------------------------------------------------------
+# RELATIONSHIPS — explicit graph edges. Mirror of sensitivities + more.
+# This is what the engine traverses to find 2nd/3rd-order impact.
+# Note: the four peers below ARE your other dossiers — same-news,
+# different-impact comparisons run across these edges.
+# ---------------------------------------------------------------------
+relationships:
+  customers:   ["Samsung", "Motorola", "Xiaomi", "Oppo", "Vivo", "Transsion", "Realme", "Nokia", "Jio", "Google", "Lloyd", "Bosch", "Godrej", "Voltas-Beko", "Signify", "Havells"]
+  competitors: ["Bhagwati Products", "PG Electroplast", "Syrma SGS"]
+  jv_partners: ["HKC (display fab)", "Compal/Google", "Vivo (JV)"]
+  subsidiaries: ["Ismartu India (56%)"]
+  exposed_to:  ["Mobile PLI scheme", "ECMS scheme", "INR/USD", "memory & display component prices", "global smartphone demand cycle", "US tariffs (via exports)"]
+  regulated_by: ["MeitY / GoI electronics & PLI policy"]
+
+# ---------------------------------------------------------------------
+# CATALYSTS — known upcoming events. Lets the engine anticipate, not just react.
+# ---------------------------------------------------------------------
+catalysts:
+  - { event: "Quarterly results", date: "TO_VERIFY", type: scheduled }
+  - { event: "Mobile PLI expiry", date: "~2026-03", type: policy_deadline }
+  - { event: "HKC display-FAB progress milestones", date: "ongoing", type: execution }
+  - { event: "ECMS approvals / allocations", date: "rolling", type: policy }
+  - { event: "New PLI approvals (laptops/tablets/wearables)", date: "rolling", type: growth }
+
+# ---------------------------------------------------------------------
+# RISKS / BEAR CASE — for the red-team agent. Keep honest.
+# ---------------------------------------------------------------------
+risks:
+  - "Structurally thin margins (~4% OPM) — assembly is commoditised"
+  - "High client + segment concentration (mobile ~90%)"
+  - "Mobile-PLI dependence with near-term expiry"
+  - "Rich valuation (~45x) vs thin profitability — fragile to any miss"
+  - "$3bn backward-integration capex: execution, funding & return risk"
+  - "Flat global handset market caps volume upside"
+
+# ---------------------------------------------------------------------
+# NARRATIVE — L2 prose layer. The qualitative analyst view. Free text.
+# ---------------------------------------------------------------------
+narrative:
+  bull_case: "Dominant, scaling EMS platform riding Make-in-India and export ramps (Motorola, Transsion). Backward integration (camera/display/motherboard, HKC FAB) and ECMS could finally lift margins and re-rate the business from 'assembler' to 'value-added manufacturer'."
+  bear_case: "A high-multiple, low-margin assembler whose growth is real but whose profitability is thin and PLI-dependent. Concentration is high, capex is heavy, and at 45x there is little room for a margin or guidance miss."
+  key_questions:
+    - "Does backward integration actually move blended OPM, and when?"
+    - "What replaces Mobile PLI economics after expiry?"
+    - "How concentrated is revenue by top client (and how durable)?"
+    - "Is export mix (Motorola) large enough to matter to FX/margins?"
+
+# ---------------------------------------------------------------------
+# PROVENANCE — every source used, with dates. Extend as you append.
+# ---------------------------------------------------------------------
+provenance:
+  - { fact: "segment mix FY26/FY25", source: "screener.in/company/DIXON", as_of: "2026-05" }
+  - { fact: "FY25 mobile rev 33,043cr / 85% / OP 1,153cr", source: "outlookbusiness.com", as_of: "2025-09" }
+  - { fact: "FY25 group rev growth 120%; Q-level moves", source: "business-standard.com", as_of: "2025-2026" }
+  - { fact: "P/E ~45x; PLI expiry risk", source: "whalesbook.com", as_of: "2026-03" }
+  - { fact: "ECMS ₹40,000cr scheme; sector reaction", source: "multibagg.ai", as_of: "2026-02" }
+  - { fact: "market cap / promoter holding", source: "screener.in", as_of: "2026-05" }
+  - { fact: "Q3FY25 beat-rev/miss-margin; HKC $3bn FAB", source: "business-standard.com", as_of: "2025-12 to 2026-01" }

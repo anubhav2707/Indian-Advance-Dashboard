@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -1114,6 +1115,317 @@ def project_to_date(positions: List[Dict[str, Any]], days: int) -> Dict[str, Any
 # ──────────────────────────────────────────────────────────────────────────────
 # Trade preview — what changes if user buys/sells X
 # ──────────────────────────────────────────────────────────────────────────────
+def _position_weight_pct(positions: List[Dict[str, Any]], symbol: str) -> float:
+    total = sum(_pos_value_cr(p) for p in positions)
+    if total <= 0:
+        return 0.0
+    sym = symbol.upper()
+    value = sum(_pos_value_cr(p) for p in positions if (p.get("symbol") or "").upper() == sym)
+    return round(value / total * 100, 2)
+
+
+def _sector_weight_pct(metrics: Dict[str, Any], sector: Optional[str]) -> float:
+    if not sector:
+        return 0.0
+    for row in metrics.get("sector_mix") or []:
+        if (row.get("sector") or "").strip().lower() == sector.strip().lower():
+            return float(row.get("weight_pct") or 0)
+    return 0.0
+
+
+def _trade_notional_cr(trade: Dict[str, Any]) -> float:
+    return round(float(trade.get("qty") or 0) * float(trade.get("price") or 0) / 1e7, 4)
+
+
+def _guard_status(statuses: List[str]) -> str:
+    if "block" in statuses:
+        return "block"
+    if "warn" in statuses:
+        return "review"
+    return "allow"
+
+
+def _check(key: str, label: str, status: str, before: Any, after: Any, limit: str,
+           message: str, delta: Optional[float] = None,
+           details: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    severity = {"pass": "low", "warn": "medium", "block": "high"}.get(status, "medium")
+    return {
+        "key": key,
+        "label": label,
+        "status": status,
+        "severity": severity,
+        "before": before,
+        "after": after,
+        "delta": delta,
+        "limit": limit,
+        "message": message,
+        "details": details or {},
+    }
+
+
+def _fetch_liquidity_snapshot(symbol: str, trade_value_cr: float) -> Dict[str, Any]:
+    """Best-effort latest/average turnover lookup from the daily market DB."""
+    db_path = os.path.normpath(os.path.join(_ROOT, "DATA", "NIFTY_DAILY_DATA.db"))
+    empty = {
+        "available": False,
+        "participation_pct": None,
+        "avg_turnover_cr": None,
+        "latest_turnover_cr": None,
+        "latest_date": None,
+    }
+    if not os.path.exists(db_path):
+        return empty
+    try:
+        import sqlite3
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """
+                SELECT DATE, CLOSE, VOLUME, Volume_Avg50, Volume_Avg20, Volume_Avg7
+                FROM Nifty_Daily_Data
+                WHERE UPPER(symbol)=UPPER(?)
+                ORDER BY DATE DESC
+                LIMIT 1
+                """,
+                (symbol,),
+            ).fetchall()
+        if not rows:
+            return empty
+        row = rows[0]
+        close = float(row["CLOSE"] or 0)
+        volume = float(row["VOLUME"] or 0)
+        avg_volume = float(row["Volume_Avg50"] or row["Volume_Avg20"] or row["Volume_Avg7"] or volume or 0)
+        latest_turnover_cr = close * volume / 1e7 if close and volume else 0.0
+        avg_turnover_cr = close * avg_volume / 1e7 if close and avg_volume else latest_turnover_cr
+        participation_pct = trade_value_cr / avg_turnover_cr * 100 if avg_turnover_cr > 0 else None
+        return {
+            "available": bool(avg_turnover_cr),
+            "participation_pct": round(participation_pct, 2) if participation_pct is not None else None,
+            "avg_turnover_cr": round(avg_turnover_cr, 3),
+            "latest_turnover_cr": round(latest_turnover_cr, 3),
+            "latest_date": row["DATE"],
+        }
+    except Exception as exc:
+        logger.debug("liquidity lookup failed for %s: %s", symbol, exc)
+        return empty
+
+
+def _fetch_event_news_snapshot(symbol: str) -> Dict[str, Any]:
+    """Best-effort 7-day event/news risk lookup from local intelligence DBs."""
+    cutoff = datetime.utcnow() - timedelta(days=7)
+    data = {
+        "available": False,
+        "news_count": 0,
+        "negative_news_count": 0,
+        "announcement_count": 0,
+        "latest_titles": [],
+    }
+    sym = symbol.upper()
+    try:
+        import sqlite3
+        news_db = os.path.normpath(os.path.join(_API, "news_intel.db"))
+        if os.path.exists(news_db):
+            with sqlite3.connect(news_db) as conn:
+                rows = conn.execute(
+                    """
+                    SELECT title, sentiment, published_at, scraped_at
+                    FROM news_items
+                    WHERE UPPER(mentioned_tickers) LIKE ?
+                       OR UPPER(title) LIKE ?
+                       OR UPPER(summary) LIKE ?
+                    ORDER BY COALESCE(published_at, scraped_at) DESC
+                    LIMIT 50
+                    """,
+                    (f"%{sym}%", f"%{sym}%", f"%{sym}%"),
+                ).fetchall()
+            recent_rows = []
+            for title, sentiment, published_at, scraped_at in rows:
+                stamp = published_at or scraped_at
+                if _looks_recent(stamp, cutoff):
+                    recent_rows.append((title, sentiment))
+            data["news_count"] = len(recent_rows)
+            data["negative_news_count"] = sum(1 for _, sentiment in recent_rows if str(sentiment).lower() == "negative")
+            data["latest_titles"].extend([title for title, _ in recent_rows[:3] if title])
+
+        company_db = os.path.normpath(os.path.join(_API, "company_intel.db"))
+        if os.path.exists(company_db):
+            with sqlite3.connect(company_db) as conn:
+                rows = conn.execute(
+                    """
+                    SELECT headline, an_dt, sort_dt, scraped_at
+                    FROM announcements
+                    WHERE UPPER(symbol)=?
+                    ORDER BY COALESCE(sort_dt, an_dt, scraped_at) DESC
+                    LIMIT 50
+                    """,
+                    (sym,),
+                ).fetchall()
+            recent_ann = []
+            for headline, an_dt, sort_dt, scraped_at in rows:
+                if _looks_recent(sort_dt or an_dt or scraped_at, cutoff):
+                    recent_ann.append(headline)
+            data["announcement_count"] = len(recent_ann)
+            data["latest_titles"].extend([h for h in recent_ann[:3] if h])
+
+        data["available"] = True
+        data["latest_titles"] = data["latest_titles"][:5]
+        return data
+    except Exception as exc:
+        logger.debug("event/news lookup failed for %s: %s", symbol, exc)
+        return data
+
+
+def _looks_recent(value: Any, cutoff: datetime) -> bool:
+    if not value:
+        return False
+    text = str(value).strip()
+    candidates = [text, text[:19], text[:10]]
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d-%b-%Y %H:%M:%S", "%d-%b-%Y", "%d-%m-%Y %H:%M:%S", "%d-%m-%Y"):
+        for candidate in candidates:
+            try:
+                return datetime.strptime(candidate, fmt) >= cutoff
+            except Exception:
+                continue
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).replace(tzinfo=None) >= cutoff
+    except Exception:
+        try:
+            return datetime.fromisoformat(text[:10]) >= cutoff
+        except Exception:
+            return False
+
+
+def _build_trade_guardrail(
+    positions: List[Dict[str, Any]],
+    after: List[Dict[str, Any]],
+    trade: Dict[str, Any],
+    before_metrics: Dict[str, Any],
+    after_metrics: Dict[str, Any],
+    scenario_deltas: List[Dict[str, Any]],
+    top_risks_added: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    sym = (trade.get("symbol") or "").upper()
+    side = (trade.get("side") or "buy").lower()
+    trade_value_cr = _trade_notional_cr(trade)
+    target = next((p for p in after if (p.get("symbol") or "").upper() == sym), None)
+    sector = target.get("sector") if target else None
+    checks: List[Dict[str, Any]] = []
+
+    before_stock = _position_weight_pct(positions, sym)
+    after_stock = _position_weight_pct(after, sym)
+    stock_status = "block" if after_stock > 15 else "warn" if after_stock > 10 else "pass"
+    checks.append(_check(
+        "single_stock_concentration", "Single-stock concentration", stock_status,
+        before_stock, after_stock, "Warn >10%, block >15%",
+        f"{sym} would be {after_stock:.1f}% of portfolio after the trade.",
+        round(after_stock - before_stock, 2),
+    ))
+
+    before_sector = _sector_weight_pct(before_metrics, sector)
+    after_sector = _sector_weight_pct(after_metrics, sector)
+    sector_status = "block" if after_sector > 35 else "warn" if after_sector > 25 else "pass"
+    checks.append(_check(
+        "sector_exposure_cap", "Sector exposure cap", sector_status,
+        before_sector, after_sector, "Warn >25%, block >35%",
+        f"{sector or 'Unclassified'} exposure would be {after_sector:.1f}%.",
+        round(after_sector - before_sector, 2),
+    ))
+
+    beta_before = float(before_metrics.get("weighted_beta") or 0)
+    beta_after = float(after_metrics.get("weighted_beta") or 0)
+    beta_delta = beta_after - beta_before
+    beta_status = "block" if beta_after > 1.6 or abs(beta_delta) > 0.20 else "warn" if beta_after > 1.3 or abs(beta_delta) > 0.08 else "pass"
+    checks.append(_check(
+        "portfolio_beta_drift", "Portfolio beta drift", beta_status,
+        round(beta_before, 3), round(beta_after, 3), "Warn β>1.3 or Δβ>0.08; block β>1.6 or Δβ>0.20",
+        f"Portfolio beta moves by {beta_delta:+.3f}.",
+        round(beta_delta, 3),
+    ))
+
+    var_before = abs(float(before_metrics.get("var_95_cr") or 0))
+    var_after = abs(float(after_metrics.get("var_95_cr") or 0))
+    es_before = abs(float(before_metrics.get("es_99_cr") or 0))
+    es_after = abs(float(after_metrics.get("es_99_cr") or 0))
+    after_total = float(after_metrics.get("current_cr") or 0)
+    var_delta_pct_of_port = (var_after - var_before) / after_total * 100 if after_total > 0 else 0
+    var_after_pct = var_after / after_total * 100 if after_total > 0 else 0
+    var_status = "block" if var_delta_pct_of_port > 0.50 or var_after_pct > 3.0 else "warn" if var_delta_pct_of_port > 0.25 or var_after_pct > 2.0 else "pass"
+    checks.append(_check(
+        "var_es_impact", "VaR / ES impact", var_status,
+        {"var_95_cr": round(var_before, 4), "es_99_cr": round(es_before, 4)},
+        {"var_95_cr": round(var_after, 4), "es_99_cr": round(es_after, 4)},
+        "Warn VaR95 >2% of portfolio or Δ>0.25%; block >3% or Δ>0.50%",
+        f"VaR95 becomes {var_after_pct:.2f}% of portfolio; ES99 moves {es_after - es_before:+.3f} Cr.",
+        round(var_after - var_before, 4),
+    ))
+
+    max_factor = max((abs(float(r.get("sensitivity") or 0)) for r in top_risks_added), default=0.0)
+    factor_status = "block" if side == "buy" and max_factor >= 0.85 else "warn" if side == "buy" and max_factor >= 0.60 else "pass"
+    checks.append(_check(
+        "macro_factor_sensitivity", "Macro factor sensitivity", factor_status,
+        0, round(max_factor, 3), "Warn sensitivity >=0.60; block >=0.85",
+        "Highest added macro factor sensitivity is "
+        + (f"{max_factor:.2f}." if top_risks_added else "not material for this trade."),
+        round(max_factor, 3),
+        {"top_factors": top_risks_added[:5]},
+    ))
+
+    liquidity = _fetch_liquidity_snapshot(sym, trade_value_cr)
+    participation = liquidity.get("participation_pct")
+    if participation is None:
+        liquidity_status = "warn" if side == "buy" else "pass"
+        liquidity_message = "No local liquidity history found; review order sizing manually."
+    else:
+        liquidity_status = "block" if participation > 10 else "warn" if participation > 5 else "pass"
+        liquidity_message = f"Trade is {participation:.2f}% of estimated average daily turnover."
+    checks.append(_check(
+        "liquidity_constraint", "Liquidity constraint", liquidity_status,
+        None, participation, "Warn >5% ADV turnover, block >10%",
+        liquidity_message,
+        None,
+        liquidity,
+    ))
+
+    event_news = _fetch_event_news_snapshot(sym)
+    event_points = int(event_news.get("negative_news_count") or 0) * 2 + int(event_news.get("announcement_count") or 0)
+    event_status = "block" if event_points >= 6 else "warn" if event_points >= 2 else "pass"
+    if not event_news.get("available"):
+        event_status = "warn"
+    checks.append(_check(
+        "event_news_risk", "Event / news risk", event_status,
+        None, {"news": event_news.get("news_count"), "announcements": event_news.get("announcement_count")},
+        "Warn for recent adverse/news-heavy flow; block for clustered events",
+        f"{event_news.get('news_count', 0)} recent news items, {event_news.get('negative_news_count', 0)} negative, "
+        f"{event_news.get('announcement_count', 0)} company announcements.",
+        None,
+        event_news,
+    ))
+
+    stop_loss_pct = float(trade.get("stop_loss_pct") or 8)
+    drawdown_budget_pct = float(trade.get("drawdown_budget_pct") or 15)
+    trade_stop_risk_cr = trade_value_cr * stop_loss_pct / 100 if side == "buy" else 0
+    worst_after = min((float(s.get("after_pl_pct") or 0) for s in scenario_deltas), default=0)
+    budget_status = "block" if side == "buy" and (trade_stop_risk_cr > after_total * 0.02 or worst_after < -25) else "warn" if side == "buy" and (trade_stop_risk_cr > after_total * 0.01 or worst_after < -drawdown_budget_pct) else "pass"
+    checks.append(_check(
+        "stop_loss_drawdown_budget", "Stop-loss / drawdown budget", budget_status,
+        None, {"stop_risk_cr": round(trade_stop_risk_cr, 4), "worst_scenario_pct": round(worst_after, 2)},
+        "Warn stop risk >1% portfolio or scenario breach; block >2% or <-25%",
+        f"{stop_loss_pct:.1f}% stop implies {trade_stop_risk_cr:.3f} Cr risk; worst scenario is {worst_after:.1f}%.",
+        None,
+        {"stop_loss_pct": stop_loss_pct, "drawdown_budget_pct": drawdown_budget_pct},
+    ))
+
+    verdict = _guard_status([c["status"] for c in checks])
+    penalty = sum(28 if c["status"] == "block" else 12 if c["status"] == "warn" else 0 for c in checks)
+    score = max(0, 100 - penalty)
+    summary = {
+        "allow": "Trade clears the configured guardrails.",
+        "review": "Trade needs review before execution.",
+        "block": "Trade breaches one or more hard guardrails.",
+    }[verdict]
+    return {"verdict": verdict, "score": score, "summary": summary, "checks": checks}
+
+
 def preview_trade(positions: List[Dict[str, Any]],
                   trade: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -1197,6 +1509,9 @@ def preview_trade(positions: List[Dict[str, Any]],
     # Top 3 risks added by the new position (factors affecting it)
     factors = factors_affecting(sym)
     top_risks_added = factors[:5] if side == "buy" else []
+    guardrail = _build_trade_guardrail(
+        positions, after, trade, before_metrics, after_metrics, scenario_deltas, top_risks_added
+    )
 
     return {
         "trade":          trade,
@@ -1212,4 +1527,5 @@ def preview_trade(positions: List[Dict[str, Any]],
         },
         "scenario_deltas": scenario_deltas,
         "top_risks_added": top_risks_added,
+        "guardrail": guardrail,
     }

@@ -1,0 +1,40 @@
+# =====================================================================
+# THEME NODE  —  the peer-group / analogical layer
+# Example: PC OEMs shifting sourcing to India
+# =====================================================================
+# WHY THIS EXISTS
+#   This is the ONLY structure that makes example #3 reachable. MSI has no
+#   direct edge to Dixon. But MSI belongs to this theme; so do HP and
+#   Lenovo, who ARE Dixon customers. A single member's action (MSI ramps
+#   India) generalises to a theme signal, which reads across to the other
+#   members, then to our names via their customer edges — at LOW conviction.
+#
+#   Rule R05 in propagation_rules.yaml operates on this node.
+# =====================================================================
+
+meta:
+  theme_id: "pc-oem-india-shift"
+  last_updated: "2026-06-05"
+
+definition:
+  name: "Global PC / laptop OEMs relocating sourcing to India"
+  description: "China+1 plus India IT-hardware PLI pulling notebook/PC assembly to India."
+  drivers: ["China+1 supply-chain diversification", "IT Hardware PLT 2.0 incentives", "import duty structure", "US-China trade friction"]
+
+members:
+  - { entity: "msi",    role: actor,  note: "trigger: announced increased India sourcing" }
+  - { entity: "hp",     role: peer,   links_to_universe: [{ company: "DIXON", edge: customer_of, segment: "IT hardware" }] }
+  - { entity: "lenovo", role: peer,   links_to_universe: [{ company: "DIXON", edge: customer_of, segment: "IT hardware" }] }
+  - { entity: "acer",   role: peer }
+  - { entity: "asus",   role: peer }
+  - { entity: "dell",   role: peer }
+
+signal_logic:
+  on_member_action:
+    generalises_to: "theme strengthening"
+    reads_across_to: "other members, especially those linked to our universe"
+    base_confidence: 0.4          # analogical; capped low
+    output_label: "watch"         # never 'act' on a theme leap alone
+  hard_trigger: "a member that is OUR customer actually announces India capacity/sourcing -> promote to R01 (direct, high confidence)"
+
+notes: "Add members and links_to_universe as coverage grows. The richer the membership + universe links, the more read-across the engine can find."

@@ -1,0 +1,40 @@
+meta:
+  entity_id: "aluminium"
+  type: commodity
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Aluminium (LME / MCX)"
+  aliases:
+    - "aluminium"
+    - "aluminum"
+    - "LME aluminium"
+    - "MCX aluminium"
+    - "aluminium prices"
+    - "aluminium shortage"
+    - "aluminium rally"
+  kind: "metal commodity"
+
+exposure:
+  regions: ["Global", "China", "Middle East", "India"]
+  end_markets: ["heat exchangers", "fins", "structural components", "EV battery casing"]
+
+themes: []
+links_to_entities: []
+links_to_sectors: []
+
+# Aluminium is a DIRECT input for Amber's heat exchanger fins and structural RAC components
+links_to_universe:
+  - { company: "AMBER", edge: exposed_to, segment: "RAC Components",
+      cost_share_pct: 10,
+      note: "aluminium fins in heat exchangers = ~10% of RAC component COGS; price spike → margin compression" }
+
+status:
+  health: "cyclical"
+  watch_for:
+    - "LME aluminium spot price"
+    - "China smelter capacity restarts or curtailments"
+    - "India power tariff impact on aluminium smelting costs"
+    - "EV sector aluminium demand growth"
+  as_of: "2026-06"
+  source: "LME / MCX"

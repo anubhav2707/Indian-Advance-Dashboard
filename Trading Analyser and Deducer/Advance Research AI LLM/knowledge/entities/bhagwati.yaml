@@ -1,0 +1,32 @@
+meta:
+  entity_id: "bhagwati"
+  type: competitor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Bhagwati Products Ltd"
+  aliases: ["Bhagwati Products", "Bhagwati EMS", "Bhagwati", "Bhagwati mobile assembly"]
+  kind: "EMS — mobile phone assembly"
+  note: "25% stake acquired by Oppo + Vivo; key competitive threat to Dixon in mobile EMS"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["smartphones", "feature phones"]
+
+themes: []
+links_to_entities: []
+
+# Competes directly with Dixon in mobile EMS; now partially OEM-owned
+links_to_universe:
+  - { company: "DIXON", edge: competes_with, segment: "Mobile & EMS",
+      note: "direct competitor in mobile handset assembly; partially owned by Oppo + Vivo (25% combined)" }
+
+status:
+  health: "growing"
+  watch_for:
+    - "Bhagwati capacity expansion announcements"
+    - "Oppo/Vivo order shift from Dixon to Bhagwati"
+    - "Bhagwati PLI scheme participation"
+    - "Dixon Oppo/Vivo revenue share declining quarter-on-quarter"
+  as_of: "2026-06"
+  source: "industry sources"

@@ -1,0 +1,206 @@
+# =====================================================================
+# EQUITY DOSSIER SCHEMA  —  v1
+# Syrma SGS Technology Ltd   (NSE: SYRMA)
+# =====================================================================
+
+meta:
+  schema_version: "1.0"
+  dossier_id: "SYRMA"
+  last_updated: "2026-06-08"
+  review_cadence: "every results print + on any material news"
+  point_in_time_policy: "append-only; never edit past entries"
+
+identity:
+  name: "Syrma SGS Technology Ltd"
+  ticker: "SYRMA"
+  exchange: "NSE"
+  isin: "INE040201018"
+  sector: "Electronics Manufacturing Services (EMS)"
+  sub_sector: "RFID, IoT devices, consumer electronics, medical, industrial EMS"
+  business_model: "B2B EMS/ODM — higher-value mix than pure mobile assembly; design-led in RFID"
+  market_cap_cr:
+    value: 5200
+    as_of: "2026-05"
+    source: "screener.in/company/SYRMA"
+  promoter_holding_pct:
+    value: 42.0
+    as_of: "2026-05"
+    source: "screener.in"
+  index_membership: ["Nifty Smallcap 100"]
+  fiscal_year_end: "March"
+
+thesis:
+  one_line: "Mid-size EMS player with a differentiated RFID/IoT segment rapidly shifting into automotive and industrial; OPM expanded to 12% in FY26 — best-in-class for a sub-₹5,000cr EMS name; single-client concentration (>25%) is the key emerging risk."
+  current_debate: "Margin improvement is real (9% FY25 → 12% FY26) but driven partly by mix shift away from consumer electronics. Customer concentration: single client >25% of revenue is an emerging risk that caps re-rating. PCB capex (₹1,800 Cr) is the strategic bet."
+  stance_bias: "mix-improvement + margin-expansion story; watch customer concentration and PCB capex execution"
+
+business:
+  segments:
+    - name: "Consumer Electronics"
+      revenue_share_pct: { fy26: 36, fy25: 38, as_of: "2026-06", source: "Syrma Q4FY25 Investor Presentation" }
+      products: ["smart speakers", "wearables", "hearables", "LED modules", "set-top boxes"]
+      key_clients: ["Tata Electronics", "Crompton", "Havells", "Syska", "boAt"]
+      margin_character: "lowest-margin segment; company is deliberately reducing exposure"
+      note: "Company is strategically reducing consumer electronics share in favour of higher-margin industrial and automotive"
+    - name: "Industrial"
+      revenue_share_pct: { fy26: 29, fy25: 29, as_of: "2026-06", source: "Syrma Q4FY25 Investor Presentation" }
+      products: ["RFID readers/tags", "IoT gateways", "smart meters", "industrial control PCBAs"]
+      key_clients: ["TO_POPULATE"]
+      margin_character: "above-average; IP-led in RFID; design capability creates switching costs"
+      fy26_growth_pct: 34
+    - name: "Automotive"
+      revenue_share_pct: { fy26: 24, fy25: 22, as_of: "2026-06", source: "Syrma Q4FY25 Investor Presentation" }
+      products: ["EV charger controllers", "ADAS PCBAs", "body electronics", "EV battery management"]
+      key_clients: ["TO_POPULATE"]
+      margin_character: "high-value; fastest-growing segment"
+      fy26_growth_pct: 18
+    - name: "Healthcare / Medical"
+      revenue_share_pct: { fy26: 8, fy25: 8, as_of: "2026-06", source: "Syrma Q4FY25 Investor Presentation" }
+      products: ["patient monitoring", "diagnostic devices", "portable medical instruments"]
+      key_clients: ["TO_POPULATE"]
+      margin_character: "highest-margin segment; ISO 13485 moat"
+      note: "PLI medical electronics beneficiary"
+      fy26_growth_pct: 14
+  end_markets: ["industrial/IoT/RFID", "automotive/EV", "consumer electronics", "healthcare"]
+  geography: { domestic_pct: 75, export_pct: 25, export_cr_fy26: 1200, source: "screener.in FY26" }
+  moat_notes: "Design capability in RFID/IoT + medical certifications (ISO 13485) create switching costs absent in commodity EMS."
+
+customers:
+  concentration_note: "EMERGING HIGH RISK: single largest customer exceeded 25% of FY26 revenue — a new concentration level. Consumer electronics is shrinking as a share but automotive/industrial client concentration could be rising."
+  notable_dynamics:
+    - "Single client >25% of FY26 revenue (identity not publicly disclosed) — concentration risk flagged in earnings"
+    - "Tata Electronics: key relationship; potential for larger programs as Make-in-India accelerates"
+    - "Medical clients: long qualification cycles (ISO 13485) mean sticky revenue once won"
+    - "Elcome acquisition (60% stake, ₹235 Cr): adds a new customer base in cable harnesses and connectivity"
+
+supply_chain:
+  key_inputs: ["PCBs", "ICs/microcontrollers", "RFID chipsets", "sensors", "displays", "automotive-grade components"]
+  import_dependence: "high — 60-65% of raw materials imported"
+  import_geographies: "USA (largest, 362 shipments identified), Taiwan, Korea, Japan — 1,669 suppliers across 21 countries"
+  fx_exposure: "USD-denominated component imports; 25% export revenue provides partial natural hedge"
+
+financials:
+  fy24:
+    revenue_cr: { value: 3154, as_of: "FY24", source: "Syrma FY24 Earnings Release May 2024" }
+    blended_opm_pct: { value: 8.0, as_of: "FY24", source: "Syrma FY24 Earnings Release" }
+    net_profit_cr: { value: 124, as_of: "FY24", source: "Syrma FY24 Earnings Release" }
+    net_margin_pct: { value: 3.9, as_of: "FY24" }
+    revenue_growth_pct: { value: 54, as_of: "FY24" }
+  fy25:
+    revenue_cr: { value: 3787, as_of: "FY25", source: "screener.in / Syrma Q4FY25 results" }
+    revenue_growth_pct: { value: 19, as_of: "FY25", source: "screener.in" }
+    blended_opm_pct: { value: 9.0, as_of: "FY25", source: "screener.in" }
+    net_profit_cr: { value: 184, as_of: "FY25", source: "screener.in" }
+    net_margin_pct: { value: 4.8, as_of: "FY25" }
+  fy26:
+    revenue_cr: { value: 4819, as_of: "FY26", source: "screener.in / Syrma FY26 results" }
+    revenue_growth_pct: { value: 27, as_of: "FY26", source: "screener.in" }
+    ebitda_cr: { value: 582, as_of: "FY26", source: "screener.in" }
+    blended_opm_pct: { value: 12.1, as_of: "FY26", source: "screener.in" }
+    net_profit_cr: { value: 346, as_of: "FY26", source: "screener.in" }
+    net_margin_pct: { value: 7.2, as_of: "FY26" }
+    ebitda_growth_pct: { value: 56, as_of: "FY26" }
+    pat_growth_pct: { value: 87, as_of: "FY26" }
+  balance_sheet:
+    net_debt_cr: null
+    cash_conversion_note: "working capital elevated — advance payments to suppliers and longer industrial/medical payment cycles"
+    capex_note: "PCB manufacturing facility Phase-1: ₹1,800 Cr over 3-4 years (Andhra Pradesh); FY26 tangible capex ₹192 Cr + subsidiary investment ₹235 Cr (Elcome 60%)"
+
+expectations:
+  valuation:
+    pe_ttm: { value: 38, as_of: "2026-03", source: "screener.in" }
+    pe_vs_peers: "at a discount to Dixon; premium to Avalon; margin re-rating story under-appreciated"
+  consensus:
+    revenue_est_cr: null
+    eps_est: null
+    estimate_revisions_trend: "upward — PAT +87% YoY FY26 drives estimate upgrades"
+  guidance:
+    management_guidance: null
+  positioning_and_price:
+    whats_priced_in: "moderate growth; FY26 margin improvement (12% EBITDA) not yet fully priced; customer concentration risk is a ceiling"
+    as_of: "2026-06"
+    source: "screener.in"
+
+sensitivities:
+  - id: "SENS-01"
+    name: "Medical Electronics PLI scheme"
+    type: policy
+    direction: positive
+    magnitude: high
+    horizon: quarters
+    confidence: medium
+    edge: { target: "Medical Electronics PLI scheme", type: exposed_to }
+    rationale: "₹3,420cr PLI for medical devices — Syrma's medical segment (~20% revenue) is the primary beneficiary; scheme drives both revenue and margin expansion."
+    watch_for: ["PLI approvals/allocations to Syrma", "budget outlay", "competitor capex in medical"]
+    as_of: "2026-03"
+  - id: "SENS-02"
+    name: "Consumer electronics client order wins / losses"
+    type: client
+    direction: nonlinear
+    magnitude: medium
+    horizon: quarters
+    confidence: high
+    edge: { target: ["Tata Electronics", "Crompton", "Havells", "Syska"], type: customer_of }
+    rationale: "Consumer electronics is ~45% of revenue; new program wins or losses swing the model."
+    watch_for: ["new client announcements", "client volume guidance", "boAt/hearables demand"]
+  - id: "SENS-03"
+    name: "RFID/IoT demand cycle"
+    type: demand
+    direction: positive
+    magnitude: medium
+    horizon: structural
+    confidence: medium
+    edge: { target: "global IoT market", type: exposed_to }
+    rationale: "Design-led RFID is the highest-margin segment; structural tailwind from supply-chain digitisation and EV."
+    watch_for: ["RFID adoption announcements in retail/logistics/EV", "chipset availability"]
+  - id: "SENS-04"
+    name: "Component input prices + INR/USD"
+    type: cost_input
+    direction: negative
+    magnitude: medium
+    horizon: weeks
+    confidence: medium
+    edge: { target: ["Taiwan/Korea chipsets", "INR/USD"], type: exposed_to }
+    rationale: "IC and RFID chip imports drive ~40% of COGS; currency and semiconductor cycle matter."
+    watch_for: ["memory/chip price cycle", "INR moves", "Taiwan geopolitical risk"]
+  - id: "SENS-05"
+    name: "Capacity utilisation + capex execution"
+    type: capacity_execution
+    direction: mixed
+    magnitude: medium
+    horizon: structural
+    confidence: medium
+    edge: { target: "internal capex", type: exposed_to }
+    rationale: "Syrma is investing in capacity for medical and IoT; execution quality drives margin trajectory."
+    watch_for: ["capex announcements", "utilisation guidance", "fab ramp news"]
+
+relationships:
+  customers: ["Tata Electronics", "Crompton", "Havells", "Syska", "boAt"]
+  competitors: ["Kaynes Technology", "Avalon Technologies", "Dixon Technologies", "Cyient DLM"]
+  jv_partners: []
+  subsidiaries: []
+  exposed_to: ["Medical Electronics PLI scheme", "INR/USD", "Taiwan chipsets", "global IoT market"]
+  regulated_by: ["MeitY", "CDSCO (medical device regulation)"]
+
+catalysts:
+  - { event: "Quarterly results", date: "TO_VERIFY", type: scheduled }
+  - { event: "Medical PLI approvals/allocations", date: "rolling", type: policy }
+  - { event: "New medical/RFID client wins", date: "ongoing", type: growth }
+
+risks:
+  - "Scale constraints vs larger EMS peers — limited bargaining power with Tier-1 OEMs"
+  - "Consumer electronics demand volatility (hearables/wearables cycle)"
+  - "Medical certification timelines can delay revenue recognition"
+  - "RFID chipset import dependence — Taiwan supply risk"
+
+narrative:
+  bull_case: "Syrma is the best-positioned EMS name for margin expansion — medical PLI + RFID IP create a differentiated mix that peers cannot easily replicate. If PLI ramp executes and medical grows to 25%+ of revenue, OPM could reach 9-10%."
+  bear_case: "Too small to win large consumer programs; medical segment takes longer to ramp; stuck in the mid-tier with compressed margins and limited pricing power."
+  key_questions:
+    - "What is the medical PLI allocation and timeline to revenue?"
+    - "Can RFID/IoT margins be defended as more EMS peers enter the segment?"
+    - "What is the client concentration in consumer electronics?"
+
+provenance:
+  - { fact: "segment mix, revenue, OPM estimates", source: "screener.in/company/SYRMA", as_of: "2026-05" }
+  - { fact: "Medical PLI scheme details", source: "MeitY / public disclosures", as_of: "2026-03" }

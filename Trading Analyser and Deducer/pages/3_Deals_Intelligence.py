@@ -28,7 +28,7 @@ st.markdown(get_css(), unsafe_allow_html=True)
 
 # ── Default DB path ────────────────────────────────────────────────────────────
 _THIS_DIR    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SIBLING     = os.path.join(os.path.dirname(_THIS_DIR), "Bulk Deal Block Deal Analyser", "deals.db")
+_SIBLING     = os.path.join(_THIS_DIR, "Bulk Deal Block Deal Analyser", "deals.db")
 DEFAULT_DB   = _SIBLING if os.path.exists(_SIBLING) else os.path.join(_THIS_DIR, "deals.db")
 DAILY_DB     = os.path.join(_THIS_DIR, "data", "NIFTY_DAILY_DATA.db")
 

@@ -24,6 +24,10 @@ env/
 *.env
 
 # Large data files — kept locally, not in repo
+*.pdf
+data/rbi_pdfs/
+*.db-journal
+*.corrupt*
 data/*.db
 data/*.db-shm
 data/*.db-wal
@@ -55,3 +59,12 @@ outputs/
 
 # Claude Code internal
 .claude/
+
+# Upstox session token (daily, secret)
+.upstox_token.json
+
+# z-score alert dedup state
+.alerts_state.json
+
+# Edge-snapshot exporter output (mutable cache pushed to R2 — see scripts/export_snapshots.py)
+snapshots/

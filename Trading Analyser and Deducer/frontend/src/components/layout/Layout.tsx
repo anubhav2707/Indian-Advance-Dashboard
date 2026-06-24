@@ -1,6 +1,7 @@
 import { Outlet, useLocation, Link } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { ToastContainer } from '@/components/ui/Toast'
+import { SnapshotBanner } from '@/components/SnapshotBanner'
 import { useQuery } from '@tanstack/react-query'
 import { Settings, Bell } from 'lucide-react'
 import api from '@/api/client'
@@ -30,9 +31,16 @@ const TITLES: Record<string, { label: string; module: string }> = {
   '/analyze':   { label: 'Strategy Analyzer',  module: 'ANALYZE' },
   '/backtest':  { label: 'Backtester',          module: 'BTEST'   },
   '/compare':   { label: 'Comparator',          module: 'COMP'    },
+  '/alerts':    { label: 'Alerts Center',       module: 'ALERTS'  },
   '/deals':     { label: 'Deals Intelligence',  module: 'DEALS'   },
   '/options':   { label: 'Options Builder',     module: 'OPT'     },
   '/macro':     { label: 'Macro Intelligence',  module: 'MACRO'   },
+  '/risk':      { label: 'Risk Analyser',       module: 'RISK'    },
+  '/news':      { label: 'News Intelligence',   module: 'NEWS'    },
+  '/company':   { label: 'Company Intelligence',module: 'COINTEL' },
+  '/explore':   { label: 'Global Explorer',     module: 'EXPLORE' },
+  '/live':      { label: 'Live Feed',           module: 'LIVE'    },
+  '/ai-memory': { label: 'AI Research Memory',  module: 'MEMORY'  },
 }
 
 function useNow() {
@@ -152,6 +160,7 @@ export function Layout() {
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
         <Topbar/>
         <MarketTicker/>
+        <SnapshotBanner/>
         <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg-base)' }}>
           <Outlet/>
         </div>

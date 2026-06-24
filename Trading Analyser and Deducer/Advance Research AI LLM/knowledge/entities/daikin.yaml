@@ -1,0 +1,24 @@
+meta:
+  entity_id: "daikin"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Daikin Industries Ltd / Daikin India"
+  aliases: ["Daikin", "Daikin India", "Daikin Airconditioning India"]
+  kind: "HVAC/air conditioner OEM"
+
+exposure:
+  regions: ["Global", "India", "Japan", "South Asia", "ASEAN"]
+  end_markets: ["room air conditioners", "commercial HVAC", "refrigeration"]
+
+themes: ["india-hvac-growth"]
+
+links_to_universe:
+  - { company: "AMBER", edge: customer_of, segment: "RAC Components", revenue_share_est: 0.18, note: "anchor client; estimated 15-20% of RAC segment revenue; not disclosed in AR", confidence: medium }
+
+status:
+  health: "growing"
+  watch_for: ["Daikin India volume/sales guidance", "India summer season AC industry data", "Daikin backward integration moves", "new Daikin India plant announcements"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

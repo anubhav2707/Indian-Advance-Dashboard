@@ -1,0 +1,31 @@
+meta:
+  entity_id: "eaton"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Eaton Corporation"
+  aliases:
+    - "Eaton"
+    - "Eaton India"
+    - "Eaton power"
+    - "Eaton electrical"
+    - "Eaton order"
+    - "Eaton industrial"
+  kind: "US industrial power management OEM"
+
+exposure:
+  regions: ["United States", "India", "Europe"]
+  end_markets: ["power management", "industrial automation", "data center UPS", "clean energy"]
+
+geographic_exposure:
+  - { region: "north_america", revenue_share_pct: 45, segments: ["power management", "industrial"] }
+  - { region: "europe", revenue_share_pct: 30, segments: ["power management"] }
+  - { region: "india", revenue_share_pct: 10, segments: ["industrial automation"] }
+
+links_to_universe:
+  - company: "AVALON"
+    edge: customer_of
+    segment: "Industrial PCBA / Cable Harness"
+    revenue_share_est: 0.09
+    note: "Eaton sources PCBAs and cable harnesses from Avalon for its power management products; ~9% of Avalon industrial revenue. US market origin."

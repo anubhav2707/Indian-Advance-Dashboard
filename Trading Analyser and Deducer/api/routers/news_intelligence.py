@@ -53,7 +53,12 @@ SOURCES: List[Dict] = [
     {"name": "NDTV Profit",                "url": "https://feeds.feedburner.com/ndtvprofit-latest",                   "type": "rss", "category": "market"},
     {"name": "Reuters India Business",     "url": "https://news.google.com/rss/search?q=reuters+india+business+markets+economy&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "global"},
     {"name": "Hindu BusinessLine",         "url": "https://www.thehindubusinessline.com/feeder/default.rss",          "type": "rss", "category": "market"},
+    {"name": "Moneycontrol Latest News",   "url": "https://www.moneycontrol.com/rss/latestnews.xml",                "type": "rss", "category": "market"},
+    {"name": "Moneycontrol Business",      "url": "https://www.moneycontrol.com/rss/business.xml",                   "type": "rss", "category": "market"},
+    {"name": "Moneycontrol Markets",       "url": "https://www.moneycontrol.com/rss/marketreports.xml",              "type": "rss", "category": "market"},
+    {"name": "Moneycontrol Economy",       "url": "https://www.moneycontrol.com/rss/economy.xml",                    "type": "rss", "category": "policy"},
     {"name": "Moneycontrol Results",       "url": "https://www.moneycontrol.com/rss/results.xml",                    "type": "rss", "category": "earnings"},
+    {"name": "Moneycontrol IPO",           "url": "https://www.moneycontrol.com/rss/iponews.xml",                    "type": "rss", "category": "corporate"},
     {"name": "Google News — Nifty/Sensex",  "url": "https://news.google.com/rss/search?q=nifty+sensex+NSE+BSE+equity+stock+share&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "market"},
     {"name": "Google News — RBI Policy",    "url": "https://news.google.com/rss/search?q=RBI+repo+rate+CRR+SLR+monetary+policy+India+inflation+liquidity&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
     {"name": "Google News — SEBI",          "url": "https://news.google.com/rss/search?q=SEBI+circular+regulation+insider+trading+F%26O+derivatives+India&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
@@ -75,6 +80,16 @@ SOURCES: List[Dict] = [
     {"name": "NSE Announcements",          "url": "",  "type": "nse",  "category": "corporate"},
     {"name": "SEBI Press Releases",        "url": "https://www.sebi.gov.in/sebiweb/home/HomeFront?actionVal=showAnnual&yearVal=2025", "type": "scrape", "category": "policy"},
     {"name": "RBI Press Releases",         "url": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx", "type": "scrape", "category": "policy"},
+    # Bloomberg — RSS feeds (direct, no paywall) + Google News India filter
+    {"name": "Bloomberg Markets RSS",      "url": "https://feeds.bloomberg.com/markets/news.rss",    "type": "rss", "category": "global"},
+    {"name": "Bloomberg Technology RSS",   "url": "https://feeds.bloomberg.com/technology/news.rss", "type": "rss", "category": "global"},
+    {"name": "Bloomberg Politics RSS",     "url": "https://feeds.bloomberg.com/politics/news.rss",   "type": "rss", "category": "policy"},
+    {"name": "Bloomberg India",            "url": "https://news.google.com/rss/search?q=site:bloomberg.com+india+economy+market+stocks+NSE+BSE&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "global"},
+    # PIB — Government of India press releases (English, policy/industry)
+    {"name": "PIB — Economy & Industry",   "url": "https://news.google.com/rss/search?q=site:pib.gov.in+auto+EV+manufacturing+industry+policy+PLI+GST&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
+    {"name": "PIB — Trade & Commerce",     "url": "https://news.google.com/rss/search?q=site:pib.gov.in+trade+export+import+budget+infrastructure+investment&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
+    # IBEF — India Brand Equity Foundation industry reports
+    {"name": "IBEF Industry Reports",      "url": "https://news.google.com/rss/search?q=site:ibef.org+india+industry+automobile+EV+manufacturing+economy&hl=en-IN&gl=IN&ceid=IN:en", "type": "rss", "category": "policy"},
 ]
 
 # ── Financial relevance filter — MUST match at least 1 keyword to be stored ───
@@ -447,6 +462,18 @@ def _upsert_items(items: List[Dict]) -> int:
                     ))
                     if c.rowcount > 0:
                         added += 1
+                        try:
+                            from api.news_impact_bridge import maybe_forward as _bridge
+                            _bridge(
+                                headline=title,
+                                text=item.get("summary", ""),
+                                published_at=item.get("published_at", ""),
+                                url=url,
+                                source=item.get("source_name", ""),
+                                mentioned_tickers=json.loads(tickers) if tickers else [],
+                            )
+                        except Exception:
+                            pass
                 except Exception:
                     pass
     return added
@@ -678,6 +705,75 @@ def get_stock_news(symbol: str, limit: int = 30):
             (f'%"{sym}"%', min(limit, 100))
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ── News Impact Engine (EMS sector: Dixon / Syrma / Amber / Kaynes / Avalon) ──
+IMPACT_ENGINE_URL = os.getenv("IMPACT_ENGINE_URL", "http://localhost:8082")
+_EMS_UNIVERSE = {"DIXON", "SYRMA", "AMBER", "KAYNES", "AVALON"}
+_EMS_KEYWORDS = _EMS_UNIVERSE | {
+    "DIXON TECHNOLOGIES", "AMBER ENTERPRISES", "KAYNES TECHNOLOGY", "SYRMA SGS", "AVALON TECH",
+}
+
+
+def _ems_iso(s) -> str:
+    s = str(s or "").strip()
+    if not s:
+        return datetime.now().isoformat() + "+00:00"
+    s = s.replace(" ", "T")
+    if len(s) == 10:
+        s += "T00:00:00"
+    if "+" not in s and not s.endswith("Z"):
+        s += "+00:00"
+    return s
+
+
+@router.get("/impact-ems")
+def impact_ems(limit: int = Query(20, ge=1, le=50), scan: int = Query(4000, ge=100, le=8000)):
+    """
+    Run the News Impact Engine on recently-collected EMS-sector news
+    (Dixon / Syrma / Amber / Kaynes / Avalon). Returns each item + its ImpactNote.
+    The engine caches, so repeat calls are fast.
+    """
+    with sqlite3.connect(NEWS_DB) as c:
+        c.row_factory = sqlite3.Row
+        rows = c.execute(
+            "SELECT id, source_name, title, summary, url, published_at, mentioned_tickers, sentiment "
+            "FROM news_items ORDER BY id DESC LIMIT ?", (scan,)
+        ).fetchall()
+
+    ems_items = []
+    for r in rows:
+        blob = f"{r['title']} {r['summary']} {r['mentioned_tickers']}".upper()
+        if any(k in blob for k in _EMS_KEYWORDS):
+            ems_items.append(r)
+        if len(ems_items) >= limit:
+            break
+
+    results, engine_up = [], False
+    for r in ems_items:
+        note = None
+        try:
+            resp = httpx.post(
+                f"{IMPACT_ENGINE_URL}/v1/analyse",
+                json={
+                    "text": (r["summary"] or r["title"] or "")[:2000],
+                    "headline": r["title"] or "",
+                    "url": r["url"], "source": r["source_name"],
+                    "published_at": _ems_iso(r["published_at"]),
+                },
+                timeout=90,
+            )
+            if resp.status_code == 200:
+                note = resp.json()
+                engine_up = True
+        except Exception as exc:
+            log.warning("impact engine analyse failed: %s", exc)
+        results.append({
+            "title": r["title"], "source": r["source_name"], "url": r["url"],
+            "published_at": r["published_at"], "sentiment": r["sentiment"], "impact": note,
+        })
+
+    return {"count": len(results), "engine": IMPACT_ENGINE_URL, "engine_up": engine_up, "items": results}
 
 
 @router.post("/scrape")

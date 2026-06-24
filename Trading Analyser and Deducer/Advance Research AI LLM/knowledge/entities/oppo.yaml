@@ -1,0 +1,40 @@
+meta:
+  entity_id: "oppo"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "OPPO Electronics Corp"
+  aliases: ["Oppo", "OPPO", "OPPO India", "Oppo Mobile", "OnePlus (Oppo subsidiary)"]
+  kind: "smartphone OEM"
+  parent: "BBK Electronics"
+
+exposure:
+  regions: ["India", "China", "Southeast Asia", "Europe"]
+  end_markets: ["smartphones", "consumer electronics"]
+
+# OPPO India EMS production is for the Indian market primarily
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 62, segments: ["smartphones"], note: "OPPO India primary market; India production for Make-in-India mandate" }
+  - { region: "europe", revenue_share_pct: 18, segments: ["smartphones"], note: "OnePlus/OPPO growing in EU via Find X/Reno series" }
+  - { region: "latin_america", revenue_share_pct: 10, segments: ["smartphones"], note: "LatAm push via distribution deals" }
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS",
+      revenue_share_est: 0.06, note: "mid-tier customer; Dixon assembles Oppo handsets in India", confidence: medium }
+
+# UC1: Oppo/Vivo bought 25% in Bhagwati Products (Dixon's competitor)
+# This signals intent to source from Bhagwati → risk for Dixon's Oppo revenue
+links_to_entities:
+  - { entity: "bhagwati", edge: invested_in, stake_pct: 25,
+      note: "Oppo acquired 25% stake in Bhagwati Products — signals supply-chain diversification away from Dixon" }
+
+competes_with_entities: ["msi", "hp", "lenovo", "xiaomi", "samsung"]
+
+status:
+  health: "growing"
+  watch_for: ["Oppo India shipment data", "Oppo-Bhagwati capacity ramp", "Oppo order volumes at Dixon vs Bhagwati"]
+  as_of: "2026-06"
+  source: "industry sources"

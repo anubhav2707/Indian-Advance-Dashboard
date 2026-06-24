@@ -1,0 +1,30 @@
+meta:
+  entity_id: "siemens_india"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Siemens India"
+  aliases:
+    - "Siemens"
+    - "Siemens India"
+    - "Siemens Limited"
+    - "Siemens order"
+    - "Siemens automation"
+    - "Siemens industrial"
+  kind: "industrial automation and energy OEM"
+
+exposure:
+  regions: ["India", "Germany"]
+  end_markets: ["industrial automation", "power systems", "rail traction", "building technologies"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 75, segments: ["industrial automation", "power"] }
+  - { region: "europe", revenue_share_pct: 25, segments: ["industrial"] }
+
+links_to_universe:
+  - company: "KAYNES"
+    edge: customer_of
+    segment: "Industrial Electronics"
+    revenue_share_est: 0.06
+    note: "Siemens India sources industrial automation PCBAs and drive electronics from Kaynes; ~6% of Kaynes industrial revenue"

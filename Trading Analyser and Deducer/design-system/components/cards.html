@@ -1,0 +1,22 @@
+<!-- @dsCard group="Components" name="Cards & Panels" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+:root{--bg-base:#f1f5f9;--bg-elevated:#ffffff;--bg-card:#ffffff;--border-mid:#cbd5e1;--text-primary:#0f172a;--text-secondary:#334155;--text-label:#64748b;--accent:#4a7af5;--green:#00c855;--amber:#e09010;--radius:3px;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-base);color:var(--text-primary);font-family:'Inter',sans-serif;padding:20px;font-size:12px}
+h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-label);margin:0 0 12px;font-family:'JetBrains Mono',monospace}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.bb-panel{background:var(--bg-card);border:1px solid var(--border-mid);border-radius:var(--radius)}
+.accent-blue{border-top:2px solid var(--accent)}.accent-green{border-top:2px solid var(--green)}.accent-amber{border-top:2px solid var(--amber)}
+.bb-panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--bg-elevated);border-bottom:1px solid var(--border-mid)}
+.bb-panel-title{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-secondary)}
+.body{padding:12px;color:var(--text-secondary)}
+.right{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-label)}
+</style></head><body>
+<h2>Panel (titled) — accent variants</h2>
+<div class="grid">
+  <div class="bb-panel accent-blue"><div class="bb-panel-hdr"><span class="bb-panel-title">Big-Player Activity</span><span class="right">117</span></div><div class="body">Header-bar panel used for every titled section. Accent top-border encodes section type.</div></div>
+  <div class="bb-panel accent-green"><div class="bb-panel-hdr"><span class="bb-panel-title">Smart-Money Leaderboard</span></div><div class="body">accent-green</div></div>
+  <div class="bb-panel accent-amber"><div class="bb-panel-hdr"><span class="bb-panel-title">SAST / Pledge</span></div><div class="body">accent-amber · risk sections</div></div>
+  <div class="bb-panel"><div class="body">Plain Card (no header) — used for filter bars, KPI tiles, empty states.</div></div>
+</div>
+</body></html>

@@ -1,23 +1,27 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard, Brain, BarChart2, GitCompare,
-  Layers, TrendingUp, Globe, Zap, Telescope, Building2, Newspaper, Radio, ShieldAlert,
-  ChevronRight,
+  LayoutDashboard, Brain, BarChart2,
+  Layers, Globe, Zap, Telescope, Building2, Newspaper, Radio, ShieldAlert,
+  BellRing, ChevronRight, Table2, Rss, Database, Microscope, Landmark,
 } from 'lucide-react'
 
 const NAV = [
   { to: '/',         icon: LayoutDashboard, label: 'Dashboard',                color: 'var(--accent)',  shortcut: '1' },
   { to: '/company',  icon: Building2,       label: 'Company Intelligence',     color: 'var(--cyan)',    shortcut: '2' },
   { to: '/risk',     icon: ShieldAlert,     label: 'Risk Analyser',            color: 'var(--red)',     shortcut: '3' },
-  { to: '/news',     icon: Newspaper,       label: 'News Intelligence',        color: 'var(--amber)',   shortcut: '4' },
-  { to: '/explore',  icon: Telescope,       label: 'Global Thematic Explorer', color: 'var(--purple)',  shortcut: '5' },
-  { to: '/macro',    icon: Globe,           label: 'Macro Intelligence',       color: 'var(--red)',     shortcut: '6' },
-  { to: '/deals',    icon: Layers,          label: 'Deals Intelligence',       color: 'var(--orange)',  shortcut: '7' },
-  { to: '/analyze',  icon: Brain,           label: 'Strategy Analyzer',        color: 'var(--purple)',  shortcut: '8' },
-  { to: '/backtest', icon: BarChart2,       label: 'Backtester',               color: 'var(--green)',   shortcut: '9' },
-  { to: '/compare',  icon: GitCompare,      label: 'Comparator',               color: 'var(--cyan)',    shortcut: '0' },
-  { to: '/options',  icon: TrendingUp,      label: 'Options Builder',          color: 'var(--amber)',   shortcut: 'O' },
+  { to: '/analyst',  icon: Table2,          label: 'Analyst Analysis',         color: 'var(--cyan)',    shortcut: '4' },
+  { to: '/ai-memory', icon: Database,       label: 'AI Research Memory',       color: 'var(--purple)',  shortcut: 'M' },
+  { to: '/alerts',   icon: BellRing,        label: 'Alerts Center',            color: 'var(--yellow)',  shortcut: '5' },
+  { to: '/news',       icon: Newspaper, label: 'News Intelligence',        color: 'var(--amber)',   shortcut: '6' },
+  { to: '/stock-news', icon: Rss,       label: 'Stock News Feed',           color: '#6366f1',        shortcut: 'N' },
+  { to: '/impact',     icon: Microscope, label: 'News Impact Engine',        color: '#22d3ee',        shortcut: 'I' },
+  { to: '/explore',  icon: Telescope,       label: 'Global Thematic Explorer', color: 'var(--purple)',  shortcut: '7' },
+  { to: '/macro',    icon: Globe,           label: 'Macro Intelligence',       color: 'var(--red)',     shortcut: '8' },
+  { to: '/rbi',      icon: Landmark,        label: 'RBI Intelligence',         color: 'var(--cyan)',    shortcut: 'R' },
+  { to: '/deals',    icon: Layers,          label: 'Deals Intelligence',       color: 'var(--orange)',  shortcut: '9' },
+  { to: '/analyze',  icon: Brain,           label: 'Strategy Analyzer',        color: 'var(--purple)',  shortcut: 'A' },
+  { to: '/backtest', icon: BarChart2,       label: 'Backtester',               color: 'var(--green)',   shortcut: 'B' },
   { to: '/live',     icon: Radio,           label: 'Live Feed',                color: 'var(--green)',   shortcut: 'L' },
 ]
 

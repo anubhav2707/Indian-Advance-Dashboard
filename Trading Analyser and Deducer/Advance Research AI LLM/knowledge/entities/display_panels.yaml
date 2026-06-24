@@ -1,0 +1,48 @@
+meta:
+  entity_id: "display_panels"
+  type: commodity
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Display Panels / LCD / OLED Panels"
+  aliases:
+    - "display panels"
+    - "LCD panels"
+    - "OLED panels"
+    - "display module"
+    - "panel prices"
+    - "display shortage"
+    - "TV panels"
+    - "smartphone displays"
+  kind: "electronic component commodity"
+
+exposure:
+  regions: ["Global", "China", "South Korea", "Taiwan"]
+  end_markets: ["smartphones", "TVs", "monitors", "tablets"]
+
+themes: []
+links_to_sectors: []
+
+# Display panels as input to OEM smartphones/TVs
+links_to_entities:
+  - { entity: "xiaomi",  edge: input_of, cost_share_pct: 18,
+      note: "display = largest single component in smartphone COGS (~18%)" }
+  - { entity: "samsung", edge: input_of, cost_share_pct: 15,
+      note: "Samsung Display is captive supply but market pricing still guides costs" }
+  - { entity: "oppo",    edge: input_of, cost_share_pct: 18, note: "3rd party panel sourcing" }
+
+# Dixon's HKC display fab JV makes this a DIRECT positive exposure too
+# Panel price UP = good for Dixon's future display module manufacturing margin
+links_to_universe:
+  - { company: "DIXON", edge: exposed_to, segment: "backward integration",
+      note: "Dixon's HKC display FAB JV — panel price increase = higher future margin on local panels; short-term neutral as FAB not yet commissioned",
+      direction_note: "nonlinear — negative near-term (imports cost more), positive long-term (FAB margin improves)" }
+
+status:
+  health: "cyclical"
+  watch_for:
+    - "BOE / CSOT / SDC panel price weekly index"
+    - "Dixon HKC display FAB commissioning milestones"
+    - "TV demand seasonality (Q4 pre-festive build)"
+  as_of: "2026-06"
+  source: "DSCC / DisplaySearch"

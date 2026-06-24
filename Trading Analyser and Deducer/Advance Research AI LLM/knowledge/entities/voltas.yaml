@@ -1,0 +1,28 @@
+meta:
+  entity_id: "voltas"
+  type: customer
+  last_updated: "2026-06"
+
+identity:
+  name: "Voltas Limited"
+  aliases:
+    - "Voltas"
+    - "Voltas AC"
+    - "Voltas air conditioners"
+    - "Tata Voltas"
+    - "Voltas-Beko"
+  kind: "RAC and appliance OEM — Tata Group"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["room air conditioners", "commercial refrigeration", "appliances"]
+
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 100, segments: ["air conditioners", "appliances"] }
+
+links_to_universe:
+  - company: "AMBER"
+    edge: customer_of
+    segment: "RAC Components"
+    revenue_share_est: 0.09
+    note: "Voltas outsources RAC sub-assemblies and components to Amber; ~9% of Amber RAC revenue; Voltas has ~22% India AC market share"

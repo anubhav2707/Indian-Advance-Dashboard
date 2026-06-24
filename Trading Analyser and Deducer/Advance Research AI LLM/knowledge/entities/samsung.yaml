@@ -1,0 +1,33 @@
+meta:
+  entity_id: "samsung"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Samsung Electronics"
+  aliases: ["Samsung", "Samsung Electronics", "Samsung India", "SEC"]
+  kind: "consumer electronics / smartphone OEM"
+
+exposure:
+  regions: ["Global", "India", "South Korea", "South Asia", "North America", "Europe"]
+  end_markets: ["smartphones", "consumer electronics", "TV/displays", "home appliances", "semiconductors"]
+
+# Samsung's India EMS relationship is primarily for Indian market production
+# NA/Europe revenue is for Samsung's global business, not Dixon-relevant manufacturing
+geographic_exposure:
+  - { region: "india", revenue_share_pct: 50, segments: ["smartphones", "consumer electronics"], note: "India largest single market for Samsung; key ODM/EMS production" }
+  - { region: "north_america", revenue_share_pct: 15, segments: ["smartphones", "consumer electronics"], note: "US Samsung sales; Galaxy flagship" }
+  - { region: "europe", revenue_share_pct: 15, segments: ["smartphones", "consumer electronics"], note: "EU Samsung sales" }
+  - { region: "latin_america", revenue_share_pct: 10, segments: ["smartphones"], note: "LatAm Samsung presence" }
+
+themes: ["global-smartphone-oem", "make-in-india-mobile"]
+
+links_to_universe:
+  - { company: "DIXON", edge: customer_of, segment: "Mobile & EMS", revenue_share_est: 0.15, note: "anchor client ~15% of mobile EMS revenue; analyst estimate FY25", confidence: high }
+  - { company: "SYRMA", edge: customer_of, segment: "Consumer Electronics", revenue_share_est: null, note: "consumer electronics EMS; share undisclosed", confidence: low }
+
+status:
+  health: "stable"
+  watch_for: ["Samsung India smartphone volume guidance", "Samsung ODM share shifts", "India mobile factory capacity decisions", "Samsung display/component business"]
+  as_of: "2026-06"
+  source: "TO_VERIFY"

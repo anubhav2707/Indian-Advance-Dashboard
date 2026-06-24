@@ -1,0 +1,25 @@
+meta:
+  entity_id: "bel"
+  type: customer
+  last_updated: "2026-06-08"
+
+identity:
+  name: "Bharat Electronics Ltd"
+  aliases: ["BEL", "Bharat Electronics", "Bharat Electronics Limited"]
+  kind: "defence / aerospace electronics PSU"
+  parent: "Government of India (Ministry of Defence)"
+
+exposure:
+  regions: ["India", "Global defence exports"]
+  end_markets: ["defence electronics", "aerospace avionics", "radar systems", "communication systems", "electronic warfare"]
+
+themes: ["india-defence-indigenisation"]
+
+links_to_universe:
+  - { company: "KAYNES", edge: customer_of, segment: "Aerospace & Defence", revenue_share_est: 0.15, note: "largest single client; est. ~15% of revenue; exact share not disclosed", confidence: medium }
+
+status:
+  health: "growing"
+  watch_for: ["BEL quarterly order book disclosures", "Union Budget defence allocation", "BEL export order wins", "DRDO program milestones that flow to BEL supply chain", "BEL indigenisation mandates"]
+  as_of: "2026-06"
+  source: "bel-india.com / quarterly results"

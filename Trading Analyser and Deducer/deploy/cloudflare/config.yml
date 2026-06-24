@@ -1,0 +1,26 @@
+# Cloudflare Tunnel config — publishes the Mac's local backend at api.themarketsage.com
+# without opening any inbound ports or needing a public IP.
+#
+# Setup (run once — see DEPLOY_CLOUDFLARE.md for full steps):
+#   1. cloudflared tunnel login                       # browser auth; pick themarketsage.com
+#   2. cloudflared tunnel create themarketsage-api    # prints the TUNNEL UUID + creds path
+#   3. Paste the UUID below (two places) and the creds path
+#   4. cloudflared tunnel route dns themarketsage-api api.themarketsage.com
+#   5. Install the launchd service (com.algoedge.cloudflared.plist)
+#
+# After creation, ~/.cloudflared/<UUID>.json holds the tunnel credentials.
+
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /Users/anubhav/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+# Keep the connection healthy + don't sit on a stale local response.
+originRequest:
+  connectTimeout: 30s
+  noTLSVerify: false
+
+ingress:
+  # All API traffic → the FastAPI backend running on the Mac (uvicorn :8001).
+  - hostname: api.themarketsage.com
+    service: http://localhost:8001
+  # Anything else gets a clean 404 instead of leaking other local services.
+  - service: http_status:404

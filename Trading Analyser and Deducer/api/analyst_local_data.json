@@ -1,0 +1,1581 @@
+{
+  "financials": {
+    "UJJIVANSFB": {
+      "periods": [
+        "Q1FY25",
+        "Q2FY25",
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Disbursement",
+          "values": {
+            "Q1FY25": "5,286",
+            "Q2FY25": "5,376",
+            "Q3FY25": "5,362",
+            "Q4FY25": "7,440",
+            "Q1FY26": "6,543",
+            "Q2FY26": "7,958",
+            "Q3FY26": "8,311",
+            "Q4FY26": "9,763"
+          },
+          "yoy": {
+            "Q1FY26": "23.8%",
+            "Q2FY26": "48.0%",
+            "Q3FY26": "55.0%",
+            "Q4FY26": "31.4%"
+          },
+          "qoq": {
+            "Q2FY25": "1.7%",
+            "Q3FY25": "-0.3%",
+            "Q4FY25": "38.8%",
+            "Q1FY26": "-12.1%",
+            "Q2FY26": "21.7%",
+            "Q3FY26": "4.8%",
+            "Q4FY26": "17.7%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "Gross Loan Book",
+          "values": {
+            "Q1FY25": "30,069",
+            "Q2FY25": "30,343",
+            "Q3FY25": "30,466",
+            "Q4FY25": "32,122",
+            "Q1FY26": "33,287",
+            "Q2FY26": "34,588",
+            "Q3FY26": "37,055",
+            "Q4FY26": "40,655"
+          },
+          "yoy": {
+            "Q1FY26": "10.7%",
+            "Q2FY26": "14.0%",
+            "Q3FY26": "21.6%",
+            "Q4FY26": "26.6%"
+          },
+          "qoq": {
+            "Q2FY25": "0.9%",
+            "Q3FY25": "0.4%",
+            "Q4FY25": "5.4%",
+            "Q1FY26": "3.6%",
+            "Q2FY26": "3.9%",
+            "Q3FY26": "7.1%",
+            "Q4FY26": "9.7%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q1FY25": "32,514",
+            "Q2FY25": "34,070",
+            "Q3FY25": "34,494",
+            "Q4FY25": "37,630",
+            "Q1FY26": "38,612",
+            "Q2FY26": "39,101",
+            "Q3FY26": "42,219",
+            "Q4FY26": "45,661"
+          },
+          "yoy": {
+            "Q1FY26": "18.8%",
+            "Q2FY26": "14.8%",
+            "Q3FY26": "22.2%",
+            "Q4FY26": "21.3%"
+          },
+          "qoq": {
+            "Q2FY25": "4.8%",
+            "Q3FY25": "1.2%",
+            "Q4FY25": "9.1%",
+            "Q1FY26": "2.6%",
+            "Q2FY26": "1.2%",
+            "Q3FY26": "7.5%",
+            "Q4FY26": "8.1%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q1FY25": "8,334",
+            "Q2FY25": "8,832",
+            "Q3FY25": "8,662",
+            "Q4FY25": "9,619",
+            "Q1FY26": "9,378",
+            "Q2FY26": "10,782",
+            "Q3FY26": "11,533",
+            "Q4FY26": "13,055"
+          },
+          "yoy": {
+            "Q1FY26": "12.5%",
+            "Q2FY26": "22.1%",
+            "Q3FY26": "33.1%",
+            "Q4FY26": "35.8%"
+          },
+          "qoq": {
+            "Q2FY25": "6.0%",
+            "Q3FY25": "-1.9%",
+            "Q4FY25": "11.0%",
+            "Q1FY26": "-2.5%",
+            "Q2FY26": "14.9%",
+            "Q3FY26": "7.0%",
+            "Q4FY26": "13.2%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "CASA Ratio",
+          "values": {
+            "Q1FY25": "25.6%",
+            "Q2FY25": "25.9%",
+            "Q3FY25": "25.1%",
+            "Q4FY25": "25.6%",
+            "Q1FY26": "24.3%",
+            "Q2FY26": "27.6%",
+            "Q3FY26": "27.3%",
+            "Q4FY26": "28.6%"
+          },
+          "yoy": {
+            "Q1FY26": "-5.1%",
+            "Q2FY26": "6.6%",
+            "Q3FY26": "8.8%",
+            "Q4FY26": "11.7%"
+          },
+          "qoq": {
+            "Q2FY25": "1.2%",
+            "Q3FY25": "-3.1%",
+            "Q4FY25": "2.0%",
+            "Q1FY26": "-5.1%",
+            "Q2FY26": "13.6%",
+            "Q3FY26": "-1.1%",
+            "Q4FY26": "4.8%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "LDR",
+          "values": {
+            "Q1FY25": "85.2%",
+            "Q2FY25": "87%",
+            "Q3FY25": "88.3%",
+            "Q4FY25": "84.9%",
+            "Q1FY26": "85.7%",
+            "Q2FY26": "88%",
+            "Q3FY26": "87.8%",
+            "Q4FY26": "89.0%"
+          },
+          "yoy": {
+            "Q1FY26": "0.6%",
+            "Q2FY26": "1.1%",
+            "Q3FY26": "-0.6%",
+            "Q4FY26": "4.8%"
+          },
+          "qoq": {
+            "Q2FY25": "2.1%",
+            "Q3FY25": "1.5%",
+            "Q4FY25": "-3.9%",
+            "Q1FY26": "0.9%",
+            "Q2FY26": "2.7%",
+            "Q3FY26": "-0.2%",
+            "Q4FY26": "1.4%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "PAR",
+          "values": {
+            "Q1FY25": "4.2%",
+            "Q2FY25": "5.08%",
+            "Q3FY25": "5.36%",
+            "Q4FY25": "4.5%",
+            "Q1FY26": "4.8%",
+            "Q2FY26": "4.45%",
+            "Q3FY26": "3.98%",
+            "Q4FY26": "3.54%"
+          },
+          "yoy": {
+            "Q1FY26": "14.3%",
+            "Q2FY26": "-12.4%",
+            "Q3FY26": "-25.7%",
+            "Q4FY26": "-21.3%"
+          },
+          "qoq": {
+            "Q2FY25": "21.0%",
+            "Q3FY25": "5.5%",
+            "Q4FY25": "-16.0%",
+            "Q1FY26": "6.7%",
+            "Q2FY26": "-7.3%",
+            "Q3FY26": "-10.6%",
+            "Q4FY26": "-11.1%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        },
+        {
+          "metric": "GNPA",
+          "values": {
+            "Q1FY25": "2.3%",
+            "Q2FY25": "2.51%",
+            "Q3FY25": "2.68%",
+            "Q4FY25": "2.2%",
+            "Q1FY26": "2.5%",
+            "Q2FY26": "2.46%",
+            "Q3FY26": "2.39%",
+            "Q4FY26": "2.27%"
+          },
+          "yoy": {
+            "Q1FY26": "8.7%",
+            "Q2FY26": "-2.0%",
+            "Q3FY26": "-10.8%",
+            "Q4FY26": "3.2%"
+          },
+          "qoq": {
+            "Q2FY25": "9.1%",
+            "Q3FY25": "6.8%",
+            "Q4FY25": "-17.9%",
+            "Q1FY26": "13.6%",
+            "Q2FY26": "-1.6%",
+            "Q3FY26": "-2.8%",
+            "Q4FY26": "-5.0%"
+          },
+          "sources": [
+            "local_bse_business_updates"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-02T14:13:27",
+          "headline": "Key Business Numbers Q4 FY 2025-26",
+          "subject": "Key Business Numbers Q4 FY2025-26",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/9858e0e4-157a-42c5-9df4-e6fc2347c5f5.pdf"
+        },
+        {
+          "date": "2026-01-03T17:15:49",
+          "headline": "Intimation regarding key business numbers for Q3 FY 2025-26",
+          "subject": "Key Business Numbers Q3 FY 2025-26",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/f0b98b83-0ac9-4531-80a8-21bb4a9db3e7.pdf"
+        },
+        {
+          "date": "2025-10-03T18:45:10",
+          "headline": "Key Business Numbers - Q2 FY 2025-26",
+          "subject": "Key Business Numbers - Q2 FY 2025-26",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/a74ad698-33a0-4231-beca-708af5f1ad1b.pdf"
+        },
+        {
+          "date": "2025-07-04T11:53:30",
+          "headline": "Intimation of Key Business Numbers for Q1 FY 26",
+          "subject": "Key Business Numbers - Q1 FY26",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/0f4e1f6c-18d9-48ed-817c-17660c300ec2.pdf"
+        }
+      ],
+      "guidance": [],
+      "source_url": "https://www.bseindia.com/stock-share-price/ujjivan-small-finance-bank-ltd/ujjivansfb/542904/corp-announcements",
+      "fetched_at": "2026-06-01T12:46:05Z",
+      "note": "Local data derived from BSE Key Business Numbers filings."
+    },
+    "SOUTHBANK": {
+      "periods": [
+        "Q1FY25",
+        "Q2FY25",
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Gross Advances",
+          "values": {
+            "Q4FY25": "87,579",
+            "Q3FY26": "96,765",
+            "Q4FY26": "1,01,295",
+            "Q3FY25": "86,966",
+            "Q2FY25": "84,714",
+            "Q2FY26": "92,287",
+            "Q1FY25": "82,580",
+            "Q1FY26": "89,201"
+          },
+          "yoy": {
+            "Q4FY25": "15.66%",
+            "Q3FY25": "11.27 %*",
+            "Q2FY25": "9%*",
+            "Q1FY25": "8.02 %",
+            "Q3FY26": "11.3%",
+            "Q4FY26": "15.7%",
+            "Q2FY26": "8.9%",
+            "Q1FY26": "8.0%"
+          },
+          "qoq": {
+            "Q4FY25": "0.7%",
+            "Q3FY26": "4.9%",
+            "Q4FY26": "4.7%",
+            "Q3FY25": "2.7%",
+            "Q2FY25": "2.6%",
+            "Q2FY26": "3.5%",
+            "Q1FY26": "1.9%"
+          },
+          "sources": [
+            "78a44e80-0730-46fb-ace3-fcce3cf4c1b4",
+            "7907a647-84d7-4386-8106-6fd441726963",
+            "799460e7-a3aa-4330-b309-85fe18cbdca8",
+            "cdda3a49-d611-432e-b025-097d6acc3b44"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY25": "1,07,526",
+            "Q3FY26": "1,18,211",
+            "Q4FY26": "1,23,346",
+            "Q3FY25": "1,05,387",
+            "Q2FY25": "1,05,451",
+            "Q2FY26": "1,15,635",
+            "Q1FY25": "1,03,532",
+            "Q1FY26": "1,12,922"
+          },
+          "yoy": {
+            "Q4FY25": "14.71%",
+            "Q3FY25": "12.17 %",
+            "Q2FY25": "10%",
+            "Q1FY25": "9.07 %",
+            "Q3FY26": "12.2%",
+            "Q4FY26": "14.7%",
+            "Q2FY26": "9.7%",
+            "Q1FY26": "9.1%"
+          },
+          "qoq": {
+            "Q4FY25": "2.0%",
+            "Q3FY26": "2.2%",
+            "Q4FY26": "4.3%",
+            "Q3FY25": "-0.1%",
+            "Q2FY25": "1.9%",
+            "Q2FY26": "2.4%",
+            "Q1FY26": "5.0%"
+          },
+          "sources": [
+            "78a44e80-0730-46fb-ace3-fcce3cf4c1b4",
+            "7907a647-84d7-4386-8106-6fd441726963",
+            "799460e7-a3aa-4330-b309-85fe18cbdca8",
+            "cdda3a49-d611-432e-b025-097d6acc3b44"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q4FY25": "33,730",
+            "Q3FY26": "37,640",
+            "Q4FY26": "39,621",
+            "Q3FY25": "32,830",
+            "Q2FY25": "33,530",
+            "Q2FY26": "36,841",
+            "Q1FY25": "33,196",
+            "Q1FY26": "36,204"
+          },
+          "yoy": {
+            "Q4FY25": "17.47%",
+            "Q3FY25": "14.65 %",
+            "Q2FY25": "10%",
+            "Q1FY25": "9.06 %",
+            "Q3FY26": "14.7%",
+            "Q4FY26": "17.5%",
+            "Q2FY26": "9.9%",
+            "Q1FY26": "9.1%"
+          },
+          "qoq": {
+            "Q4FY25": "2.7%",
+            "Q3FY26": "2.2%",
+            "Q4FY26": "5.3%",
+            "Q3FY25": "-2.1%",
+            "Q2FY25": "1.0%",
+            "Q2FY26": "1.8%",
+            "Q1FY26": "7.3%"
+          },
+          "sources": [
+            "78a44e80-0730-46fb-ace3-fcce3cf4c1b4",
+            "7907a647-84d7-4386-8106-6fd441726963",
+            "799460e7-a3aa-4330-b309-85fe18cbdca8",
+            "cdda3a49-d611-432e-b025-097d6acc3b44"
+          ]
+        },
+        {
+          "metric": "CASA Ratio",
+          "values": {
+            "Q4FY25": "31.37 %",
+            "Q3FY26": "31.84 %",
+            "Q4FY26": "32.12%",
+            "Q3FY25": "31.15 %",
+            "Q2FY25": "31.80%",
+            "Q2FY26": "31.86%",
+            "Q1FY25": "32.06 %",
+            "Q1FY26": "32.06 %"
+          },
+          "yoy": {
+            "Q4FY25": "75bps",
+            "Q3FY25": "69 bps",
+            "Q3FY26": "2.2%",
+            "Q4FY26": "2.4%",
+            "Q2FY26": "0.2%",
+            "Q1FY26": "0.0%"
+          },
+          "qoq": {
+            "Q4FY25": "0.7%",
+            "Q3FY26": "-0.1%",
+            "Q4FY26": "0.9%",
+            "Q3FY25": "-2.0%",
+            "Q2FY25": "-0.8%",
+            "Q2FY26": "-0.6%",
+            "Q1FY26": "2.2%"
+          },
+          "sources": [
+            "78a44e80-0730-46fb-ace3-fcce3cf4c1b4",
+            "7907a647-84d7-4386-8106-6fd441726963",
+            "799460e7-a3aa-4330-b309-85fe18cbdca8",
+            "cdda3a49-d611-432e-b025-097d6acc3b44"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-01T18:16:14",
+          "headline": "Intimation regarding Business Updates for the financial year ended March 31, 2026",
+          "subject": "Intimation Regarding Business Updates For The Financial Year Ended March 31, 2026",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/f08666b8-7b24-47bc-87a3-c9bee5b8365b.pdf"
+        },
+        {
+          "date": "2026-01-01T17:45:03",
+          "headline": "Business Updates for the quarter ended December 31, 2025",
+          "subject": "Business Updates For The Quarter Ended December 31, 2025",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/c18fea92-7a5a-4dd9-9ba6-9f5e71bd0636.pdf"
+        },
+        {
+          "date": "2025-10-01T21:31:19",
+          "headline": "Business updates for the quarter ended Sep 30, 2025",
+          "subject": "Business Updates For The Quarter Ended Sep 30, 2025",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/8b1bae73-0247-47d9-8c7e-af4df95057ec.pdf"
+        },
+        {
+          "date": "2025-07-01T19:03:00",
+          "headline": "Business Updates for the Quarter ended June 30, 2025",
+          "subject": "Business Updates For The Quarter Ended June 30, 2025",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/5574223e-cc19-4bf2-90d7-44874e2459cc.pdf"
+        }
+      ],
+      "guidance": [],
+      "source_url": "https://www.bseindia.com/stock-share-price/south-indian-bank-ltd/southbank/532218/corp-announcements",
+      "fetched_at": "2026-06-02T04:58:00.433412Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "KOTAKBANK": {
+      "periods": [
+        "Q2FY25",
+        "Q1FY26",
+        "Q2FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Net Advances",
+          "values": {
+            "Q2FY26": "4,62,552",
+            "Q1FY26": "4,44,823",
+            "Q2FY25": "3,99,522"
+          },
+          "yoy": {
+            "Q2FY26": "15.8%"
+          },
+          "qoq": {
+            "Q2FY26": "4.0%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        },
+        {
+          "metric": "Average Net Advances",
+          "values": {
+            "Q2FY26": "4,47,809",
+            "Q1FY26": "4,30,449",
+            "Q2FY25": "3,90,590"
+          },
+          "yoy": {
+            "Q2FY26": "14.6%"
+          },
+          "qoq": {
+            "Q2FY26": "4.0%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q2FY26": "5,28,776",
+            "Q1FY26": "5,12,838",
+            "Q2FY25": "4,61,454"
+          },
+          "yoy": {
+            "Q2FY26": "14.6%"
+          },
+          "qoq": {
+            "Q2FY26": "3.1%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        },
+        {
+          "metric": "Average Total Deposits",
+          "values": {
+            "Q2FY26": "5,10,138",
+            "Q1FY26": "4,91,998",
+            "Q2FY25": "4,46,110"
+          },
+          "yoy": {
+            "Q2FY26": "14.4%"
+          },
+          "qoq": {
+            "Q2FY26": "3.7%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q2FY26": "2,23,791",
+            "Q1FY26": "2,09,645",
+            "Q2FY25": "2,01,275"
+          },
+          "yoy": {
+            "Q2FY26": "11.2%"
+          },
+          "qoq": {
+            "Q2FY26": "6.7%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        },
+        {
+          "metric": "Average CASA Deposits",
+          "values": {
+            "Q2FY26": "1,98,250",
+            "Q1FY26": "1,91,995",
+            "Q2FY25": "1,86,676"
+          },
+          "yoy": {
+            "Q2FY26": "6.2%"
+          },
+          "qoq": {
+            "Q2FY26": "3.3%"
+          },
+          "sources": [
+            "276fce16-e77e-4faa-b099-8704c94c997b"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2025-10-04T13:04:39",
+          "headline": "Bank''s provisional deposits and advances numbers as on 30th September 2025, subject to limited review by statutory auditors",
+          "subject": "Intimation Under Regulation 30 Of The SEBI (Listing Obligations And Disclosure Requirements) Regulations, 2015",
+          "category": "Company Update",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/378e7c29-eaef-424f-97a7-d47d07a135f6.pdf"
+        }
+      ],
+      "guidance": [],
+      "source_url": "https://www.bseindia.com/stock-share-price/kotak-mahindra-bank-ltd/kotakbank/500247/corp-announcements",
+      "fetched_at": "2026-06-02T04:58:01.237357Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "HDFCBANK": {
+      "periods": [
+        "Q3FY25",
+        "Q4FY25",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Gross Advances",
+          "values": {
+            "Q4FY25": "26,43,500",
+            "Q2FY26": "27,69,200",
+            "Q3FY26": "28,44,600",
+            "Q4FY26": "29,60,000",
+            "Q3FY25": "25,42,600"
+          },
+          "yoy": {
+            "Q3FY26": "11.9%",
+            "Q4FY26": "12.0%"
+          },
+          "qoq": {
+            "Q4FY25": "4.0%",
+            "Q3FY26": "2.7%",
+            "Q4FY26": "4.1%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY25": "27,14,700",
+            "Q2FY26": "28,01,800",
+            "Q3FY26": "28,60,100",
+            "Q4FY26": "31,05,500",
+            "Q3FY25": "25,63,800"
+          },
+          "yoy": {
+            "Q3FY26": "11.6%",
+            "Q4FY26": "14.4%"
+          },
+          "qoq": {
+            "Q4FY25": "5.9%",
+            "Q3FY26": "2.1%",
+            "Q4FY26": "8.6%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "Average Total Deposits",
+          "values": {
+            "Q4FY25": "25,28,000",
+            "Q2FY26": "27,10,500",
+            "Q3FY26": "27,52,400",
+            "Q4FY26": "28,51,100",
+            "Q3FY25": "24,52,800"
+          },
+          "yoy": {
+            "Q3FY26": "12.2%",
+            "Q4FY26": "12.8%"
+          },
+          "qoq": {
+            "Q4FY25": "3.1%",
+            "Q3FY26": "1.5%",
+            "Q4FY26": "3.6%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q4FY25": "9,44,600",
+            "Q2FY26": "9,49,200",
+            "Q3FY26": "9,61,200",
+            "Q4FY26": "10,60,500",
+            "Q3FY25": "8,72,700"
+          },
+          "yoy": {
+            "Q3FY26": "10.1%",
+            "Q4FY26": "12.3%"
+          },
+          "qoq": {
+            "Q4FY25": "8.2%",
+            "Q3FY26": "1.3%",
+            "Q4FY26": "10.3%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "Average CASA Deposits",
+          "values": {
+            "Q4FY25": "8,28,900",
+            "Q2FY26": "8,77,000",
+            "Q3FY26": "8,98,400",
+            "Q4FY26": "9,18,400",
+            "Q3FY25": "8,17,600"
+          },
+          "yoy": {
+            "Q3FY26": "9.9%",
+            "Q4FY26": "10.8%"
+          },
+          "qoq": {
+            "Q4FY25": "1.4%",
+            "Q3FY26": "2.4%",
+            "Q4FY26": "2.2%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "Term Deposits",
+          "values": {
+            "Q4FY25": "16,99,100",
+            "Q2FY26": "18,33,500",
+            "Q3FY26": "18,54,000",
+            "Q4FY26": "19,32,700",
+            "Q3FY25": "16,35,200"
+          },
+          "yoy": {
+            "Q3FY26": "13.4%",
+            "Q4FY26": "13.7%"
+          },
+          "qoq": {
+            "Q4FY25": "3.9%",
+            "Q3FY26": "1.1%",
+            "Q4FY26": "4.2%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        },
+        {
+          "metric": "Average Gross Advances",
+          "values": {
+            "Q4FY25": "26,95,500",
+            "Q2FY26": "27,94,600",
+            "Q3FY26": "28,64,100",
+            "Q4FY26": "29,64,400",
+            "Q3FY25": "26,27,600"
+          },
+          "yoy": {
+            "Q3FY26": "9.0%",
+            "Q4FY26": "10.0%"
+          },
+          "qoq": {
+            "Q4FY25": "2.6%",
+            "Q3FY26": "2.5%",
+            "Q4FY26": "3.5%"
+          },
+          "sources": [
+            "8c8ea48b-121f-4d52-aa8e-1b2b61812580",
+            "6fc9961b-62c7-47f9-8020-a658653a4c7f"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-04T08:36:12",
+          "headline": "Intimation under SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015",
+          "subject": "Intimation Under SEBI (Listing Obligations And Disclosure Requirements) Regulations, 2015",
+          "category": "General",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/cacaa5a3-70a6-4a3d-aae7-3d5fceb74aac.pdf"
+        },
+        {
+          "date": "2026-01-05T07:51:10",
+          "headline": "Intimation under SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015",
+          "subject": "Intimation Under SEBI (Listing Obligations And Disclosure Requirements) Regulations, 2015",
+          "category": "General",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/98453f7b-7494-467f-bf2d-e7bde8ca3fc7.pdf"
+        }
+      ],
+      "guidance": [],
+      "source_url": "https://www.bseindia.com/stock-share-price/hdfc-bank-ltd/hdfcbank/500180/corp-announcements",
+      "fetched_at": "2026-06-23T06:36:33.985676Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "AXISBANK": {
+      "periods": [
+        "Q1FY25",
+        "Q2FY25",
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Net Advances",
+          "values": {
+            "Q4FY26": "12,33,570",
+            "Q3FY26": "11,59,052",
+            "Q2FY26": "11,16,703",
+            "Q1FY26": "10,59,724",
+            "Q4FY25": "10,40,811",
+            "Q3FY25": "10,14,564",
+            "Q2FY25": "9,99,979",
+            "Q1FY25": "9,80,092",
+            "Q4FY24": "9,65,068"
+          },
+          "yoy": {
+            "Q4FY26": "18.5%",
+            "Q3FY26": "14.2%",
+            "Q2FY26": "11.7%",
+            "Q1FY26": "8.1%",
+            "Q4FY25": "7.8%"
+          },
+          "qoq": {
+            "Q4FY26": "6.4%",
+            "Q3FY26": "3.8%",
+            "Q2FY26": "5.4%",
+            "Q1FY26": "1.8%",
+            "Q4FY25": "2.6%",
+            "Q3FY25": "1.5%",
+            "Q2FY25": "2.0%",
+            "Q1FY25": "1.6%"
+          },
+          "sources": [
+            "efaae734-0d70-44d7-92c1-03ffe6d2bf33",
+            "5bd4a8fc-34c8-466e-b00d-09744d0dc60e",
+            "65b24b66-ee15-4d20-9c13-08dedf063c3c",
+            "313958da-c5c0-4571-bcaa-e8acee2ae555",
+            "954219c4-3eb3-4852-b159-85f2bc0a6fbd",
+            "f4b183fe-0070-4df4-8e01-4df5007356fd",
+            "c5f3e43b-2b65-4cf1-ac7d-318f7620509c",
+            "f40b1e67-6727-45e3-80af-68ae5f595078",
+            "0b09fa91-43f5-4855-9d1f-395b97e004be"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY26": "13,35,834",
+            "Q3FY26": "12,60,786",
+            "Q2FY26": "12,03,487",
+            "Q1FY26": "11,61,615",
+            "Q4FY25": "11,72,952",
+            "Q3FY25": "10,95,883",
+            "Q2FY25": "10,86,744",
+            "Q1FY25": "10,62,484",
+            "Q4FY24": "10,68,641"
+          },
+          "yoy": {
+            "Q4FY26": "13.9%",
+            "Q3FY26": "15.0%",
+            "Q2FY26": "10.7%",
+            "Q1FY26": "9.3%",
+            "Q4FY25": "9.8%"
+          },
+          "qoq": {
+            "Q4FY26": "6.0%",
+            "Q3FY26": "4.8%",
+            "Q2FY26": "3.6%",
+            "Q1FY26": "-1.0%",
+            "Q4FY25": "7.0%",
+            "Q3FY25": "0.8%",
+            "Q2FY25": "2.3%",
+            "Q1FY25": "-0.6%"
+          },
+          "sources": [
+            "efaae734-0d70-44d7-92c1-03ffe6d2bf33",
+            "5bd4a8fc-34c8-466e-b00d-09744d0dc60e",
+            "65b24b66-ee15-4d20-9c13-08dedf063c3c",
+            "313958da-c5c0-4571-bcaa-e8acee2ae555",
+            "954219c4-3eb3-4852-b159-85f2bc0a6fbd",
+            "f4b183fe-0070-4df4-8e01-4df5007356fd",
+            "c5f3e43b-2b65-4cf1-ac7d-318f7620509c",
+            "f40b1e67-6727-45e3-80af-68ae5f595078",
+            "0b09fa91-43f5-4855-9d1f-395b97e004be"
+          ]
+        },
+        {
+          "metric": "CASA Ratio",
+          "values": {
+            "Q4FY26": "40%",
+            "Q3FY26": "39%",
+            "Q2FY26": "40%",
+            "Q1FY26": "40%",
+            "Q4FY25": "41%",
+            "Q1FY25": "42%",
+            "Q4FY24": "43%"
+          },
+          "yoy": {
+            "Q4FY26": "-2.4%",
+            "Q1FY26": "-4.8%",
+            "Q4FY25": "-4.7%"
+          },
+          "qoq": {
+            "Q4FY26": "2.6%",
+            "Q3FY26": "-2.5%",
+            "Q2FY26": "0.0%",
+            "Q1FY26": "-2.4%",
+            "Q1FY25": "-2.3%"
+          },
+          "sources": [
+            "efaae734-0d70-44d7-92c1-03ffe6d2bf33",
+            "5bd4a8fc-34c8-466e-b00d-09744d0dc60e",
+            "65b24b66-ee15-4d20-9c13-08dedf063c3c",
+            "313958da-c5c0-4571-bcaa-e8acee2ae555",
+            "954219c4-3eb3-4852-b159-85f2bc0a6fbd",
+            "f40b1e67-6727-45e3-80af-68ae5f595078",
+            "0b09fa91-43f5-4855-9d1f-395b97e004be"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-25T12:53:03",
+          "headline": "Press Release - Q4FY26",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/3d00e0d2-9082-42b2-afda-fb79ec7a6245.pdf"
+        },
+        {
+          "date": "2026-01-26T13:38:02",
+          "headline": "Press Release",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/e72efa17-3dbc-4cf2-a16f-f355f9c5849c.pdf"
+        },
+        {
+          "date": "2025-10-15T15:50:58",
+          "headline": "Press Release Q2FY26",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/d167cede-651e-44ad-a11d-97ed231d9c38.pdf"
+        },
+        {
+          "date": "2025-07-17T15:56:48",
+          "headline": "Press Release",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/b5b054b5-a0f2-4d5d-bd9e-243e7b1326f9.pdf"
+        },
+        {
+          "date": "2025-04-24T17:24:43",
+          "headline": "Press Release FY25",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/1df88404-ad70-4dc6-b846-6e0fc3b18209.pdf"
+        },
+        {
+          "date": "2025-01-16T16:00:02",
+          "headline": "Press Release Q3FY25",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/c2e93eff-579d-443a-b649-b291cc189b7e.pdf"
+        },
+        {
+          "date": "2024-10-17T15:59:35",
+          "headline": "Press Release - Q2FY25",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/461714ba-11f4-4ba2-bc74-2482d261a5c9.pdf"
+        },
+        {
+          "date": "2024-07-24T16:19:36",
+          "headline": "Press Release Q1FY25.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/b996e02d-f565-4215-8ac7-1ece11323017.pdf"
+        },
+        {
+          "date": "2024-04-24T16:37:40",
+          "headline": "Press release and investor presentation - financial results FY24",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/447bbcb4-3eda-40c4-a079-f4c3f850db5f.pdf"
+        }
+      ],
+      "guidance": [
+        "The advanced solution revolutionizes branch banking by offering a full range of banking services in a compact format."
+      ],
+      "source_url": "https://www.bseindia.com/stock-share-price/axis-bank-ltd/axisbank/532215/corp-announcements",
+      "fetched_at": "2026-06-23T06:36:57.498613Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "AUBANK": {
+      "periods": [
+        "Q1FY25",
+        "Q2FY25",
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Gross Loan Book",
+          "values": {
+            "Q4FY26": "1,40,327",
+            "Q3FY26": "1,29,898",
+            "Q2FY26": "1,22,877",
+            "Q1FY26": "117,624",
+            "Q4FY25": "1,15,704",
+            "Q3FY25": "1,08,921",
+            "Q2FY25": "105,031"
+          },
+          "yoy": {
+            "Q4FY26": "21.3%",
+            "Q3FY26": "19.3%",
+            "Q2FY26": "17.0%"
+          },
+          "qoq": {
+            "Q4FY26": "8.0%",
+            "Q3FY26": "5.7%",
+            "Q2FY26": "4.5%",
+            "Q1FY26": "1.7%",
+            "Q4FY25": "6.2%",
+            "Q3FY25": "3.7%"
+          },
+          "sources": [
+            "81f7037f-2311-4f25-b5ba-f18a43802f59",
+            "e7d70830-354a-44e8-bf87-71096943d0f6",
+            "2ce355e3-7223-4187-a130-2cc4f77bccba",
+            "13bd5dfe-1b3d-48de-bc7a-2b1546b7cf1c",
+            "4697820a-1343-4612-9414-eae5e537f6ca",
+            "f2b3650d-570c-449e-add6-16771d8af99f",
+            "228fe3d1-17fa-4824-99a7-fd85df1bd422",
+            "d9b810b2-fb8c-4f75-891c-1dba1a5a7117"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY26": "1,52,661",
+            "Q3FY26": "1,38,415",
+            "Q2FY26": "1,32,509",
+            "Q1FY26": "1,27,696",
+            "Q4FY25": "1,24,269",
+            "Q3FY25": "1,12,260",
+            "Q2FY25": "109,693",
+            "Q1FY25": "90,702"
+          },
+          "yoy": {
+            "Q4FY26": "22.8%",
+            "Q3FY26": "23.3%",
+            "Q2FY26": "20.8%",
+            "Q1FY26": "40.8%"
+          },
+          "qoq": {
+            "Q4FY26": "10.3%",
+            "Q3FY26": "4.5%",
+            "Q2FY26": "3.8%",
+            "Q1FY26": "2.8%",
+            "Q4FY25": "10.7%",
+            "Q3FY25": "2.3%",
+            "Q2FY25": "20.9%"
+          },
+          "sources": [
+            "81f7037f-2311-4f25-b5ba-f18a43802f59",
+            "e7d70830-354a-44e8-bf87-71096943d0f6",
+            "2ce355e3-7223-4187-a130-2cc4f77bccba",
+            "13bd5dfe-1b3d-48de-bc7a-2b1546b7cf1c",
+            "4697820a-1343-4612-9414-eae5e537f6ca",
+            "f2b3650d-570c-449e-add6-16771d8af99f",
+            "228fe3d1-17fa-4824-99a7-fd85df1bd422",
+            "d9b810b2-fb8c-4f75-891c-1dba1a5a7117",
+            "60a91a99-1ca8-4a51-93a5-89e745af3ba3"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q4FY26": "43,357",
+            "Q1FY26": "37,241",
+            "Q2FY25": "35,521",
+            "Q1FY25": "32,035"
+          },
+          "yoy": {
+            "Q1FY26": "16.3%"
+          },
+          "qoq": {
+            "Q2FY25": "10.9%"
+          },
+          "sources": [
+            "81f7037f-2311-4f25-b5ba-f18a43802f59",
+            "4697820a-1343-4612-9414-eae5e537f6ca",
+            "d9b810b2-fb8c-4f75-891c-1dba1a5a7117",
+            "60a91a99-1ca8-4a51-93a5-89e745af3ba3"
+          ]
+        },
+        {
+          "metric": "CASA Ratio",
+          "values": {
+            "Q4FY26": "28%",
+            "Q2FY26": "29.4%",
+            "Q1FY26": "29.2%",
+            "Q4FY25": "29%",
+            "Q3FY25": "30.6%",
+            "Q2FY25": "32%",
+            "Q1FY25": "33%"
+          },
+          "yoy": {
+            "Q4FY26": "-3.4%",
+            "Q2FY26": "-8.1%",
+            "Q1FY26": "-11.5%"
+          },
+          "qoq": {
+            "Q2FY26": "0.7%",
+            "Q1FY26": "0.7%",
+            "Q4FY25": "-5.2%",
+            "Q3FY25": "-4.4%",
+            "Q2FY25": "-3.0%"
+          },
+          "sources": [
+            "81f7037f-2311-4f25-b5ba-f18a43802f59",
+            "13bd5dfe-1b3d-48de-bc7a-2b1546b7cf1c",
+            "4697820a-1343-4612-9414-eae5e537f6ca",
+            "f2b3650d-570c-449e-add6-16771d8af99f",
+            "228fe3d1-17fa-4824-99a7-fd85df1bd422",
+            "d9b810b2-fb8c-4f75-891c-1dba1a5a7117",
+            "60a91a99-1ca8-4a51-93a5-89e745af3ba3"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-27T16:36:58",
+          "headline": "In continuation to our disclosure for Audited Financial Results of AU Small Finance Bank Limited ('the Bank') for the Quarter and Financial Year ended on March 31, 2026, we submit herewith ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/496f5d4e-4d54-44c3-bae0-c868a50eeb82.pdf"
+        },
+        {
+          "date": "2026-01-20T17:25:27",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited ('the Bank') for the Quarter and Nine months ended on December 31, 2025, we submit herewith ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/dfd04b6e-c49a-4253-a0f3-95780e93e2ae.pdf"
+        },
+        {
+          "date": "2026-01-20T17:24:28",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited ('the Bank') for the Quarter and Nine months ended on December 31, 2025, we submit herewith ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/6652d2af-bc97-4bea-a1cc-a39860e05c79.pdf"
+        },
+        {
+          "date": "2025-10-17T16:08:51",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited ('the Bank') for the Quarter and Half Year ended on September 30, 2025, we submit herewith ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/c5d4975f-c988-4d8c-aa55-8a648825167c.pdf"
+        },
+        {
+          "date": "2025-07-19T16:41:28",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited ('the Bank') for the Quarter ended on June 30, 2025, we submit herewith the Press Release ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/f221d083-178e-4be2-a9fc-9ede2cdf2735.pdf"
+        },
+        {
+          "date": "2025-04-22T16:23:13",
+          "headline": "Press Release on Audited Financial Results of AU Small Finance Bank Limited for the Quarter and Financial Year ended on March 31, 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/fa428737-f989-4183-8cb8-9372acfded60.pdf"
+        },
+        {
+          "date": "2025-01-24T15:49:56",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited for the Quarter and Nine months ended on December 31, 2024, we are submitting herewith ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/40c8f08a-e064-4641-8953-63fa4700d010.pdf"
+        },
+        {
+          "date": "2024-10-23T16:00:49",
+          "headline": "In continuation to our disclosure for unaudited financial results of AU Small Finance Bank Limited ('the Bank') for the Quarter and Half Year ended on September 30, 2024, we are submitting ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/fbed75bf-8464-4545-8f6c-fb2654509868.pdf"
+        },
+        {
+          "date": "2024-07-25T16:11:53",
+          "headline": "In continuation to outcome of board meeting held on July 25, 2024 regarding approval of the Board to submit application for transition from Small Finance Bank to a Universal Bank and unaudited ....",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/2800d740-8b42-40c6-9dc0-0f2082c83baa.pdf"
+        }
+      ],
+      "guidance": [
+        "• Launched ‘M’ circle: a distinctive women’s banking proposition designed to offer personalized privileges, curated financial solutions, and exclusive lifestyle experiences tailored to their unique needs and aspirations."
+      ],
+      "source_url": "https://www.bseindia.com/stock-share-price/au-small-finance-bank-ltd/aubank/540611/corp-announcements",
+      "fetched_at": "2026-06-23T06:37:08.719777Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "RBLBANK": {
+      "periods": [
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "Net Advances",
+          "values": {
+            "Q4FY26": "114,232",
+            "Q3FY26": "1,03,086",
+            "Q2FY26": "1,00,529",
+            "Q1FY26": "94,431",
+            "Q4FY25": "92,618",
+            "Q3FY25": "90,412"
+          },
+          "yoy": {
+            "Q4FY26": "23.3%",
+            "Q3FY26": "14.0%"
+          },
+          "qoq": {
+            "Q4FY26": "10.8%",
+            "Q3FY26": "2.5%",
+            "Q2FY26": "6.5%",
+            "Q1FY26": "2.0%",
+            "Q4FY25": "2.4%"
+          },
+          "sources": [
+            "545c501f-2585-4da3-8021-2025ac8339a9",
+            "ab6174e4-ffa0-4dc4-b4ba-c90ff4f56886",
+            "454a70af-1aa1-475c-89ba-b2d52d1017ef",
+            "d5b88788-eb89-47c5-a57b-29526461aa8d",
+            "de3ef03f-0d35-46ec-a784-8b0de53d2568",
+            "78e652ac-7bc3-4932-b74b-d9cf57ebb400"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY26": "139,018",
+            "Q3FY26": "119,721",
+            "Q2FY26": "116,667",
+            "Q1FY26": "112,734",
+            "Q4FY25": "110,944",
+            "Q3FY25": "106,753"
+          },
+          "yoy": {
+            "Q4FY26": "25.3%",
+            "Q3FY26": "12.1%"
+          },
+          "qoq": {
+            "Q4FY26": "16.1%",
+            "Q3FY26": "2.6%",
+            "Q2FY26": "3.5%",
+            "Q1FY26": "1.6%",
+            "Q4FY25": "3.9%"
+          },
+          "sources": [
+            "545c501f-2585-4da3-8021-2025ac8339a9",
+            "ab6174e4-ffa0-4dc4-b4ba-c90ff4f56886",
+            "454a70af-1aa1-475c-89ba-b2d52d1017ef",
+            "d5b88788-eb89-47c5-a57b-29526461aa8d",
+            "de3ef03f-0d35-46ec-a784-8b0de53d2568",
+            "78e652ac-7bc3-4932-b74b-d9cf57ebb400"
+          ]
+        },
+        {
+          "metric": "CASA Deposits",
+          "values": {
+            "Q4FY26": "46,723",
+            "Q3FY26": "36,972",
+            "Q2FY26": "37,169",
+            "Q1FY26": "36,614",
+            "Q4FY25": "37,886",
+            "Q3FY25": "35,022"
+          },
+          "yoy": {
+            "Q4FY26": "23.3%",
+            "Q3FY26": "5.6%"
+          },
+          "qoq": {
+            "Q4FY26": "26.4%",
+            "Q3FY26": "-0.5%",
+            "Q2FY26": "1.5%",
+            "Q1FY26": "-3.4%",
+            "Q4FY25": "8.2%"
+          },
+          "sources": [
+            "545c501f-2585-4da3-8021-2025ac8339a9",
+            "ab6174e4-ffa0-4dc4-b4ba-c90ff4f56886",
+            "454a70af-1aa1-475c-89ba-b2d52d1017ef",
+            "d5b88788-eb89-47c5-a57b-29526461aa8d",
+            "de3ef03f-0d35-46ec-a784-8b0de53d2568",
+            "78e652ac-7bc3-4932-b74b-d9cf57ebb400"
+          ]
+        },
+        {
+          "metric": "CASA Ratio",
+          "values": {
+            "Q4FY26": "33.6%",
+            "Q3FY26": "30.9%",
+            "Q2FY26": "31.9%",
+            "Q1FY26": "32.5%",
+            "Q4FY25": "34.1%",
+            "Q3FY25": "32.8%"
+          },
+          "yoy": {
+            "Q4FY26": "-1.5%",
+            "Q3FY26": "-5.8%"
+          },
+          "qoq": {
+            "Q4FY26": "8.7%",
+            "Q3FY26": "-3.1%",
+            "Q2FY26": "-1.8%",
+            "Q1FY26": "-4.7%",
+            "Q4FY25": "4.0%"
+          },
+          "sources": [
+            "545c501f-2585-4da3-8021-2025ac8339a9",
+            "ab6174e4-ffa0-4dc4-b4ba-c90ff4f56886",
+            "454a70af-1aa1-475c-89ba-b2d52d1017ef",
+            "d5b88788-eb89-47c5-a57b-29526461aa8d",
+            "de3ef03f-0d35-46ec-a784-8b0de53d2568",
+            "78e652ac-7bc3-4932-b74b-d9cf57ebb400"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-25T13:57:52",
+          "headline": "RBL Bank Limited informs the exchange about press release.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/6ffeb39b-9589-4c26-b8ae-162e12d863bc.pdf"
+        },
+        {
+          "date": "2026-01-17T13:00:17",
+          "headline": "RBL Bank Limited informs the exchange about Press Release on the financial results for the quarter ended December 31, 2025.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/ea07a4ee-7c80-470b-b62a-399106e4748a.pdf"
+        },
+        {
+          "date": "2025-10-18T19:45:11",
+          "headline": "RBL Bank Ltd inform about Press release on Financial results for the quarter and  half year ended on September, 30, 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/02cb9af5-dd08-411d-b792-34a44993bd5b.pdf"
+        },
+        {
+          "date": "2025-07-19T13:38:05",
+          "headline": "RBL Bank Limited informs the exchange about Press Release.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/2241340e-4815-4bdd-a1c6-a63a902c0c1d.pdf"
+        },
+        {
+          "date": "2025-04-25T16:20:02",
+          "headline": "RBL Bank Limited informs the exchange about Press Release.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/eeba376e-fb12-406b-9174-8b68f6d25699.pdf"
+        },
+        {
+          "date": "2025-01-18T13:22:07",
+          "headline": "RBL Bank Limited informs the exchange about the press release.",
+          "subject": "Announcement under Regulation 30 (LODR)-Press Release / Media Release",
+          "category": "Press Release / Media Release",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/a931b191-d96a-4b30-93c1-b76d3b45c289.pdf"
+        }
+      ],
+      "guidance": [
+        "The growth in our JLG business is coming back on the back of improving asset quality trends and we expect it to further improve in H2 FY26."
+      ],
+      "source_url": "https://www.bseindia.com/stock-share-price/rbl-bank-ltd/rblbank/540065/corp-announcements",
+      "fetched_at": "2026-06-23T06:37:17.831784Z",
+      "data_source": "local_bse_business_updates"
+    },
+    "BAJFINANCE": {
+      "periods": [
+        "Q1FY25",
+        "Q2FY25",
+        "Q3FY25",
+        "Q4FY25",
+        "Q1FY26",
+        "Q2FY26",
+        "Q3FY26",
+        "Q4FY26"
+      ],
+      "metrics": [
+        {
+          "metric": "AUM",
+          "values": {
+            "Q4FY26": "509,975",
+            "Q3FY26": "484,477",
+            "Q2FY26": "462,261",
+            "Q1FY26": "441,450",
+            "Q4FY25": "416,661",
+            "Q3FY25": "3,98,043",
+            "Q2FY25": "3,73,924",
+            "Q1FY25": "3,54,192",
+            "Q4FY24": "330,615"
+          },
+          "yoy": {
+            "Q4FY26": "22.4%",
+            "Q3FY26": "21.7%",
+            "Q2FY26": "23.6%",
+            "Q1FY26": "24.6%",
+            "Q4FY25": "26.0%"
+          },
+          "qoq": {
+            "Q4FY26": "5.3%",
+            "Q3FY26": "4.8%",
+            "Q2FY26": "4.7%",
+            "Q1FY26": "5.9%",
+            "Q4FY25": "4.7%",
+            "Q3FY25": "6.5%",
+            "Q2FY25": "5.6%",
+            "Q1FY25": "7.1%"
+          },
+          "sources": [
+            "62542e41-841a-4202-aa3e-f1462970c2ed",
+            "64a2d79e-4c8b-41cf-9546-4d0ee613c028",
+            "9f5f0d31-3aff-4664-8097-836a6e49546b",
+            "82312420-15b2-4bf1-8641-7a988104f271",
+            "45b40dfc-baa2-4fb3-8e2e-6c25a06dd112",
+            "8e653010-b345-49a8-a84a-a81c541eab02",
+            "de53482a-d5b9-4208-a2de-65260e09bc47",
+            "4297f6ca-f568-4905-b197-1b9a51dcb182",
+            "080be485-0fc7-4fbd-ae8f-1364c55dc3ab"
+          ]
+        },
+        {
+          "metric": "Total Deposits",
+          "values": {
+            "Q4FY26": "68,533",
+            "Q3FY26": "71,037",
+            "Q2FY26": "69,766",
+            "Q1FY26": "72,109",
+            "Q4FY25": "71,403",
+            "Q3FY25": "68,797",
+            "Q2FY25": "66,131",
+            "Q1FY25": "62,774",
+            "Q4FY24": "60,151"
+          },
+          "yoy": {
+            "Q4FY26": "-4.0%",
+            "Q3FY26": "3.3%",
+            "Q2FY26": "5.5%",
+            "Q1FY26": "14.9%",
+            "Q4FY25": "18.7%"
+          },
+          "qoq": {
+            "Q4FY26": "-3.5%",
+            "Q3FY26": "1.8%",
+            "Q2FY26": "-3.2%",
+            "Q1FY26": "1.0%",
+            "Q4FY25": "3.8%",
+            "Q3FY25": "4.0%",
+            "Q2FY25": "5.3%",
+            "Q1FY25": "4.4%"
+          },
+          "sources": [
+            "62542e41-841a-4202-aa3e-f1462970c2ed",
+            "64a2d79e-4c8b-41cf-9546-4d0ee613c028",
+            "9f5f0d31-3aff-4664-8097-836a6e49546b",
+            "82312420-15b2-4bf1-8641-7a988104f271",
+            "45b40dfc-baa2-4fb3-8e2e-6c25a06dd112",
+            "8e653010-b345-49a8-a84a-a81c541eab02",
+            "de53482a-d5b9-4208-a2de-65260e09bc47",
+            "4297f6ca-f568-4905-b197-1b9a51dcb182",
+            "080be485-0fc7-4fbd-ae8f-1364c55dc3ab"
+          ]
+        }
+      ],
+      "announcements": [
+        {
+          "date": "2026-04-29T17:30:47",
+          "headline": "Investor Presentation for the Quarter ended 31 March 2026",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/be6ffd5d-c69b-4fcf-8214-1a6f302c6794.pdf"
+        },
+        {
+          "date": "2026-02-03T17:29:32",
+          "headline": "Investor Presentation for the quarter ended and nine months ended 31 December 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/d213b0e9-5f1c-48ab-b21f-664f669f3a95.pdf"
+        },
+        {
+          "date": "2025-11-10T17:30:12",
+          "headline": "Investor Presentation for the quarter and half year ended 30 September 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/fc30b0b8-a3df-4635-9997-5c45cca16f62.pdf"
+        },
+        {
+          "date": "2025-07-24T16:36:21",
+          "headline": "Investor presentation for the quarter ended 30 June 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/0d891300-4c34-4576-827c-96690f166a26.pdf"
+        },
+        {
+          "date": "2025-04-29T18:14:10",
+          "headline": "Investor Presentation for the quarter ended 31 March 2025",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/8beec986-70dd-415a-8ac3-27fecfef2d68.pdf"
+        },
+        {
+          "date": "2025-01-29T17:42:52",
+          "headline": "Investor presentation for the quarter ended 31 December 2024",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/6bc31c67-fcf4-447f-905f-34671a66a602.pdf"
+        },
+        {
+          "date": "2024-10-22T17:45:41",
+          "headline": "Investor Presentation for the quarter ended 30 September 2024.",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/c3695c36-cf70-4322-90eb-9bb0786e3e14.pdf"
+        },
+        {
+          "date": "2024-07-23T15:53:59",
+          "headline": "Investor Presentation for the quarter ended 30 June 2024",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/96547ee4-64d7-40b0-b5e3-6db029396353.pdf"
+        },
+        {
+          "date": "2024-04-25T18:17:09",
+          "headline": "Investor Presentation for the quarter ended 31 March 2024",
+          "subject": "Announcement under Regulation 30 (LODR)-Investor Presentation",
+          "category": "Investor Presentation",
+          "pdf_url": "https://www.bseindia.com/xml-data/corpfiling/AttachHis/e0f1f368-0789-4d62-9fd8-92ac57c452f0.pdf"
+        }
+      ],
+      "guidance": [
+        "Stage 2 assets increased by ₹ 331 crore and stage 3 assets decreased by ₹ 761 crore reflecting continued improvement in portfolio quality and outlook on credit cost.",
+        "We are optimistic about credit cost outlook for FY27."
+      ],
+      "source_url": "https://www.bseindia.com/stock-share-price/bajaj-finance-ltd/bajfinance/500034/corp-announcements",
+      "fetched_at": "2026-06-23T06:37:26.556867Z",
+      "data_source": "local_bse_business_updates"
+    }
+  }
+}

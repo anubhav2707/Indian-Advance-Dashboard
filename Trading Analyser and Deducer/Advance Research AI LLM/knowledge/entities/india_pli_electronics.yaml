@@ -1,0 +1,40 @@
+meta:
+  entity_id: "india_pli_electronics"
+  type: macro_factor
+  last_updated: "2026-06-08"
+
+identity:
+  name: "India PLI Electronics Scheme"
+  aliases:
+    - "PLI electronics"
+    - "Production Linked Incentive electronics"
+    - "PLI mobile phones"
+    - "PLI scheme mobile"
+    - "ECMS scheme"
+    - "Electronics Component Manufacturing Scheme"
+    - "IT Hardware PLI"
+    - "PLI for IT hardware"
+    - "mobile PLI"
+    - "PLI 2.0 electronics"
+    - "production linked incentive"
+  kind: "government policy scheme"
+
+exposure:
+  regions: ["India"]
+  end_markets: ["smartphones", "IT hardware", "electronics components"]
+
+themes: []
+links_to_universe: []
+
+links_to_sectors:
+  - { sector: "ems", event_type: "scheme_announced" }
+
+status:
+  health: "active"
+  watch_for:
+    - "Union Budget electronics PLI outlay"
+    - "PLI extension / replacement announcement"
+    - "ECMS scheme approvals"
+    - "MeitY policy circulars on EMS incentives"
+  as_of: "2026-06"
+  source: "MeitY / public disclosures"
