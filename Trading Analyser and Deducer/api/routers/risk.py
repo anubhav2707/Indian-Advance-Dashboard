@@ -91,6 +91,8 @@ def get_scenarios():
 async def upload_portfolio(file: UploadFile = File(...)):
     """Parse uploaded Excel/CSV → return positions (without saving)."""
     contents = await file.read()
+    if len(contents) > 8 * 1024 * 1024:  # 8 MB — guards against xlsx zip-bomb expansion
+        raise HTTPException(400, "File too large (max 8 MB)")
     result = parse_excel_or_csv(contents, filename=file.filename or "")
     if "error" in result and not result.get("positions"):
         raise HTTPException(400, result["error"])

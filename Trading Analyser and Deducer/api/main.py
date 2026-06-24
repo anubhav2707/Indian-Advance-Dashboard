@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -373,6 +374,20 @@ def _run_backtest_job(job_id: str, params: BacktestParams):
 
 @app.post("/api/backtest/run")
 def start_backtest(params: BacktestParams, background_tasks: BackgroundTasks):
+    # Guardrails: a public caller shouldn't queue an absurd multi-decade /
+    # huge-universe job that saturates the in-process worker pool. Limits are
+    # generous so they never bite a realistic backtest.
+    try:
+        _d0 = datetime.strptime(params.start_date, "%Y-%m-%d")
+        _d1 = datetime.strptime(params.end_date, "%Y-%m-%d")
+    except (ValueError, TypeError):
+        raise HTTPException(400, "start_date/end_date must be YYYY-MM-DD")
+    if _d1 <= _d0:
+        raise HTTPException(400, "end_date must be after start_date")
+    if (_d1 - _d0).days > 5500:  # ~15 years
+        raise HTTPException(400, "Date range too large (max ~15 years)")
+    if params.symbols and len(params.symbols) > 100:
+        raise HTTPException(400, "Too many custom symbols (max 100)")
     job_id = str(uuid.uuid4())[:8]
     _jobs[job_id] = {"status": "queued", "job_id": job_id}
     background_tasks.add_task(_run_backtest_job, job_id, params)
@@ -667,6 +682,8 @@ class OptionsPayoffRequest(BaseModel):
 
 @app.post("/api/options/payoff")
 def options_payoff(req: OptionsPayoffRequest):
+    if len(req.legs) > 24:
+        raise HTTPException(400, "Too many legs (max 24)")
     S   = req.spot
     r   = 0.065
     spots = np.linspace(S * 0.80, S * 1.20, 200).tolist()
