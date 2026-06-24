@@ -15,7 +15,7 @@ import type { AxiosError, AxiosInstance, AxiosResponse } from 'axios'
  * reflect the real backend, never a cached value.
  */
 
-// API path (no host, no query) → snapshot filename in the R2 bucket.
+// GET path (no host, no query) → snapshot filename in the R2 bucket.
 const SNAPSHOT_MAP: Record<string, string> = {
   '/api/macro/morning-brief': 'macro_brief.json',
   '/api/macro/companies': 'macro_companies.json',
@@ -25,6 +25,17 @@ const SNAPSHOT_MAP: Record<string, string> = {
   '/api/fundamental/symbols': 'fundamental_symbols.json',
   '/api/risk/default-portfolio': 'risk_default_portfolio.json',
 }
+
+// POST endpoints cached only for a specific request body. A custom shock can't be
+// answered from a default-shock snapshot, so we serve these ONLY when the live body
+// deep-equals `body`. Keep in sync with POST_SNAPSHOTS in scripts/export_snapshots.py.
+const POST_SNAPSHOTS: Array<{ path: string; file: string; body: unknown }> = [
+  {
+    path: '/api/macro/simulate',
+    file: 'macro_simulate_default.json',
+    body: { factor_changes: { crude_oil: 10, gold: 10, silver: 10 } },
+  },
+]
 
 const SNAPSHOT_BASE = (import.meta.env.VITE_SNAPSHOT_URL ?? '').replace(/\/$/, '')
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
@@ -86,6 +97,29 @@ function combinedPath(url?: string, baseURL?: string): string | null {
   return path.replace(/\/+$/, '') || '/'
 }
 
+// Order-independent JSON compare (request key order isn't guaranteed stable).
+function stableStringify(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v)
+  if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']'
+  const obj = v as Record<string, unknown>
+  return '{' + Object.keys(obj).sort().map((k) => JSON.stringify(k) + ':' + stableStringify(obj[k])).join(',') + '}'
+}
+
+function matchPostSnapshot(err: AxiosError, path: string): string | undefined {
+  if ((err.config?.method ?? 'get').toLowerCase() !== 'post') return undefined
+  const raw = err.config?.data
+  let parsed: unknown
+  if (typeof raw === 'string') {
+    try { parsed = JSON.parse(raw) } catch { return undefined }
+  } else if (raw && typeof raw === 'object') {
+    parsed = raw
+  } else {
+    return undefined
+  }
+  const want = stableStringify(parsed)
+  return POST_SNAPSHOTS.find((s) => s.path === path && stableStringify(s.body) === want)?.file
+}
+
 function isBackendDown(err: AxiosError): boolean {
   if (err.code === 'ERR_CANCELED') return false
   if (err.response) return BACKEND_DOWN_STATUS.has(err.response.status)
@@ -108,8 +142,8 @@ async function trySnapshot(err: AxiosError): Promise<AxiosResponse> {
   if (!isBackendDown(err)) throw err     // real 4xx/5xx from a reachable backend → real error
 
   const path = combinedPath(err.config?.url, err.config?.baseURL)
-  const file = path ? SNAPSHOT_MAP[path] : undefined
-  if (!file) throw err                   // not a snapshotted endpoint → real error
+  const file = path ? (SNAPSHOT_MAP[path] ?? matchPostSnapshot(err, path)) : undefined
+  if (!file) throw err                   // not a snapshotted endpoint (or custom POST body) → real error
 
   let res: Response
   try {

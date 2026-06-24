@@ -48,6 +48,15 @@ SNAPSHOTS: list[tuple[str, str]] = [
     ("risk_default_portfolio", "/api/risk/default-portfolio"),
 ]
 
+# POST endpoints whose DEFAULT request body is worth caching. The frontend fallback
+# only serves these when the live request body matches `body` exactly (a custom shock
+# can't be answered from a default-shock snapshot). Keep `body` byte-identical to what
+# the page sends on mount — MacroIntelligence's DEFAULT_COMMODITY_SHOCKS.
+POST_SNAPSHOTS: list[tuple[str, str, dict]] = [
+    ("macro_simulate_default", "/api/macro/simulate",
+     {"factor_changes": {"crude_oil": 10, "gold": 10, "silver": 10}}),
+]
+
 DEFAULT_BASE = os.environ.get("SNAPSHOT_API_BASE", "http://localhost:8001")
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "snapshots"
 R2_BUCKET = os.environ.get("R2_BUCKET", "themarketsage-snapshots")
@@ -55,6 +64,16 @@ R2_BUCKET = os.environ.get("R2_BUCKET", "themarketsage-snapshots")
 
 def _fetch(base: str, path: str, timeout: int = 60) -> bytes:
     req = urllib.request.Request(base.rstrip("/") + path, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _post(base: str, path: str, body: dict, timeout: int = 300) -> bytes:
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(
+        base.rstrip("/") + path, data=data, method="POST",
+        headers={"Accept": "application/json", "Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
 
@@ -73,6 +92,18 @@ def export(base: str, out: Path) -> dict:
         except (urllib.error.URLError, urllib.error.HTTPError, ValueError, TimeoutError) as e:
             entries.append({"name": name, "path": path, "ok": False, "error": str(e)})
             print(f"  ✗ {name:24s} SKIPPED  {path}  ({e})", file=sys.stderr)
+
+    for name, path, reqbody in POST_SNAPSHOTS:
+        target = out / f"{name}.json"
+        try:
+            body = _post(base, path, reqbody)
+            json.loads(body)
+            target.write_bytes(body)
+            entries.append({"name": name, "path": path, "method": "POST", "bytes": len(body), "ok": True})
+            print(f"  ✓ {name:24s} {len(body):>9,d} B  POST {path}")
+        except (urllib.error.URLError, urllib.error.HTTPError, ValueError, TimeoutError) as e:
+            entries.append({"name": name, "path": path, "method": "POST", "ok": False, "error": str(e)})
+            print(f"  ✗ {name:24s} SKIPPED  POST {path}  ({e})", file=sys.stderr)
 
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
