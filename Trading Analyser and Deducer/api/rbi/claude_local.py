@@ -85,6 +85,15 @@ def vision_ocr(png_path: str, *, model: str = MODEL_TIER1, timeout: int = 300) -
     return out or ""
 
 
+def vision_json(png_path: str, instruction: str, *, model: str = MODEL_TIER1,
+                timeout: int = 360) -> Optional[Any]:
+    """Send a rendered page image to local Claude vision and parse JSON back —
+    used to read line/bar CHARTS that have no underlying text grid."""
+    prompt = (f"Read the image file at {png_path}. {instruction} "
+              "Output ONLY valid JSON, no markdown fences, no commentary.")
+    return call_local_claude(prompt, "", model=model, timeout=timeout, expect_json=True)
+
+
 def configured() -> bool:
     """True if the `claude` CLI is callable (mirrors telegram_notify.configured)."""
     try:

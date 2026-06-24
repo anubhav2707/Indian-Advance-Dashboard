@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional
 
 import fitz  # PyMuPDF
 
-from .claude_local import (MODEL_BY_TIER, MODEL_TIER1, MODEL_TIER3,
+from .claude_local import (MODEL_BY_TIER, MODEL_TIER1, MODEL_TIER2, MODEL_TIER3,
                            call_local_claude, vision_ocr)
 
 log = logging.getLogger(__name__)
@@ -189,6 +189,75 @@ def extract_kpis(text: str, period_hint: str = "",
 
 def extract_regulatory(text: str) -> Optional[Dict[str, Any]]:
     return call_local_claude(_REG_PROMPT, text[:60_000], model=MODEL_TIER3, timeout=300)
+
+
+_TABLES_PROMPT = """You are a data analyst digitising an RBI report. From the report text (stdin), extract EVERY statistical TABLE and CHART/GRAPH that shows industry/economic indicators over time — these are key sector-performance gauges (PMI, IIP/industrial production, sectoral credit, GST, trade, auto sales, etc.).
+
+CRITICAL: for EACH table/chart, also capture its NOTE/footnote (methodology, e.g. "PMI>50 = expansion; heatmap from Apr-2023") and its SOURCE verbatim — these are essential.
+
+Return ONLY a JSON object:
+{
+ "tables": [
+   {
+     "table_ref": "Table II.2",
+     "table_name": "Global Purchasing Managers' Index",
+     "category": "pmi|industry|credit|trade|fiscal|prices|services|agriculture|external|other",
+     "unit": "index|%|₹ Cr|₹ lakh Cr|units|$ bn",
+     "heatmap": "pivot50 (diffusion index, 50=neutral) | minmax (higher=better) | minmax_inv (lower=better, e.g. NPAs/unemployment)",
+     "periods": ["Apr-25","May-25", "... in column order ..."],
+     "series": [
+        {"name": "PMI Composite", "values": [50.8, 51.2, "... aligned to periods, null if blank ..."]},
+        {"name": "PMI Manufacturing", "values": [49.8, 49.5, "..."]}
+     ],
+     "note": "verbatim footnote(s)",
+     "source_note": "S&P Global"
+   }
+ ],
+ "charts": [
+   {
+     "chart_ref": "Chart II.1",
+     "chart_name": "title of the graph",
+     "category": "...",
+     "unit": "%|index|...",
+     "description": "what the graph plots (axes, what is compared)",
+     "takeaway": "the key trend the chart shows",
+     "periods": ["... if the data points are stated in the text, else [] ..."],
+     "series": [{"name": "...", "values": ["... only if values appear in the text; else omit ..."]}],
+     "note": "verbatim footnote(s) if any",
+     "source_note": "source"
+   }
+ ]
+}
+Rules: include a table/chart ONLY if it is a genuine multi-period time-series of an economic/industry indicator (skip one-off single-value boxes). Numbers MUST be copied exactly. periods must be in the same column order as the source. If a chart's data points aren't in the text, still return its ref/name/description/takeaway/note with empty series. Output ONLY the JSON, no fences."""
+
+
+def extract_tables_charts(text: str, model: str = MODEL_TIER2) -> Dict[str, Any]:
+    """Extract all statistical tables + charts (with notes/source) as structured
+    time-series.  Returns {'tables': [...], 'charts': [...]}."""
+    res = call_local_claude(_TABLES_PROMPT, text[:120_000], model=model, timeout=900)
+    if not isinstance(res, dict):
+        return {"tables": [], "charts": []}
+    return {"tables": res.get("tables", []) or [], "charts": res.get("charts", []) or []}
+
+
+_GRID_PROMPT = """You are digitising RBI report tables. You receive (stdin) RAW table grids extracted from ONE page — the NUMBERS are accurate, but the leftmost series-label column and the period headers may be MISSING or misaligned — followed by the PAGE TEXT, which contains the table title, the series/row labels, the period column headers, the footnote/NOTE and the SOURCE.
+
+Reconstruct each genuine multi-period economic/industry time-series table into clean JSON. From the PAGE TEXT supply: table title, series labels (in the SAME ORDER as the grid's data rows), period column headers, the NOTE (verbatim) and SOURCE. Copy numbers EXACTLY from the grids; align each series' values to the periods.
+
+Return ONLY:
+{"tables":[{"table_ref":"Table II.2","table_name":"...","category":"pmi|industry|credit|trade|prices|services|agriculture|external|fiscal|other","unit":"index|%|₹ Cr|...","heatmap":"pivot50|minmax|minmax_inv","periods":["Apr-25","..."],"series":[{"name":"PMI Composite","values":[50.8,...]}],"note":"verbatim footnote","source_note":"S&P Global"}]}
+heatmap: 'pivot50' = diffusion index (50 = no change, e.g. PMI); 'minmax' = higher is better; 'minmax_inv' = lower is better (NPAs, unemployment).
+Skip grids that are page furniture / not an economic time-series. Each series' values length should match periods length (pad with null). Output ONLY JSON, no fences."""
+
+
+def extract_tables_from_grids(grids_text: str, page_text: str,
+                              model: str = MODEL_TIER2) -> List[Dict[str, Any]]:
+    """Assemble clean structured tables from accurate raw grids + page text."""
+    user = f"RAW TABLE GRIDS:\n{grids_text}\n\nPAGE TEXT:\n{page_text[:9000]}"
+    res = call_local_claude(_GRID_PROMPT, user, model=model, timeout=300)
+    if not isinstance(res, dict):
+        return []
+    return res.get("tables", []) or []
 
 
 # ── orchestration ───────────────────────────────────────────────────────────────

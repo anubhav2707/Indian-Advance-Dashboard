@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Landmark, RefreshCw, ExternalLink, ChevronDown, ChevronRight, Loader2,
-  TrendingUp, TrendingDown, Minus, FileText, Search, AlertTriangle, Quote,
+  TrendingUp, TrendingDown, Minus, FileText, Search, AlertTriangle, Quote, Sparkles,
+  Flame, Globe, Droplets, Factory, Building2, BookOpen,
 } from 'lucide-react'
+import type { ComponentType } from 'react'
 import api from '@/api/client'
 import { PlotlyChart } from '@/components/charts/PlotlyChart'
 
@@ -34,7 +36,32 @@ interface PubCard {
 interface PubList { total: number; page: number; limit: number; items: PubCard[] }
 interface Stats { by_tier: { tier: number; n: number }[]; by_status: { s: string; n: number }[]; publications: number; first: string | null; last: string | null; facts: number; metrics: number }
 
-type Tab = 'outlook' | 'tracker' | 'library' | 'feed'
+interface DDScore { dimension: string; reading: string; trend: string; note: string }
+interface DDSection { title: string; analysis: string; key_points: string[] }
+interface DDRisk { risk: string; direction: string; to: string; likelihood: string; rationale: string }
+interface DDImpl { asset: string; view: string; implication: string }
+interface DeepDive {
+  headline: string; regime: string; executive_summary: string
+  scorecard: DDScore[]; sections: DDSection[]; risk_matrix: DDRisk[]
+  outlook: string; watch_items: string[]; market_implications: DDImpl[]
+}
+interface SVal { value: number | null }
+interface Structured {
+  repo_rate?: SVal; cpi_current?: SVal; wpi?: SVal; gdp_growth_current_fy?: SVal
+  gnpa_ratio?: SVal; crar?: SVal
+  sectoral_commentary?: { sector: string; comment: string; raw_quote?: string }[]
+  forward_guidance?: { summary?: string; raw_quote?: string }
+  liquidity_stance?: { summary?: string; raw_quote?: string }
+  key_risks?: { description: string; direction?: string; category?: string; raw_quote?: string }[]
+}
+interface DeepDiveResp {
+  publication: { id: number; title: string; doc_type: string; publish_date: string; pdf_url: string; one_line_summary?: string } | null
+  available: boolean; deep_dive: DeepDive | null; model: string | null; generated_at: string | null
+  structured: Structured | null
+}
+interface DDReport { id: number; title: string; doc_type: string; publish_date: string; has_deepdive: number }
+
+type Tab = 'deepdive' | 'outlook' | 'tracker' | 'gauges' | 'library' | 'feed'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 const C = {
@@ -330,6 +357,433 @@ function FeedTab() {
   )
 }
 
+// ── tab 0: Deep Dive ──────────────────────────────────────────────────────────
+const DOC_LABEL: Record<string, string> = {
+  bulletin_state_of_economy: 'RBI Bulletin · State of the Economy',
+  bulletin_full: 'RBI Bulletin (full issue)',
+  monetary_policy_report: 'Monetary Policy Report', mpc_resolution: 'MPC Resolution',
+  mpc_minutes: 'MPC Minutes', financial_stability_report: 'Financial Stability Report',
+  annual_report: 'Annual Report', governor_statement: "Governor's Statement",
+}
+function SLabel({ text, right }: { text: string; right?: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.7, color: 'var(--text-secondary)' }}>{text}</span>
+      {right}
+    </div>
+  )
+}
+function trendStyle(t: string) {
+  if (t === 'improving') return { c: C.green, i: <TrendingUp size={13}/> }
+  if (t === 'deteriorating') return { c: C.red, i: <TrendingDown size={13}/> }
+  return { c: C.amber, i: <Minus size={13}/> }
+}
+function viewStyle(v: string): { c: string; bg: string } {
+  const x = (v || '').toLowerCase()
+  if (x.includes('bull')) return { c: C.green, bg: 'rgba(22,163,74,0.1)' }
+  if (x.includes('bear')) return { c: C.red, bg: 'rgba(220,38,38,0.1)' }
+  return { c: C.slate, bg: 'rgba(71,85,105,0.08)' }
+}
+
+// each scorecard dimension is backed by a real RBI series → sparkline
+const DIM_METRIC: Record<string, { metric: string; color: string }> = {
+  Growth: { metric: 'gdp_growth', color: C.green },
+  Inflation: { metric: 'cpi_inflation', color: C.red },
+  External: { metric: 'forex_reserves', color: C.cyan },
+  Fiscal: { metric: 'fiscal_deficit', color: C.amber },
+  'Liquidity & Rates': { metric: 'repo_rate', color: C.blue },
+  'Financial Stability': { metric: 'gnpa_ratio', color: C.purple },
+}
+const SECTION_META: Record<string, { icon: ComponentType<{ size?: number; color?: string }>; color: string }> = {
+  'Growth Dynamics': { icon: TrendingUp, color: C.green },
+  'Inflation Trajectory': { icon: Flame, color: C.red },
+  'External Sector': { icon: Globe, color: C.cyan },
+  'Fiscal & Government': { icon: Landmark, color: C.amber },
+  'Monetary Policy & Liquidity': { icon: Droplets, color: C.blue },
+  'Financial Stability & Credit': { icon: Building2, color: C.purple },
+  'Sectoral Pulse': { icon: Factory, color: C.slate },
+}
+
+function Sparkline({ metric, color }: { metric: string; color: string }) {
+  const { data } = useQuery<Series>({ queryKey: ['rbi-series', metric], queryFn: () => api.get(`/rbi/indicators/${metric}/series`).then(r => r.data) })
+  const vals = (data?.points ?? []).map((p: SeriesPoint) => p.value).filter((v: number) => v != null)
+  const w = 130, h = 32
+  if (vals.length < 2) return <div style={{ height: h }}/>
+  const min = Math.min(...vals), max = Math.max(...vals), rng = (max - min) || 1
+  const pts = vals.map((v: number, i: number) => `${(i / (vals.length - 1)) * w},${h - 2 - ((v - min) / rng) * (h - 4)}`).join(' ')
+  const lx = w, ly = h - 2 - ((vals[vals.length - 1] - min) / rng) * (h - 4)
+  return (
+    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block' }}>
+      <polyline points={pts} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+      <circle cx={lx} cy={ly} r={2.4} fill={color}/>
+    </svg>
+  )
+}
+
+function KeyStats({ st }: { st?: Structured | null }) {
+  const stats: { label: string; value: number; unit: string; color: string }[] = []
+  const add = (o: SVal | undefined, label: string, unit: string, color: string) => { if (o && o.value != null) stats.push({ label, value: o.value, unit, color }) }
+  add(st?.repo_rate, 'Repo Rate', '%', C.blue); add(st?.cpi_current, 'CPI', '%', C.red)
+  add(st?.wpi, 'WPI', '%', C.amber); add(st?.gdp_growth_current_fy, 'GDP', '%', C.green)
+  add(st?.gnpa_ratio, 'GNPA', '%', C.purple); add(st?.crar, 'CRAR', '%', C.cyan)
+  if (!stats.length) return null
+  return (
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+      {stats.slice(0, 5).map((s, i: number) => (
+        <div key={i} style={{ flex: '1 1 110px', background: 'var(--bg-base)', borderRadius: 8, padding: '9px 13px', borderLeft: `3px solid ${s.color}` }}>
+          <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-muted)' }}>{s.label}</div>
+          <div style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-primary)', fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.2 }}>{s.value}<span style={{ fontSize: 11, color: 'var(--text-secondary)', marginLeft: 1 }}>{s.unit}</span></div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ScoreCard({ s }: { s: DDScore }) {
+  const t = trendStyle(s.trend)
+  const dm = DIM_METRIC[s.dimension]
+  return (
+    <div className="bb-panel" style={{ padding: 13, borderTop: `3px solid ${t.c}` }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-muted)' }}>{s.dimension}</span>
+        <span style={{ color: t.c }}>{t.i}</span>
+      </div>
+      <div style={{ fontSize: 17, fontWeight: 800, color: t.c, marginTop: 3 }}>{s.reading}</div>
+      {dm && <div style={{ marginTop: 6 }}><Sparkline metric={dm.metric} color={dm.color}/></div>}
+      <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.4, minHeight: 28 }}>{s.note}</div>
+    </div>
+  )
+}
+
+function SectionPanel({ s }: { s: DDSection }) {
+  const [open, setOpen] = useState(false)
+  const meta = SECTION_META[s.title] || { icon: FileText, color: C.slate }
+  const Icon = meta.icon
+  const teaser = s.key_points?.[0] || (s.analysis || '').slice(0, 120) + '…'
+  return (
+    <div className="bb-panel" style={{ padding: 0, marginBottom: 8, borderLeft: `3px solid ${meta.color}` }}>
+      <div onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '12px 14px', cursor: 'pointer' }}>
+        <span style={{ width: 26, height: 26, borderRadius: 6, background: `${meta.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon size={15} color={meta.color}/></span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{s.title}</div>
+          {!open && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{teaser}</div>}
+        </div>
+        {open ? <ChevronDown size={16} color="var(--text-muted)"/> : <ChevronRight size={16} color="var(--text-muted)"/>}
+      </div>
+      {open && (
+        <div style={{ padding: '0 16px 16px 51px' }}>
+          {(s.analysis || '').split(/\n\n+/).map((p: string, i: number) => (
+            <p key={i} style={{ fontSize: 12.5, lineHeight: 1.75, color: 'var(--text-primary)', margin: i ? '10px 0 0' : 0 }}>{p}</p>
+          ))}
+          {s.key_points && s.key_points.length > 0 && (
+            <ul style={{ margin: '12px 0 0', paddingLeft: 16 }}>
+              {s.key_points.map((k: string, i: number) => <li key={i} style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 5, lineHeight: 1.5 }}>{k}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DeepDiveTab() {
+  const qc = useQueryClient()
+  const [sel, setSel] = useState<number | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const { data: reportsData } = useQuery<{ reports: DDReport[] }>({ queryKey: ['rbi-dd-reports'], queryFn: () => api.get('/rbi/deep-dive/reports').then(r => r.data) })
+  const reports = reportsData?.reports ?? []
+  const { data, isLoading } = useQuery<DeepDiveResp>({
+    queryKey: ['rbi-deepdive', sel],
+    queryFn: () => api.get('/rbi/deep-dive', { params: { pub_id: sel ?? undefined } }).then(r => r.data),
+  })
+  const gen = useMutation({
+    mutationFn: () => api.post('/rbi/deep-dive/generate', null, { params: { pub_id: data?.publication?.id } }).then(r => r.data),
+    onSuccess: (d: { job_id: string }) => setJobId(d.job_id),
+  })
+  useQuery({
+    queryKey: ['rbi-dd-job', jobId], enabled: !!jobId,
+    queryFn: () => api.get(`/rbi/scrape/${jobId}`).then(r => r.data),
+    refetchInterval: (q): number | false => {
+      const s = (q.state.data as { status?: string } | undefined)?.status
+      if (s === 'done' || s === 'error') {
+        qc.invalidateQueries({ queryKey: ['rbi-deepdive'] }); qc.invalidateQueries({ queryKey: ['rbi-dd-reports'] })
+        setTimeout(() => setJobId(null), 1000); return false
+      }
+      return 3000
+    },
+  })
+
+  const dd = data?.deep_dive
+  const st = data?.structured
+  const pub = data?.publication
+  const busy = gen.isPending || !!jobId
+  return (
+    <div>
+      {/* selector */}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '4px 4px 4px 12px' }}>
+          <BookOpen size={15} color={C.blue}/>
+          <select value={sel ?? (pub?.id ?? '')} onChange={(e) => setSel(Number(e.target.value))}
+            style={{ padding: '6px 8px', fontSize: 12.5, fontWeight: 600, borderRadius: 6, border: 'none', background: 'transparent', color: 'var(--text-primary)', maxWidth: 440, cursor: 'pointer' }}>
+            {reports.map((r: DDReport) => <option key={r.id} value={r.id}>{(DOC_LABEL[r.doc_type] || r.doc_type)} — {fmtDate(r.publish_date)}{r.has_deepdive ? '  ★' : ''}</option>)}
+          </select>
+        </div>
+        {pub?.pdf_url && <a href={pub.pdf_url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: C.blue, display: 'inline-flex', alignItems: 'center', gap: 4 }}>Full PDF <ExternalLink size={11}/></a>}
+        {data && !data.available && (
+          <button onClick={() => gen.mutate()} disabled={busy} style={{ marginLeft: 'auto', padding: '8px 18px', fontSize: 12.5, fontWeight: 600, borderRadius: 7, border: 'none', cursor: busy ? 'default' : 'pointer', background: busy ? 'var(--bg-elevated)' : C.purple, color: busy ? 'var(--text-secondary)' : '#fff', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            {busy ? <><Loader2 className="animate-spin" size={14}/> Generating (local Opus, ~2-4 min)…</> : <><Sparkles size={14}/> Generate Deep Dive</>}
+          </button>
+        )}
+      </div>
+
+      {isLoading && <Loading/>}
+      {!isLoading && !dd && (
+        <div className="bb-panel" style={{ padding: 20, marginBottom: 14, textAlign: 'center' }}>
+          <Sparkles size={22} color={C.purple} style={{ marginBottom: 8 }}/>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: 560, margin: '0 auto' }}>No deep-dive yet for this report. Click <b>Generate Deep Dive</b> — local Opus reads the full document and writes a multi-dimensional economic briefing with charts, a risk matrix and market implications.</div>
+        </div>
+      )}
+
+      {dd && (
+        <>
+          {/* HERO: headline + regime + exec summary + key numbers */}
+          <div className="bb-panel" style={{ padding: 20, marginBottom: 16, background: 'linear-gradient(180deg, rgba(37,99,235,0.04), transparent)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14 }}>
+              <div style={{ flex: 1 }}>
+                {dd.regime && <div style={{ display: 'inline-block', marginBottom: 8, fontSize: 11, fontWeight: 700, color: C.purple, background: 'rgba(124,58,237,0.1)', padding: '3px 11px', borderRadius: 20 }}>{dd.regime}</div>}
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35 }}>{dd.headline}</div>
+              </div>
+              <span style={{ fontSize: 9, color: 'var(--text-muted)', whiteSpace: 'nowrap', textAlign: 'right' }}>{(data?.model || '').replace('claude-', '')}<br/>{pub ? fmtDate(pub.publish_date) : ''}</span>
+            </div>
+            <p style={{ fontSize: 14, lineHeight: 1.8, color: 'var(--text-primary)', margin: '14px 0 0' }}>{dd.executive_summary}</p>
+            <KeyStats st={st}/>
+          </div>
+
+          {/* SCORECARD with sparkline charts */}
+          <SLabel text="Macro Scorecard"/>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10, marginBottom: 18 }}>
+            {dd.scorecard?.map((s: DDScore, i: number) => <ScoreCard key={i} s={s}/>)}
+          </div>
+
+          {/* MARKET IMPLICATIONS — visual cards */}
+          <SLabel text="Market Implications"/>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, marginBottom: 18 }}>
+            {dd.market_implications?.map((m: DDImpl, i: number) => { const v = viewStyle(m.view); return (
+              <div key={i} className="bb-panel" style={{ padding: 12, borderTop: `3px solid ${v.c}` }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>{m.asset}</span>
+                  <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: v.c, background: v.bg, padding: '2px 9px', borderRadius: 10 }}>{m.view}</span>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{m.implication}</div>
+              </div>
+            ) })}
+          </div>
+
+          {/* DEEP ANALYSIS (collapsed accordion) + RISK MATRIX */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 16, alignItems: 'start' }}>
+            <div>
+              <SLabel text="Deep Analysis" right={<span style={{ fontSize: 10, color: 'var(--text-muted)' }}>tap a section to expand</span>}/>
+              {dd.sections?.map((s: DDSection, i: number) => <SectionPanel key={i} s={s}/>)}
+            </div>
+            <div className="bb-panel" style={{ padding: 14 }}>
+              <SLabel text="Risk Matrix"/>
+              {dd.risk_matrix?.map((r: DDRisk, i: number) => (
+                <div key={i} style={{ padding: '8px 0', borderTop: i ? '1px solid var(--border-mid)' : 'none' }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', padding: '1px 6px', borderRadius: 4, color: r.direction === 'upside' ? C.green : C.red, background: r.direction === 'upside' ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)' }}>{r.direction} · {r.to}</span>
+                    <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>{r.likelihood}</span>
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginTop: 4 }}>{r.risk}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.45 }}>{r.rationale}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* OUTLOOK + WATCH */}
+          <div className="bb-panel" style={{ padding: 16, marginTop: 16, borderLeft: `3px solid ${C.blue}` }}>
+            <SLabel text="Outlook"/>
+            {(dd.outlook || '').split(/\n\n+/).map((p: string, i: number) => <p key={i} style={{ fontSize: 13, lineHeight: 1.75, color: 'var(--text-primary)', margin: i ? '10px 0 0' : 0 }}>{p}</p>)}
+            {dd.watch_items && dd.watch_items.length > 0 && (
+              <div style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {dd.watch_items.map((w: string, i: number) => <span key={i} style={{ fontSize: 11, color: C.amber, background: 'rgba(217,119,6,0.08)', border: `1px solid ${C.amber}30`, padding: '4px 11px', borderRadius: 16 }}>Watch · {w}</span>)}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* SECTORAL PULSE + guidance (always when present) */}
+      {st && ((st.sectoral_commentary?.length ?? 0) > 0 || st.forward_guidance?.summary || st.liquidity_stance?.summary) && (
+        <div style={{ marginTop: 18 }}>
+          <SLabel text="Sectoral Pulse & Guidance (verbatim-grounded)"/>
+          {(st.forward_guidance?.summary || st.liquidity_stance?.summary) && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              {st.forward_guidance?.summary && <div className="bb-panel" style={{ padding: 12, borderTop: `2px solid ${C.blue}` }}><div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 4 }}>Forward Guidance</div><div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.6 }}>{st.forward_guidance.summary}</div></div>}
+              {st.liquidity_stance?.summary && <div className="bb-panel" style={{ padding: 12, borderTop: `2px solid ${C.cyan}` }}><div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 4 }}>Liquidity Stance</div><div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.6 }}>{st.liquidity_stance.summary}</div></div>}
+            </div>
+          )}
+          {st.sectoral_commentary && st.sectoral_commentary.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+              {st.sectoral_commentary.map((s: { sector: string; comment: string }, i: number) => (
+                <div key={i} className="bb-panel" style={{ padding: '10px 12px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.cyan }}>{s.sector}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.5 }}>{s.comment}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── tab: Sector Gauges (statistical tables + charts with notes) ──────────────────
+interface TMeta {
+  table_key: string; kind: string; table_name: string; table_ref: string | null
+  category: string | null; unit: string | null; heatmap: string | null
+  description: string | null; takeaway: string | null; note: string | null
+  source_note: string | null; n_series: number; n_periods: number; latest: string | null
+  source_report?: string | null; source_date?: string | null
+}
+interface TData {
+  meta: TMeta; periods: string[]; period_dates: string[]
+  series: { series_key: string; label: string; values: (number | null)[] }[]
+}
+function lerpRYG(t: number): string {
+  t = Math.max(0, Math.min(1, t))
+  const mix = (a: number[], b: number[], k: number) => a.map((x: number, i: number) => Math.round(x + (b[i] - x) * k))
+  const red = [239, 83, 80], yel = [253, 216, 53], grn = [67, 160, 71]
+  const c = t < 0.5 ? mix(red, yel, t * 2) : mix(yel, grn, (t - 0.5) * 2)
+  return `rgb(${c[0]},${c[1]},${c[2]})`
+}
+function cellColor(v: number, heatmap: string | null, min: number, max: number, maxDev: number): string {
+  let t: number
+  if (heatmap === 'pivot50') t = 0.5 + 0.5 * ((v - 50) / (maxDev || 1))
+  else { const rng = (max - min) || 1; t = (v - min) / rng; if (heatmap === 'minmax_inv') t = 1 - t }
+  return lerpRYG(t)
+}
+const _TIME_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|q[1-4]|fy|20\d\d)/i
+function isTimePeriods(periods: string[]): boolean {
+  if (periods.length < 2) return false
+  return periods.filter((p) => _TIME_RE.test(p)).length >= periods.length * 0.6
+}
+function HeatTable({ tableKey }: { tableKey: string }) {
+  const { data } = useQuery<TData>({ queryKey: ['rbi-table', tableKey], queryFn: () => api.get(`/rbi/tables/${tableKey}`).then(r => r.data) })
+  if (!data?.meta) return null
+  const m = data.meta
+  const isChart = m.kind === 'chart'
+  const hasGrid = data.series.length > 0 && data.periods.length > 0
+  return (
+    <div className="bb-panel" style={{ padding: 14, marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+        <div>
+          {isChart && <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: C.purple, background: 'rgba(124,58,237,0.1)', padding: '1px 7px', borderRadius: 4, marginRight: 8 }}>chart</span>}
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{m.table_ref ? `${m.table_ref}: ` : ''}{m.table_name}</span>
+          {m.category && <span style={{ marginLeft: 8, fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: C.cyan, background: 'rgba(8,145,178,0.1)', padding: '1px 7px', borderRadius: 4 }}>{m.category}</span>}
+        </div>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{m.unit}{m.source_note ? ` · ${m.source_note}` : ''}</span>
+      </div>
+      {m.takeaway && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.5 }}>{m.takeaway}</div>}
+
+      {hasGrid && isChart && (() => {
+        const timeX = isTimePeriods(data.periods)
+        return (
+          <PlotlyChart height={260}
+            data={data.series.map((s) => timeX
+              ? { x: data.periods, y: s.values, type: 'scatter', mode: 'lines+markers', name: s.label, line: { width: 2 }, connectgaps: true }
+              : { x: data.periods, y: s.values, type: 'bar', name: s.label })}
+            layout={{ showlegend: data.series.length > 1, legend: { orientation: 'h', y: -0.32, font: { size: 10 } },
+              barmode: 'group', margin: { l: 48, r: 12, t: 6, b: data.periods.some((p) => p.length > 6) ? 78 : 62 },
+              xaxis: { tickangle: timeX ? 0 : -35, automargin: true } }}/>
+        )
+      })()}
+
+      {hasGrid && !isChart && (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ borderCollapse: 'collapse', fontSize: 11, width: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ position: 'sticky', left: 0, background: 'var(--bg-card)', textAlign: 'left', padding: '5px 9px', fontWeight: 700, color: 'var(--text-secondary)', zIndex: 1 }}>Series</th>
+                {data.periods.map((p: string, i: number) => <th key={i} style={{ padding: '5px 6px', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{p}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {data.series.map((s, si: number) => {
+                const vals = s.values.filter((v): v is number => v != null)
+                if (!vals.length) return null
+                const min = Math.min(...vals), max = Math.max(...vals)
+                const maxDev = Math.max(...vals.map((v: number) => Math.abs(v - 50)), 0.5)
+                return (
+                  <tr key={si}>
+                    <td style={{ position: 'sticky', left: 0, background: 'var(--bg-card)', padding: '5px 9px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', zIndex: 1 }}>{s.label}</td>
+                    {s.values.map((v: number | null, vi: number) => (
+                      <td key={vi} style={{ padding: '5px 7px', textAlign: 'center', background: v != null ? cellColor(v, m.heatmap, min, max, maxDev) : 'transparent', color: v != null ? '#111' : 'var(--text-muted)', fontWeight: 600, fontFamily: "'JetBrains Mono', monospace", minWidth: 40 }}>{v != null ? v : '—'}</td>
+                    ))}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {isChart && !hasGrid && m.description && (
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{m.description}</div>
+      )}
+
+      {m.note && <div style={{ marginTop: 10, fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.5, borderTop: '1px solid var(--border-mid)', paddingTop: 8 }}><b>Note:</b> {m.note}{m.heatmap === 'pivot50' ? '  ·  50 = no change (red = contraction, green = expansion)' : ''}</div>}
+    </div>
+  )
+}
+function GaugesTab() {
+  const [cat, setCat] = useState<string | null>(null)
+  const { data } = useQuery<{ tables: TMeta[] }>({ queryKey: ['rbi-tables'], queryFn: () => api.get('/rbi/tables').then(r => r.data) })
+  const list = data?.tables ?? []
+  const cats = Array.from(new Set(list.map((t: TMeta) => t.category).filter(Boolean))) as string[]
+  const shown = cat ? list.filter((t: TMeta) => t.category === cat) : list
+  if (list.length === 0) return (
+    <div className="bb-panel" style={{ padding: 24, textAlign: 'center' }}>
+      <Factory size={22} color={C.cyan} style={{ marginBottom: 8 }}/>
+      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: 560, margin: '0 auto' }}>No sector gauges extracted yet. RBI Bulletin tables & charts (PMI, IIP, sectoral credit, trade…) are pulled with their notes as reports are analysed — they build a continuously-updated sector-trend dataset.</div>
+    </div>
+  )
+  const src = list.find((t: TMeta) => t.source_report)
+  return (
+    <div>
+      {src && (
+        <div className="bb-panel" style={{ padding: '10px 14px', marginBottom: 12, borderLeft: `3px solid ${C.cyan}`, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Landmark size={15} color={C.cyan}/>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Source: RBI Bulletin · {src.source_report}</span>
+          {src.source_date && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>· {fmtDate(src.source_date)}</span>}
+          <span style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 'auto' }}>{list.length} gauges digitised → stored as time-series for analysis</span>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{list.length} tables & charts · heat-mapped (red = weak, green = strong)</span>
+        <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
+          {[null, ...cats].map((c) => (
+            <button key={String(c)} onClick={() => setCat(c)} style={{ padding: '3px 11px', fontSize: 11, fontWeight: 600, borderRadius: 5, cursor: 'pointer', border: '1px solid var(--border-mid)', textTransform: 'capitalize', background: cat === c ? C.cyan : 'transparent', color: cat === c ? '#fff' : 'var(--text-secondary)' }}>{c ?? 'All'}</button>
+          ))}
+        </div>
+      </div>
+      {Object.entries(shown.reduce((acc: Record<string, TMeta[]>, t: TMeta) => {
+        const k = t.category || 'other'; (acc[k] = acc[k] || []).push(t); return acc
+      }, {} as Record<string, TMeta[]>)).map(([catName, items]: [string, TMeta[]]) => (
+        <div key={catName} style={{ marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 10px' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.8, color: C.cyan }}>{catName}</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{items.length}</span>
+            <div style={{ flex: 1, height: 1, background: 'var(--border-mid)' }}/>
+          </div>
+          {items.map((t: TMeta) => <HeatTable key={t.table_key} tableKey={t.table_key}/>)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ── refresh control ────────────────────────────────────────────────────────────
 function RefreshButton() {
   const qc = useQueryClient()
@@ -366,11 +820,12 @@ function RefreshButton() {
 
 // ── page ────────────────────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'outlook', label: 'Economic Outlook' }, { id: 'tracker', label: 'Indicator Tracker' },
+  { id: 'deepdive', label: 'Deep Dive' }, { id: 'outlook', label: 'Economic Outlook' },
+  { id: 'tracker', label: 'Charts & Trends' }, { id: 'gauges', label: 'Sector Gauges' },
   { id: 'library', label: 'Publication Library' }, { id: 'feed', label: 'New-Release Feed' },
 ]
 export default function RBIIntelligence() {
-  const [tab, setTab] = useState<Tab>('outlook')
+  const [tab, setTab] = useState<Tab>('deepdive')
   const { data: outlook } = useQuery<Outlook>({ queryKey: ['rbi-outlook'], queryFn: () => api.get('/rbi/economic-outlook').then(r => r.data) })
   const { data: stats } = useQuery<Stats>({ queryKey: ['rbi-stats'], queryFn: () => api.get('/rbi/stats').then(r => r.data) })
 
@@ -408,8 +863,10 @@ export default function RBIIntelligence() {
         ))}
       </div>
 
+      {tab === 'deepdive' && <DeepDiveTab/>}
       {tab === 'outlook' && (outlook ? <OutlookTab o={outlook}/> : <Loading/>)}
       {tab === 'tracker' && <TrackerTab/>}
+      {tab === 'gauges' && <GaugesTab/>}
       {tab === 'library' && <LibraryTab/>}
       {tab === 'feed' && <FeedTab/>}
     </div>

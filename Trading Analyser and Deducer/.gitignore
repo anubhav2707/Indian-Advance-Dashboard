@@ -68,3 +68,6 @@ outputs/
 
 # Edge-snapshot exporter output (mutable cache pushed to R2 — see scripts/export_snapshots.py)
 snapshots/
+
+# Local research / signal lab (not versioned)
+research/

@@ -116,6 +116,50 @@ CREATE TABLE IF NOT EXISTS rbi_facts (
 CREATE INDEX IF NOT EXISTS idx_rbi_facts_metric ON rbi_facts(metric, period_end_date);
 CREATE INDEX IF NOT EXISTS idx_rbi_facts_cat    ON rbi_facts(category);
 
+-- Statistical/industry tables (PMI, sectoral credit, IIP-by-sector …) as tidy
+-- multi-series time-series: one row per (series, period) for sector-trend analysis.
+CREATE TABLE IF NOT EXISTS rbi_series (
+    series_key            TEXT NOT NULL,      -- '<table_key>.<series_slug>'
+    series_label          TEXT,              -- 'PMI Manufacturing'
+    table_key             TEXT NOT NULL,     -- 'global_pmi'
+    table_name            TEXT,              -- "Global Purchasing Managers' Index"
+    table_ref             TEXT,              -- 'Table II.2'
+    category              TEXT,              -- 'pmi' | 'credit' | 'industry' | ...
+    unit                  TEXT,              -- 'index' | '%' | '₹ Cr'
+    heatmap               TEXT,              -- 'pivot50' | 'minmax' | 'minmax_inv'
+    period                TEXT,              -- 'May-26'
+    period_end_date       TEXT NOT NULL,     -- ISO
+    value                 REAL,
+    source_publication_id INTEGER,
+    source_title          TEXT,
+    source_note           TEXT,              -- 'S&P Global'
+    updated_at            TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (series_key, period_end_date)
+);
+CREATE INDEX IF NOT EXISTS idx_rbi_series_table ON rbi_series(table_key);
+CREATE INDEX IF NOT EXISTS idx_rbi_series_cat   ON rbi_series(category);
+
+-- Table/chart-level metadata + the all-important NOTES (methodology, heatmap key,
+-- source) and the analytical takeaway.  kind = 'table' (has grid data in
+-- rbi_series) | 'chart' (graph — description/takeaway, data points if readable).
+CREATE TABLE IF NOT EXISTS rbi_table_meta (
+    table_key             TEXT PRIMARY KEY,
+    kind                  TEXT,              -- 'table' | 'chart'
+    table_name            TEXT,
+    table_ref             TEXT,              -- 'Table II.2' | 'Chart II.1'
+    category              TEXT,
+    unit                  TEXT,
+    heatmap               TEXT,              -- 'pivot50' | 'minmax' | 'minmax_inv'
+    description           TEXT,              -- what it shows (esp. charts)
+    takeaway              TEXT,              -- the key trend/insight
+    note                  TEXT,              -- the footnote(s) verbatim
+    source_note           TEXT,              -- 'S&P Global', 'RBI', 'NSO' …
+    source_publication_id INTEGER,
+    source_title          TEXT,
+    updated_at            TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_rbi_tmeta_cat ON rbi_table_meta(category);
+
 CREATE TABLE IF NOT EXISTS release_tracking (
     url          TEXT PRIMARY KEY,
     prid         TEXT,

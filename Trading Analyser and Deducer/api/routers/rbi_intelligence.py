@@ -17,8 +17,9 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Query
 
+from api.rbi import deepdive
 from api.rbi import economic_data as ed
-from api.rbi import pipeline, service
+from api.rbi import pipeline, service, tables
 from api.rbi.scraper import RbiScraper
 
 log = logging.getLogger("rbi.router")
@@ -143,6 +144,92 @@ def stats() -> Dict[str, Any]:
     return service.get_stats()
 
 
+# ── statistical tables & charts (sector gauges) ─────────────────────────────────
+
+@router.get("/tables")
+def list_sector_tables(category: Optional[str] = Query(None)) -> Dict[str, Any]:
+    """All extracted RBI tables/charts (PMI, IIP, sectoral credit …) with notes."""
+    return {"tables": tables.list_tables(category=category)}
+
+
+@router.get("/tables/{table_key}")
+def sector_table(table_key: str) -> Dict[str, Any]:
+    """One table/chart: pivoted grid (series × periods) + note/source/heatmap."""
+    t = tables.get_table(table_key)
+    return t or {"error": "not_found"}
+
+
+@router.post("/tables/extract")
+def extract_tables(background_tasks: BackgroundTasks,
+                   pub_id: Optional[int] = Query(None),
+                   charts: bool = Query(False)) -> Dict[str, Any]:
+    """Extract tables (and optionally vision-read charts) for a report."""
+    pid = pub_id or deepdive.latest_report_id()
+    if not pid:
+        return {"error": "no_report"}
+    job_id = uuid.uuid4().hex[:8]
+    _JOBS[job_id] = {"job_id": job_id, "status": "queued", "log": f"tables pub {pid}"}
+    background_tasks.add_task(_run_tables, job_id, pid, charts)
+    return {"job_id": job_id, "publication_id": pid}
+
+
+# ── knowledge-graph retrieval: flat, easily-accessible series ───────────────────
+
+@router.get("/series")
+def kg_list_series(category: Optional[str] = Query(None)) -> Dict[str, Any]:
+    """Discover every stored sector gauge as a series (knowledge-graph index)."""
+    return {"series": tables.list_series(category=category)}
+
+
+@router.get("/series/{series_key}")
+def kg_get_series(series_key: str) -> Dict[str, Any]:
+    """One gauge as a clean time-series + note/source for the knowledge graph."""
+    s = tables.get_series(series_key)
+    return s or {"error": "not_found"}
+
+
+# ── deep-dive economic analysis ─────────────────────────────────────────────────
+
+@router.get("/deep-dive/reports")
+def deepdive_reports() -> Dict[str, Any]:
+    """Recent flagship reports eligible for a deep dive (for the selector)."""
+    return {"reports": deepdive.list_reports()}
+
+
+@router.get("/deep-dive")
+def deep_dive(pub_id: Optional[int] = Query(None)) -> Dict[str, Any]:
+    """Cached deep-dive for a report (latest flagship if pub_id omitted) plus the
+    structured highlights (sectoral commentary, guidance, risks) for display."""
+    pid = pub_id or deepdive.latest_report_id()
+    if not pid:
+        return {"available": False, "publication": None}
+    with service._conn() as c:
+        pub = c.execute(
+            "SELECT id,title,doc_type,publish_date,pdf_url,one_line_summary "
+            "FROM rbi_publications WHERE id=?", (pid,)).fetchone()
+    cached = deepdive.get_cached(pid)
+    return {
+        "publication": dict(pub) if pub else None,
+        "available": bool(cached),
+        "deep_dive": cached["deep_dive"] if cached else None,
+        "model": cached["model"] if cached else None,
+        "generated_at": cached["generated_at"] if cached else None,
+        "structured": deepdive._structured(pid),
+    }
+
+
+@router.post("/deep-dive/generate")
+def gen_deep_dive(background_tasks: BackgroundTasks,
+                  pub_id: Optional[int] = Query(None)) -> Dict[str, Any]:
+    pid = pub_id or deepdive.latest_report_id()
+    if not pid:
+        return {"error": "no_report"}
+    job_id = uuid.uuid4().hex[:8]
+    _JOBS[job_id] = {"job_id": job_id, "status": "queued", "log": f"deep-dive pub {pid}"}
+    background_tasks.add_task(_run_deepdive, job_id, pid)
+    return {"job_id": job_id, "publication_id": pid}
+
+
 # ── jobs (scrape / backfill / analyse) — news_intelligence pattern ──────────────
 
 @router.post("/scrape")
@@ -226,6 +313,32 @@ def _run_analyse_one(job_id: str, pub_id: int) -> None:
             r = pipeline.analyse_publication(sc, pub_id, force=True)
         _push_kpis_to_macro()
         job.update(status="done", result=r, log=r.get("one_line") or r.get("status"))
+    except Exception as exc:  # noqa: BLE001
+        job.update(status="error", log=str(exc)[:300])
+
+
+def _run_deepdive(job_id: str, pub_id: int) -> None:
+    job = _JOBS[job_id]
+    job.update(status="running", log="generating deep-dive via Opus…")
+    try:
+        r = deepdive.generate(pub_id, force=True)
+        job.update(status="done" if r else "error",
+                   log="deep-dive ready" if r else "generation failed")
+    except Exception as exc:  # noqa: BLE001
+        job.update(status="error", log=str(exc)[:300])
+
+
+def _run_tables(job_id: str, pub_id: int, charts: bool = False) -> None:
+    job = _JOBS[job_id]
+    job.update(status="running", log="extracting tables…")
+    try:
+        r = tables.extract_and_store(pub_id, force=True)
+        msg = f"{r.get('tables', 0)} tables"
+        if charts:
+            job.update(log="reading charts via vision…")
+            cr = tables.extract_charts_vision(pub_id)
+            msg += f", {cr.get('charts', 0)} charts"
+        job.update(status="done", log=msg)
     except Exception as exc:  # noqa: BLE001
         job.update(status="error", log=str(exc)[:300])
 

@@ -103,6 +103,26 @@ def run(mode: str, analyse_limit: int, max_tier: int, start_year: int,
     except Exception as exc:  # noqa: BLE001
         log.warning("macro bridge skipped: %s", exc)
 
+    # auto-generate a deep-dive + extract statistical tables/charts for each
+    # newly-analysed flagship report
+    try:
+        from api.rbi import deepdive, tables
+        for it in res.get("items", []):
+            if it.get("tier", 3) == 1 and it.get("doc_type") in deepdive.DEEPDIVE_DOC_TYPES:
+                if deepdive.generate(it["id"]):
+                    log.info("deep-dive generated: %s", it["title"][:55])
+            if it.get("doc_type") in ("bulletin_state_of_economy", "monetary_policy_report",
+                                      "financial_stability_report", "annual_report"):
+                r = tables.extract_and_store(it["id"])
+                if r.get("status") == "done":
+                    log.info("tables: %s → %d tables", it["title"][:40], r.get("tables", 0))
+                # vision-read image-only charts on the main Bulletin
+                if it.get("doc_type") == "bulletin_state_of_economy":
+                    cr = tables.extract_charts_vision(it["id"])
+                    log.info("charts(vision): %s → %d charts", it["title"][:40], cr.get("charts", 0))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("deep-dive/tables generation skipped: %s", exc)
+
     pushed = push_takeaways(res.get("items", []), no_push=no_push)
     log.info("pushed %d new takeaway(s)", pushed)
 
