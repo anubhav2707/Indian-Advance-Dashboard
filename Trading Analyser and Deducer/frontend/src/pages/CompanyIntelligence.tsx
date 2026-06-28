@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, Download, FileText, ChevronDown, ChevronRight,
   TrendingUp, TrendingDown, Building2, AlertCircle, Loader2,
   ArrowUpRight, ArrowDownRight, Minus, BarChart3, BookOpen,
-  Calendar, DollarSign, Layers, ExternalLink, CheckCircle2,
+  DollarSign, Layers, ExternalLink, CheckCircle2,
   Clock, Database, FileBarChart2, Activity, GitBranch, Eye, Mic, PhoneCall,
   ChevronUp
 } from 'lucide-react'
@@ -24,10 +24,6 @@ interface Announcement {
   sub_category: string; headline: string; description: string
   an_dt: string; sort_dt: string; pdf_url: string
   pdf_text: string; pdf_pages: number
-}
-interface CorpAction {
-  series: string; subject: string; ex_date: string
-  rec_date: string; face_val: string; amount: string
 }
 interface Financial {
   period_end: string; period_start: string; result_type: string
@@ -73,12 +69,12 @@ const fmtDate = (s: string) => {
 
 const categoryColor = (cat: string) => {
   const c = cat?.toLowerCase() || ''
-  if (c.includes('board') || c.includes('result')) return { bg: 'var(--bg-card-hover)', text: 'var(--accent)', border: 'var(--border-bright)' }
-  if (c.includes('dividend') || c.includes('bonus'))  return { bg: '#1a2d1a', text: '#4ade80', border: '#2d5a2d' }
-  if (c.includes('analyst') || c.includes('investor')) return { bg: '#2d1f3d', text: '#c084fc', border: '#4a2d6a' }
-  if (c.includes('agm') || c.includes('meeting'))     return { bg: '#2d2a1a', text: '#fbbf24', border: '#5a4a1a' }
-  if (c.includes('acquisition') || c.includes('merger')) return { bg: '#2d1a1a', text: '#f87171', border: '#5a2d2d' }
-  return { bg: '#1a2430', text: 'var(--text-secondary)', border: '#2a3a4a' }
+  if (c.includes('board') || c.includes('result')) return { bg: 'var(--accent-dim)', text: 'var(--accent)', border: 'var(--accent)' }
+  if (c.includes('dividend') || c.includes('bonus'))  return { bg: 'var(--green-dim)', text: 'var(--green)', border: 'var(--green)' }
+  if (c.includes('analyst') || c.includes('investor')) return { bg: 'var(--purple-dim)', text: 'var(--purple)', border: 'var(--purple)' }
+  if (c.includes('agm') || c.includes('meeting'))     return { bg: 'var(--amber-dim)', text: 'var(--amber)', border: 'var(--amber)' }
+  if (c.includes('acquisition') || c.includes('merger')) return { bg: 'var(--red-dim)', text: 'var(--red)', border: 'var(--red)' }
+  return { bg: 'var(--bg-card-hover)', text: 'var(--text-label)', border: 'var(--border-mid)' }
 }
 
 // ── Category badge ──────────────────────────────────────────────────────────
@@ -334,68 +330,6 @@ function AnnouncementsTab({ symbol }: { symbol: string }) {
 }
 
 
-// ── Corp actions tab ──────────────────────────────────────────────────────────
-function ActionsTab({ symbol }: { symbol: string }) {
-  const [actions, setActions] = useState<CorpAction[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    setLoading(true)
-    axios.get(`${API}/api/company/${symbol}/actions`)
-      .then(r => setActions(r.data))
-      .finally(() => setLoading(false))
-  }, [symbol])
-
-  if (loading) return (
-    <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
-      <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }}/>
-    </div>
-  )
-
-  const color = (s: string) => {
-    const l = s?.toLowerCase() || ''
-    if (l.includes('dividend')) return '#4ade80'
-    if (l.includes('bonus'))    return '#c084fc'
-    if (l.includes('split'))    return 'var(--accent)'
-    if (l.includes('rights'))   return '#fbbf24'
-    return 'var(--text-secondary)'
-  }
-
-  return (
-    <div>
-      {!actions.length ? (
-        <div style={{ color: 'var(--text-muted)', padding: 20, textAlign: 'center' }}>No corporate actions found.</div>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid var(--border-mid)' }}>
-                {['Ex-Date','Action','Record Date','Face Value','Series'].map(h => (
-                  <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600 }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {actions.map((a, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '10px 14px', color: 'var(--accent)', fontSize: 13 }}>{a.ex_date || '—'}</td>
-                  <td style={{ padding: '10px 14px' }}>
-                    <span style={{ color: color(a.subject), fontSize: 13 }}>{a.subject || '—'}</span>
-                  </td>
-                  <td style={{ padding: '10px 14px', color: 'var(--text-secondary)', fontSize: 13 }}>{a.rec_date || '—'}</td>
-                  <td style={{ padding: '10px 14px', color: 'var(--text-secondary)', fontSize: 13 }}>{a.face_val || '—'}</td>
-                  <td style={{ padding: '10px 14px', color: 'var(--text-muted)', fontSize: 12 }}>{a.series || 'EQ'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
 
 // ── Concalls tab ─────────────────────────────────────────────────────────────
 interface Concall {
@@ -966,49 +900,106 @@ function AnnualReportsTab({ symbol }: { symbol: string }) {
 function CompanyHeader({ company, onRefresh, onCheckRisk }: {
   company: Company; onRefresh: () => void; onCheckRisk?: () => void
 }) {
-  const pct52h = company.year_high ? ((company.cmp - company.year_high) / company.year_high) * 100 : 0
-  const rangePct = company.year_high && company.year_low
+  // Screener top-ratios (shares the TanStack cache with the Fundamentals tab — no
+  // extra request). The companies table frequently stores 0 for market_cap/pe/pb,
+  // so prefer screener live_stats and fall back to the DB columns.
+  const { data: screener } = useQuery({
+    queryKey: ['screener', company.symbol],
+    queryFn: () => axios.get(`${API}/api/company/${company.symbol}/screener`).then(r => r.data),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+  const liveStats: Record<string, string> = screener?.data?.live_stats || {}
+  const toNum = (s: string | undefined): number | null => {
+    if (!s) return null
+    const n = parseFloat(String(s).replace(/,/g, ''))
+    return isNaN(n) ? null : n
+  }
+  const fmtMktCap = (cr: number) =>
+    cr >= 100000 ? `₹${(cr / 100000).toFixed(2)}L Cr` :
+    cr >= 1000   ? `₹${(cr / 1000).toFixed(1)}K Cr` : `₹${cr.toFixed(0)} Cr`
+
+  const marketCapCr = toNum(liveStats['Market Cap']) ?? (company.market_cap > 0 ? company.market_cap : null)
+  const peVal = toNum(liveStats['Stock P/E']) ?? (company.pe > 0 ? company.pe : null)
+  const bookVal = toNum(liveStats['Book Value'])                            // ₹ per share
+  const pbVal = company.pb > 0
+    ? company.pb
+    : (bookVal && company.cmp ? company.cmp / bookVal : null)              // P/B = price ÷ BVPS
+
+  const hasRange = company.year_high > 0 && company.year_low > 0 && company.year_high > company.year_low
+  const rangePct = hasRange
     ? ((company.cmp - company.year_low) / (company.year_high - company.year_low)) * 100
     : 0
-  void pct52h
+  const markerPct = Math.max(0, Math.min(100, rangePct))                     // clamped to track
+  const fromHigh = company.year_high ? ((company.cmp - company.year_high) / company.year_high) * 100 : 0
+  const fromLow  = company.year_low  ? ((company.cmp - company.year_low)  / company.year_low)  * 100 : 0
+  const rangeColor = rangePct >= 66 ? 'var(--green)' : rangePct >= 33 ? 'var(--amber)' : 'var(--red)'
+
+  const stats: { label: string; value: string; color?: string }[] = [
+    { label: 'Market Cap', value: marketCapCr != null ? fmtMktCap(marketCapCr) : '—' },
+    { label: 'P/E Ratio',  value: peVal != null ? peVal.toFixed(1) : '—' },
+    { label: 'P/B Ratio',  value: pbVal != null ? pbVal.toFixed(2) : '—' },
+    { label: '52W Position', value: hasRange ? `${rangePct.toFixed(0)}%` : '—',
+      color: hasRange ? rangeColor : undefined },
+    { label: 'From 52W Low', value: hasRange ? `${fromLow >= 0 ? '+' : ''}${fromLow.toFixed(1)}%` : '—',
+      color: hasRange ? (fromLow >= 0 ? 'var(--green)' : 'var(--red)') : undefined },
+  ]
 
   return (
     <div style={{
       background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)', borderRadius: 12,
-      padding: '20px 24px', marginBottom: 20
+      padding: '20px 24px', marginBottom: 20, position: 'relative', overflow: 'hidden',
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <span style={{ color: 'var(--text-primary)', fontSize: 20, fontWeight: 700 }}>{company.name}</span>
+      {/* accent rail */}
+      <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3,
+        background: hasRange ? rangeColor : 'var(--accent)' }}/>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+            <span style={{ color: 'var(--text-primary)', fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{company.name}</span>
             <span style={{
-              background: 'var(--border-mid)', color: 'var(--accent)', border: '1px solid #2a3a4a',
-              borderRadius: 4, padding: '2px 8px', fontSize: 12, fontWeight: 600
+              background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid var(--accent-glow)',
+              borderRadius: 5, padding: '3px 9px', fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
             }}>{company.symbol}</span>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{company.industry}</span>
-            {company.sector && <span style={{ color: 'var(--text-label)', fontSize: 12 }}>· {company.sector}</span>}
-            {company.isin && <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>ISIN: {company.isin}</span>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ color: 'var(--text-secondary)', fontSize: 12.5, fontWeight: 600 }}>{company.industry}</span>
+            {company.sector && <><span style={{ color: 'var(--text-muted)' }}>·</span>
+              <span style={{ color: 'var(--text-label)', fontSize: 12.5 }}>{company.sector}</span></>}
+            {company.isin && <span style={{
+              color: 'var(--text-label)', fontSize: 10.5, fontFamily: "'JetBrains Mono', monospace",
+              background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 7px',
+            }}>ISIN {company.isin}</span>}
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ color: 'var(--text-primary)', fontSize: 28, fontWeight: 700 }}>
+            <div style={{ color: 'var(--text-primary)', fontSize: 30, fontWeight: 800,
+              fontFamily: "'JetBrains Mono', monospace", lineHeight: 1.05, letterSpacing: '-0.02em' }}>
               {fmtPrice(company.cmp)}
             </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>
-              52W: {fmtPrice(company.year_low)} — {fmtPrice(company.year_high)}
-            </div>
+            {hasRange && (
+              <div style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 6,
+                color: fromHigh < 0 ? 'var(--red)' : 'var(--green)',
+                background: fromHigh < 0 ? 'var(--red-dim)' : 'var(--green-dim)',
+                border: `1px solid ${fromHigh < 0 ? 'var(--red-glow)' : 'var(--green-glow)'}`,
+                borderRadius: 6, padding: '3px 8px', fontSize: 11.5, fontWeight: 700,
+              }}>
+                {fromHigh < 0 ? <ArrowDownRight size={13}/> : <ArrowUpRight size={13}/>}
+                {Math.abs(fromHigh).toFixed(1)}% {fromHigh < 0 ? 'below' : 'above'} 52W high
+              </div>
+            )}
           </div>
           {onCheckRisk && (
             <button onClick={onCheckRisk} style={{
-              background: 'linear-gradient(135deg, rgba(248,113,113,0.15), rgba(220,38,38,0.1))',
-              border: '1px solid rgba(248,113,113,0.4)',
-              color: '#f87171', borderRadius: 8, padding: '6px 14px',
+              background: 'linear-gradient(135deg, var(--red-dim), rgba(240,34,68,0.04))',
+              border: '1px solid var(--red-glow)',
+              color: 'var(--red)', borderRadius: 8, padding: '8px 14px',
               cursor: 'pointer', fontSize: 12, fontWeight: 700,
-              display: 'flex', alignItems: 'center', gap: 6,
+              display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
             }}>
               🔮 Check Risk
             </button>
@@ -1017,55 +1008,77 @@ function CompanyHeader({ company, onRefresh, onCheckRisk }: {
       </div>
 
       {/* 52-week range bar */}
-      {company.year_high > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <div style={{ height: 4, background: 'var(--border-mid)', borderRadius: 2, position: 'relative' }}>
-            <div style={{
-              position: 'absolute', left: 0, top: 0, bottom: 0,
-              width: `${Math.max(0, Math.min(100, rangePct))}%`,
-              background: rangePct > 70 ? '#4ade80' : rangePct > 40 ? 'var(--accent)' : '#f87171',
-              borderRadius: 2,
-            }}/>
-            <div style={{
-              position: 'absolute', top: -4, bottom: -4, width: 2,
-              left: `${Math.max(0, Math.min(100, rangePct))}%`,
-              background: 'var(--text-primary)', borderRadius: 1,
-            }}/>
+      {hasRange && (
+        <div style={{ marginTop: 22 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+            <span style={{ color: 'var(--text-label)', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>52-Week Range</span>
+            <span style={{ color: rangeColor, fontSize: 11, fontWeight: 700 }}>{rangePct.toFixed(0)}% of range</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-label)', fontSize: 10, marginTop: 4 }}>
-            <span>52W Low</span>
-            <span>52W High</span>
+          <div style={{ position: 'relative', padding: '14px 0 0' }}>
+            {/* floating current-price tag */}
+            <div style={{
+              position: 'absolute', top: -4, left: `${markerPct}%`, transform: 'translateX(-50%)',
+              color: rangeColor, fontSize: 11, fontWeight: 800, fontFamily: "'JetBrains Mono', monospace",
+              whiteSpace: 'nowrap',
+            }}>{fmtPrice(company.cmp)}</div>
+            {/* track */}
+            <div style={{ height: 7, borderRadius: 4, position: 'relative',
+              background: 'linear-gradient(90deg, var(--red-dim), var(--amber-dim) 50%, var(--green-dim))',
+              border: '1px solid var(--border)' }}>
+              <div style={{
+                position: 'absolute', left: 0, top: 0, bottom: 0,
+                width: `${markerPct}%`, background: rangeColor, borderRadius: 4, opacity: 0.85,
+              }}/>
+              {/* marker */}
+              <div style={{
+                position: 'absolute', top: '50%', left: `${markerPct}%`,
+                transform: 'translate(-50%, -50%)', width: 14, height: 14, borderRadius: '50%',
+                background: '#fff', border: `3px solid ${rangeColor}`,
+                boxShadow: `0 0 0 3px ${rangeColor}22`,
+              }}/>
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7 }}>
+            <span style={{ color: 'var(--text-secondary)', fontSize: 12, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
+              {fmtPrice(company.year_low)}<span style={{ color: 'var(--text-label)', fontWeight: 500, marginLeft: 5 }}>Low</span>
+            </span>
+            <span style={{ color: 'var(--text-secondary)', fontSize: 12, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
+              <span style={{ color: 'var(--text-label)', fontWeight: 500, marginRight: 5 }}>High</span>{fmtPrice(company.year_high)}
+            </span>
           </div>
         </div>
       )}
 
       {/* Key metrics */}
-      <div style={{ display: 'flex', gap: 24, marginTop: 16, flexWrap: 'wrap' }}>
-        {[
-          { label: 'Market Cap', value: company.market_cap ? fmtCr(company.market_cap) : '—' },
-          { label: 'P/E Ratio',  value: company.pe  ? company.pe.toFixed(1)  : '—' },
-          { label: 'P/B Ratio',  value: company.pb  ? company.pb.toFixed(2)  : '—' },
-        ].map(m => (
-          <div key={m.label}>
-            <div style={{ color: 'var(--text-label)', fontSize: 11 }}>{m.label}</div>
-            <div style={{ color: 'var(--text-secondary)', fontSize: 14, fontWeight: 600, marginTop: 2 }}>{m.value}</div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap', alignItems: 'stretch' }}>
+        {stats.map(m => (
+          <div key={m.label} style={{
+            flex: '1 1 0', minWidth: 110, background: 'var(--bg-base)',
+            border: '1px solid var(--border)', borderRadius: 8, padding: '9px 12px',
+          }}>
+            <div style={{ color: 'var(--text-label)', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{m.label}</div>
+            <div style={{ color: m.color ?? 'var(--text-primary)', fontSize: 16, fontWeight: 700,
+              marginTop: 3, fontFamily: "'JetBrains Mono', monospace" }}>{m.value}</div>
           </div>
         ))}
-        {company.last_updated && (
-          <div style={{ marginLeft: 'auto' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>Last updated</div>
-            <div style={{ color: 'var(--text-label)', fontSize: 11, marginTop: 2 }}>
-              {new Date(company.last_updated).toLocaleString('en-IN')}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
+          {company.last_updated && (
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ color: 'var(--text-muted)', fontSize: 10, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>Last updated</div>
+              <div style={{ color: 'var(--text-label)', fontSize: 11, marginTop: 2 }}>
+                {new Date(company.last_updated).toLocaleString('en-IN')}
+              </div>
             </div>
-          </div>
-        )}
-        <button onClick={onRefresh} style={{
-          alignSelf: 'flex-end', background: 'var(--border-mid)', border: '1px solid #2a3a4a',
-          color: 'var(--text-secondary)', borderRadius: 6, padding: '4px 10px',
-          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11
-        }}>
-          <RefreshCw size={11}/> Refresh
-        </button>
+          )}
+          <button onClick={onRefresh} style={{
+            background: 'var(--bg-elevated)', border: '1px solid var(--border-mid)',
+            color: 'var(--text-secondary)', borderRadius: 7, padding: '6px 12px',
+            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600,
+          }}>
+            <RefreshCw size={12}/> Refresh
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -1129,7 +1142,7 @@ function ScrapePanel({ onClose }: { onClose: () => void }) {
           }}>
             {[
               ['Companies', stats.companies], ['Announcements', stats.announcements],
-              ['Corp Actions', stats.corp_actions], ['Financials', stats.financials],
+              ['Financials', stats.financials],
               ['PDFs extracted', stats.pdfs_extracted]
             ].map(([k, v]) => (
               <div key={k}>
@@ -1362,109 +1375,8 @@ function AnalysisTab({ symbol, onNavigate }: {
           )}
         </FlowStepCard>
 
-        {/* Step 3 — P&L Cascade */}
-        <FlowStepCard num={3} title="P&L Cascade" icon="💰">
-          {!pl ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No financials available — visit Fundamentals tab first.</div>
-          ) : (<>
-            <div style={{ color: 'var(--text-secondary)', fontSize: 11, marginBottom: 8 }}>FY: <strong>{pl.fiscal_year}</strong></div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <PLWaterfallRow label="Revenue"              value={pl.revenue_cr}                     isMain color="var(--accent)" max={pl.revenue_cr}/>
-              <PLWaterfallRow label="− Operating Expenses" value={-(pl.revenue_cr - pl.ebitda_cr)}  color="#f87171" max={pl.revenue_cr}/>
-              <PLWaterfallRow label="EBITDA"               value={pl.ebitda_cr}                     isMain color="#a78bfa" max={pl.revenue_cr} margin={pl.ebitda_margin}/>
-              <PLWaterfallRow label="− Depreciation"       value={-pl.depreciation_cr}              color="#f87171" max={pl.revenue_cr}/>
-              <PLWaterfallRow label="EBIT"                 value={pl.ebit_cr}                       color="#fbbf24" max={pl.revenue_cr} margin={pl.ebit_margin}/>
-              <PLWaterfallRow label="+ Other Income"       value={pl.other_income_cr}               color="#4ade80" max={pl.revenue_cr}/>
-              <PLWaterfallRow label="− Interest"           value={-pl.interest_cr}                  color="#f87171" max={pl.revenue_cr}/>
-              <PLWaterfallRow label="PAT"                  value={pl.pat_cr}                        isMain color="#4ade80" max={pl.revenue_cr} margin={pl.pat_margin}/>
-            </div>
-          </>)}
-        </FlowStepCard>
-
-        {/* Step 4 — Macro What-Ifs */}
-        {whatifs.length > 0 && (
-          <FlowStepCard num={4} title="Macro What-Ifs" icon="📐">
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-mid)' }}>
-                  {['Shock','EBITDA Δ','PAT Δ','Mag','Reasoning'].map((h, i) => (
-                    <th key={h} style={{ textAlign: i < 1 || i > 3 ? 'left' : 'right', padding: '6px 8px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {whatifs.map((w: any, i: number) => {
-                  const c = DIR_COLOR[w.direction] || 'var(--text-secondary)'
-                  const mc = DIR_COLOR[w.magnitude] || 'var(--text-secondary)'
-                  return <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '8px 8px', color: 'var(--text-secondary)' }}>{w.label}</td>
-                    <td style={{ padding: '8px 8px', textAlign: 'right', color: c, fontFamily: 'monospace', fontWeight: 700 }}>{w.ebitda_delta_cr != null ? (w.ebitda_delta_cr > 0 ? '+' : '') + _fmtCr(w.ebitda_delta_cr) : '—'}</td>
-                    <td style={{ padding: '8px 8px', textAlign: 'right', color: c, fontFamily: 'monospace', fontWeight: 700 }}>{w.pat_delta_cr != null ? (w.pat_delta_cr > 0 ? '+' : '') + _fmtCr(w.pat_delta_cr) : '—'}</td>
-                    <td style={{ padding: '8px 8px' }}><span style={{ color: mc, fontSize: 9, background: `${mc}15`, border: `1px solid ${mc}40`, borderRadius: 3, padding: '2px 6px', fontWeight: 700 }}>{(w.magnitude || '').toUpperCase()}</span></td>
-                    <td style={{ padding: '8px 8px', color: 'var(--text-secondary)', fontSize: 11 }}>{(w.rationale || '').substring(0, 80)}</td>
-                  </tr>
-                })}
-              </tbody>
-            </table>
-          </FlowStepCard>
-        )}
       </>)}
 
-      {/* ── Raw Material BoM + Macro Rules ──────────────────────────────── */}
-      {(rms.length > 0 || Object.keys(rules).length > 0) && (<>
-        {divider('Cost Sensitivities')}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          {rms.length > 0 && (
-            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '12px 16px' }}>
-              <div style={{ fontSize: 10, color: 'var(--text-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Raw Material BoM</div>
-              {rms.map((rm: any, i: number) => {
-                const fm = FACTOR_META[rm.factor] || FACTOR_META.none
-                const barW = Math.round((rm.pct_cogs / maxPct) * 100)
-                return (
-                  <div key={i} style={{ marginBottom: 9 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{fm.icon} {rm.name}</span>
-                      <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 12, fontFamily: 'monospace' }}>{rm.pct_cogs}%</span>
-                    </div>
-                    <div style={{ height: 5, background: 'var(--border-mid)', borderRadius: 3 }}>
-                      <div style={{ height: '100%', width: `${barW}%`, background: fm.color, borderRadius: 3, opacity: 0.7 }}/>
-                    </div>
-                  </div>
-                )
-              })}
-              {Object.keys(factorTotals).length > 0 && (
-                <div style={{ borderTop: '1px solid var(--border-mid)', marginTop: 8, paddingTop: 6, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                  {Object.entries(factorTotals).map(([f, pct]) => {
-                    const fm = FACTOR_META[f] || FACTOR_META.none
-                    return <span key={f} style={{ background: 'var(--bg-elevated)', border: `1px solid ${fm.color}40`, borderRadius: 4, padding: '2px 7px', fontSize: 10, color: fm.color }}>{fm.icon} {fm.label}: {pct.toFixed(0)}%</span>
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-          {Object.keys(rules).length > 0 && (
-            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-mid)', borderRadius: 8, padding: '12px 16px' }}>
-              <div style={{ fontSize: 10, color: 'var(--text-label)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Macro Rules of Thumb</div>
-              {Object.entries(rules).map(([factor, r]: [string, any]) => {
-                const fm = FACTOR_META[factor] || FACTOR_META.none
-                const dc = DIR_CFG[r.direction as keyof typeof DIR_CFG] || DIR_CFG.neutral
-                return (
-                  <div key={factor} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 7, background: dc.bg, border: `1px solid ${dc.border}`, borderRadius: 6, padding: '7px 10px' }}>
-                    <span style={{ fontSize: 13 }}>{fm.icon}</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: 'var(--text-primary)', fontSize: 11, fontWeight: 600 }}>{fm.label}</span>
-                        <span style={{ color: dc.color, fontSize: 11, fontWeight: 700 }}>{dc.arrow} {Math.abs(r.pat_impact_cr)} Cr PAT</span>
-                      </div>
-                      <div style={{ color: 'var(--text-muted)', fontSize: 10, marginTop: 1 }}>+{r.shock}{r.unit} → EPS {r.eps_impact >= 0 ? '+' : ''}₹{r.eps_impact}</div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </>)}
 
       {/* ── Extracted Intelligence (screener + LLM) ──────────────────────── */}
       {intel && <ExtractedIntelligenceSections intel={intel}/>}
@@ -1561,46 +1473,6 @@ function ExtractedIntelligenceSections({ intel }: { intel: any }) {
         <CheckCircle2 size={16}/> Trader Intelligence — extracted from screener.in financials + company disclosures
       </div>
 
-      {/* ── COST STRUCTURE / BoM (real ₹ Cr) ────────────────────────────── */}
-      {latestRows.length > 0 && (
-        <div style={SX.card}>
-          <div style={SX.sectionHdr}>
-            💰 Cost Structure — {latestYear}
-            <span style={SX.hdrCaption}>(real ₹ Cr from financials)</span>
-          </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-mid)', background: 'var(--bg-elevated)' }}>
-                <th style={{ ...SX.colHdr, textAlign: 'left' }}>Item</th>
-                <th style={{ ...SX.colHdr, textAlign: 'right' }}>₹ Crore</th>
-                <th style={{ ...SX.colHdr, textAlign: 'right' }}>% of Total</th>
-                <th style={{ ...SX.colHdr, textAlign: 'right' }}>Source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {latestRows.sort((a: any, b: any) => (b.pct_cogs || 0) - (a.pct_cogs || 0)).map((r: any, i: number) => {
-                const pct = r.pct_cogs ?? 0
-                return (
-                  <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={SX.cellName}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span>{r.item_name}</span>
-                      </div>
-                      {/* Inline bar */}
-                      <div style={{ height: 4, background: 'var(--border-mid)', borderRadius: 2, marginTop: 5, width: '85%' }}>
-                        <div style={{ height: '100%', width: `${Math.min(100, pct)}%`, background: 'linear-gradient(90deg, var(--accent), #3b82f6)', borderRadius: 2 }}/>
-                      </div>
-                    </td>
-                    <td style={SX.cellNum}>{fmtCr(r.amount_cr)}</td>
-                    <td style={SX.cellPct}>{r.pct_cogs != null ? `${r.pct_cogs.toFixed(1)}%` : '—'}</td>
-                    <td style={{ ...SX.cellNum, color: 'inherit' }}><SourceBadge src={r.source}/></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
 
       {/* ── BUSINESS / GEOGRAPHIC SEGMENTS ──────────────────────────────── */}
       {(bizSegments.length > 0 || geoSegments.length > 0) && (
@@ -1760,71 +1632,6 @@ function ExtractedIntelligenceSections({ intel }: { intel: any }) {
         </div>
       )}
 
-      {/* ── METADATA: Market share + Competitors + Subsidiaries + Brands ─ */}
-      {(brands.length || competitors.length || subsidiaries.length || marketShare.length) > 0 && (
-        <div style={SX.card}>
-          <div style={SX.sectionHdr}>🎯 Competitive Position</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-            {brands.length > 0 && (
-              <div style={{ background: 'var(--bg-elevated)', border: '1px solid rgba(167,139,250,0.30)', borderRadius: 8, padding: '14px 16px' }}>
-                <div style={{ ...SX.miniHdr, color: '#a78bfa' }}>🏷️ Brands / Products</div>
-                {brands.slice(0, 10).map((it: any, i: number) => {
-                  const p = it.content_parsed || {}
-                  return <div key={i} style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 6, lineHeight: 1.45 }} title={it.raw_quote}>
-                    <span style={{ color: '#a78bfa', marginRight: 6 }}>•</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{p.name}</strong>
-                    {p.market_share_pct != null ? <span style={{ color: '#a78bfa' }}> · {p.market_share_pct}% share</span> : null}
-                    {p.rank ? <span style={{ color: '#fbbf24', fontWeight: 600 }}> (#{p.rank})</span> : null}
-                    {p.category && !p.rank ? <span style={{ color: 'var(--text-label)', fontSize: 11 }}> · {p.category}</span> : null}
-                  </div>
-                })}
-              </div>
-            )}
-            {marketShare.length > 0 && (
-              <div style={{ background: 'var(--bg-elevated)', border: '1px solid rgba(251,191,36,0.30)', borderRadius: 8, padding: '14px 16px' }}>
-                <div style={{ ...SX.miniHdr, color: '#fbbf24' }}>📊 Market Share</div>
-                {marketShare.slice(0, 10).map((it: any, i: number) => {
-                  const p = it.content_parsed || {}
-                  return <div key={i} style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 6 }} title={it.raw_quote}>
-                    <span style={{ color: '#fbbf24', marginRight: 6 }}>•</span>
-                    <strong>{p.segment}</strong>
-                    {p.share_pct ? <span style={{ color: '#fbbf24' }}> · {p.share_pct}%</span> : ''}
-                    {p.rank ? <span style={{ color: '#fbbf24', fontWeight: 600 }}> (#{p.rank})</span> : ''}
-                    {p.geography ? <span style={{ color: 'var(--text-label)', fontSize: 11 }}> · {p.geography}</span> : ''}
-                  </div>
-                })}
-              </div>
-            )}
-            {competitors.length > 0 && (
-              <div style={{ background: 'var(--bg-elevated)', border: '1px solid rgba(248,113,113,0.30)', borderRadius: 8, padding: '14px 16px' }}>
-                <div style={{ ...SX.miniHdr, color: '#f87171' }}>⚔️ Competitors</div>
-                {competitors.slice(0, 10).map((it: any, i: number) => {
-                  const p = it.content_parsed || {}
-                  return <div key={i} style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 6, lineHeight: 1.45 }} title={it.raw_quote}>
-                    <span style={{ color: '#f87171', marginRight: 6 }}>•</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{p.name}</strong>
-                    {p.context ? <span style={{ color: 'var(--text-secondary)' }}> — {p.context}</span> : ''}
-                  </div>
-                })}
-              </div>
-            )}
-            {subsidiaries.length > 0 && (
-              <div style={{ background: 'var(--bg-elevated)', border: '1px solid rgba(74,222,128,0.30)', borderRadius: 8, padding: '14px 16px' }}>
-                <div style={{ ...SX.miniHdr, color: '#4ade80' }}>🏢 Subsidiaries / JVs</div>
-                {subsidiaries.slice(0, 10).map((it: any, i: number) => {
-                  const p = it.content_parsed || {}
-                  return <div key={i} style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 7, lineHeight: 1.5 }} title={it.raw_quote}>
-                    <span style={{ color: '#4ade80', marginRight: 6 }}>•</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{p.name}</strong>
-                    {p.ownership_pct ? <span style={{ color: '#4ade80' }}> ({p.ownership_pct}%)</span> : ''}
-                    {p.business ? <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginLeft: 14, marginTop: 3, lineHeight: 1.4 }}>{p.business.substring(0, 100)}{p.business.length > 100 ? '…' : ''}</div> : ''}
-                  </div>
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* ── METADATA: Risks + Macro Sensitivities ───────────────────────── */}
       {(risks.length || macroSens.length || hedging.length) > 0 && (
@@ -3085,7 +2892,7 @@ export default function CompanyIntelligence() {
   const [query, setQuery]           = useState('')
   const [results, setResults]       = useState<IndexStock[]>([])
   const [selected, setSelected]     = useState<Company | null>(null)
-  const [activeTab, setActiveTab]   = useState<'analysis'|'announcements'|'actions'|'annual'|'fundamentals'|'macro'|'concalls'>('analysis')
+  const [activeTab, setActiveTab]   = useState<'analysis'|'announcements'|'annual'|'fundamentals'|'macro'|'concalls'>('analysis')
   const [loadingComp, setLoadingComp] = useState(false)
   const [showScrape, setShowScrape] = useState(false)
   const [feed, setFeed]             = useState<FeedItem[]>([])
@@ -3139,7 +2946,6 @@ export default function CompanyIntelligence() {
     { id: 'concalls',      label: 'Concalls',      icon: <PhoneCall size={13}/> },
     { id: 'announcements', label: 'Announcements', icon: <FileText size={13}/> },
     { id: 'macro',         label: 'Macro Impact',  icon: <Activity size={13}/> },
-    { id: 'actions',       label: 'Corp Actions',  icon: <Calendar size={13}/> },
     { id: 'annual',        label: 'Annual Reports',icon: <BookOpen size={13}/> },
   ] as const
 
@@ -3300,7 +3106,6 @@ export default function CompanyIntelligence() {
             {activeTab === 'concalls'      && <ConcallsTab      symbol={selected.symbol}/>}
             {activeTab === 'announcements' && <AnnouncementsTab symbol={selected.symbol}/>}
             {activeTab === 'macro'         && <MacroImpactTab   symbol={selected.symbol}/>}
-            {activeTab === 'actions'       && <ActionsTab       symbol={selected.symbol}/>}
             {activeTab === 'annual'        && <AnnualReportsTab symbol={selected.symbol}/>}
           </div>
         </div>

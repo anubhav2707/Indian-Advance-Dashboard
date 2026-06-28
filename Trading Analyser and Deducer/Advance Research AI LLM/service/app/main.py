@@ -17,6 +17,7 @@ from . import financial_store as fin
 from . import ingestion_store as igstore
 from . import intelligence_store as istore
 from . import batch_demo as _batch
+from . import obs
 from . import relationship_store as rel
 from . import report_ingestor as ingestor
 from . import report_resolver as resolver
@@ -166,6 +167,13 @@ def ingest_report(req: IngestReportRequest):
     rolls back on failure.
     """
     report_id = str(uuid.uuid4())
+    # One Langfuse trace per report — the 3-analyst loop nests underneath as
+    # generations (auto-labelled in llm._run_claude). No-op unless Langfuse is on.
+    with obs.trace("ingest_report", report_id=report_id, source=req.report_source):
+        return _ingest_report_body(req, report_id)
+
+
+def _ingest_report_body(req: IngestReportRequest, report_id: str) -> IngestReportResponse:
     kb = get_kb()
 
     candidates = resolver.resolve_candidates(req.report_text, kb, report_source=req.report_source)
@@ -294,5 +302,13 @@ def ingest_report(req: IngestReportRequest):
         [c.model_dump(mode="json") for c in candidates],
         quality.model_dump(mode="json") if quality else None,
     )
+
+    # The model's self-graded CEO QualityScore (0-10) onto this report's trace.
+    # NOTE: this is a self-judge — an early-warning trend, NOT ground truth. The
+    # real trust metric is the realized calibration error_pct, wired in later.
+    if quality is not None:
+        obs.score("ceo_quality", float(quality.score),
+                  comment=(getattr(quality, "thesis_impact", "") or None))
+    obs.flush()
 
     return IngestReportResponse(report_id=report_id, stage0_candidates=candidates, results=results, quality=quality)

@@ -100,13 +100,14 @@ app.include_router(rubber_router, prefix="/api/rubber", tags=["rubber-prices"])
 from api.routers.rbi_intelligence import router as rbi_router
 app.include_router(rbi_router, prefix="/api/rbi", tags=["rbi-intelligence"])
 
+from api.routers.analyst_mail import router as analyst_mail_router
+app.include_router(analyst_mail_router, prefix="/api/analyst-mail", tags=["analyst-mail"])
+
 DAILY_DB    = os.path.join(ROOT, DAILY_DB_PATH)
 INTRADAY_DB = os.path.join(ROOT, INTRADAY_DB_PATH)
-DEALS_DB = os.path.join(ROOT, "data", "deals.db")
+DEALS_DB = os.path.join(ROOT, "Bulk Deal Block Deal Analyser", "deals.db")
 if not os.path.exists(DEALS_DB):
-    DEALS_DB = os.path.join(ROOT, "DATA", "deals.db")
-if not os.path.exists(DEALS_DB):
-    DEALS_DB = os.path.join(ROOT, "deals.db")
+    DEALS_DB = os.path.join(ROOT, "data", "deals.db")
 
 _jobs: Dict[str, dict] = {}
 _executor = ThreadPoolExecutor(max_workers=4)

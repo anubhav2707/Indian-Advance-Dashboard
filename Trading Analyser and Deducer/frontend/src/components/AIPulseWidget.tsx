@@ -55,36 +55,50 @@ const DIM_LABELS: Record<string, string> = {
   macro:        'Macro',
 }
 
+// Dimension dot colours — deepened for contrast on the light theme
 const DIM_COLORS: Record<string, string> = {
-  technical:    '#60a5fa',
-  fundamental:  '#4ade80',
-  newsflow:     '#fb923c',
-  intelligence: '#e879f9',
-  smart_money:  '#c084fc',
-  macro:        '#f59e0b',
+  technical:    '#2563eb',
+  fundamental:  '#0a9d4e',
+  newsflow:     '#ea580c',
+  intelligence: '#c026d3',
+  smart_money:  '#7c3aed',
+  macro:        '#d97706',
 }
 
-const CONVICTION_COLORS = { HIGH: '#4ade80', MEDIUM: '#fbbf24' }
+const CONVICTION_COLORS = { HIGH: '#0a9d4e', MEDIUM: '#d97706' }
+
+// Bull / bear palette tuned for the light Bloomberg theme.
+// `bright` → fills, rings, accent strips · `text` → labels/numbers on white.
+const PAL = {
+  bull: { text: '#0a8f43', bright: '#00c855', strip: 'rgba(0,200,85,0.32)',  tint: 'rgba(0,200,85,0.05)',  band: 'rgba(0,200,85,0.025)',  border: 'rgba(0,200,85,0.22)',  pillBg: 'rgba(0,200,85,0.10)' },
+  bear: { text: '#d11341', bright: '#f02244', strip: 'rgba(240,34,68,0.30)', tint: 'rgba(240,34,68,0.04)', band: 'rgba(240,34,68,0.022)', border: 'rgba(240,34,68,0.20)', pillBg: 'rgba(240,34,68,0.08)' },
+}
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function ScoreRing({ score, size = 52 }: { score: number; size?: number }) {
+function ScoreRing({ score, size = 54 }: { score: number; size?: number }) {
   const r = (size - 8) / 2
   const circ = 2 * Math.PI * r
   const fill = (score / 100) * circ
-  const color = score >= 65 ? '#4ade80' : score >= 45 ? '#fbbf24' : '#f87171'
+  const color = score >= 65 ? '#0a8f43' : score >= 45 ? '#d97706' : '#d11341'
   return (
     <svg width={size} height={size} style={{ flexShrink: 0 }}>
-      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border-mid)" strokeWidth={5}/>
-      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={5}
+      {/* faint tinted disc so the ring reads against white */}
+      <circle cx={size/2} cy={size/2} r={r - 2} fill={`${color}10`}/>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth={4.5}/>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={4.5}
         strokeDasharray={`${fill} ${circ}`}
         strokeLinecap="round"
         transform={`rotate(-90 ${size/2} ${size/2})`}
         style={{ transition: 'stroke-dasharray 0.8s ease' }}
       />
-      <text x={size/2} y={size/2+1} textAnchor="middle" dominantBaseline="middle"
-        fill={color} fontSize={size < 50 ? 10 : 13} fontWeight={700} fontFamily="monospace">
+      <text x={size/2} y={size/2 - 3} textAnchor="middle" dominantBaseline="middle"
+        fill={color} fontSize={size < 50 ? 11 : 15} fontWeight={800} fontFamily="monospace">
         {score}
+      </text>
+      <text x={size/2} y={size/2 + 9} textAnchor="middle" dominantBaseline="middle"
+        fill="var(--text-muted)" fontSize={6.5} fontWeight={700} letterSpacing="0.08em" fontFamily="monospace">
+        SCORE
       </text>
     </svg>
   )
@@ -93,43 +107,44 @@ function ScoreRing({ score, size = 52 }: { score: number; size?: number }) {
 function DimBar({ label, score, color }: { label: string; score: number; color: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ fontSize: 9, color: 'var(--text-muted)', fontFamily: 'monospace', width: 50, flexShrink: 0 }}>{label}</span>
-      <div style={{ flex: 1, height: 4, background: 'var(--border-mid)', borderRadius: 2, overflow: 'hidden' }}>
+      <span style={{ fontSize: 9, color: 'var(--text-label)', fontFamily: 'monospace', width: 56, flexShrink: 0 }}>{label}</span>
+      <div style={{ flex: 1, height: 5, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{
-          height: '100%', width: `${score}%`, borderRadius: 2,
-          background: `linear-gradient(90deg, ${color}88, ${color})`,
+          height: '100%', width: `${score}%`, borderRadius: 3,
+          background: `linear-gradient(90deg, ${color}99, ${color})`,
           transition: 'width 0.8s ease',
         }}/>
       </div>
-      <span style={{ fontSize: 9, color, fontFamily: 'monospace', width: 22, textAlign: 'right' }}>{score}</span>
+      <span style={{ fontSize: 9, color, fontWeight: 700, fontFamily: 'monospace', width: 22, textAlign: 'right' }}>{score}</span>
     </div>
   )
 }
 
 function SignalPill({ sig }: { sig: Signal }) {
-  const color = sig.bullish === true ? '#4ade80' : sig.bullish === false ? '#f87171' : 'var(--text-secondary)'
-  const bg    = sig.bullish === true ? 'rgba(74,222,128,0.08)' : sig.bullish === false ? 'rgba(248,113,113,0.08)' : 'rgba(148,163,184,0.08)'
+  const color  = sig.bullish === true ? PAL.bull.text : sig.bullish === false ? PAL.bear.text : 'var(--text-label)'
+  const bg     = sig.bullish === true ? PAL.bull.pillBg : sig.bullish === false ? PAL.bear.pillBg : 'var(--bg-surface)'
+  const border = sig.bullish === true ? PAL.bull.border : sig.bullish === false ? PAL.bear.border : 'var(--border)'
   return (
     <div style={{
-      display: 'inline-flex', alignItems: 'center', gap: 4,
-      padding: '3px 8px', borderRadius: 4,
-      background: bg, border: `1px solid ${color}30`,
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      padding: '3px 8px', borderRadius: 5,
+      background: bg, border: `1px solid ${border}`,
     }}>
       <div style={{ width: 5, height: 5, borderRadius: '50%', background: DIM_COLORS[sig.dim], flexShrink: 0 }}/>
-      <span style={{ fontSize: 9.5, color, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{sig.label}</span>
+      <span style={{ fontSize: 9.5, color, fontWeight: 600, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{sig.label}</span>
     </div>
   )
 }
 
 function NarrativeBlock({ n }: { n: Narrative }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px', background: 'rgba(6,13,26,0.6)', borderRadius: 8, border: '1px solid var(--border-mid)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px', background: 'var(--bg-surface)', borderRadius: 8, border: '1px solid var(--border)' }}>
       {/* Conviction badge */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{
           fontSize: 9, fontWeight: 800, letterSpacing: '0.1em', padding: '2px 8px', borderRadius: 3,
-          background: `${CONVICTION_COLORS[n.conviction]}18`,
-          border: `1px solid ${CONVICTION_COLORS[n.conviction]}40`,
+          background: `${CONVICTION_COLORS[n.conviction]}1a`,
+          border: `1px solid ${CONVICTION_COLORS[n.conviction]}55`,
           color: CONVICTION_COLORS[n.conviction],
         }}>{n.conviction} CONVICTION</span>
         {n.mode !== 'llm' && (
@@ -138,19 +153,19 @@ function NarrativeBlock({ n }: { n: Narrative }) {
       </div>
 
       <div>
-        <span style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Thesis</span>
+        <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Thesis</span>
         <p style={{ fontSize: 11.5, color: 'var(--text-primary)', lineHeight: 1.65, marginTop: 4 }}>{n.thesis}</p>
       </div>
       <div>
-        <span style={{ fontSize: 9, fontWeight: 700, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Evidence</span>
+        <span style={{ fontSize: 9, fontWeight: 700, color: PAL.bull.text, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Evidence</span>
         <p style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 4 }}>{n.evidence}</p>
       </div>
       <div>
-        <span style={{ fontSize: 9, fontWeight: 700, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Catalyst</span>
+        <span style={{ fontSize: 9, fontWeight: 700, color: '#d97706', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Catalyst</span>
         <p style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 4 }}>{n.catalyst}</p>
       </div>
-      <div style={{ padding: '8px 10px', background: 'rgba(248,113,113,0.05)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 6 }}>
-        <span style={{ fontSize: 9, fontWeight: 700, color: '#f87171', textTransform: 'uppercase', letterSpacing: '0.08em' }}>⚠ Risk</span>
+      <div style={{ padding: '8px 10px', background: PAL.bear.tint, border: `1px solid ${PAL.bear.border}`, borderRadius: 6 }}>
+        <span style={{ fontSize: 9, fontWeight: 700, color: PAL.bear.text, textTransform: 'uppercase', letterSpacing: '0.08em' }}>⚠ Risk</span>
         <p style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 3 }}>{n.risk}</p>
       </div>
     </div>
@@ -159,44 +174,54 @@ function NarrativeBlock({ n }: { n: Narrative }) {
 
 function StockCard({ entry, bull }: { entry: StockEntry; bull: boolean }) {
   const [open, setOpen] = useState(false)
+  const [hover, setHover] = useState(false)
   const navigate = useNavigate()
-  const accentColor = bull ? '#4ade80' : '#f87171'
-  const glowColor   = bull ? 'rgba(74,222,128,0.06)' : 'rgba(248,113,113,0.06)'
-  const borderColor = bull ? 'rgba(74,222,128,0.18)' : 'rgba(248,113,113,0.18)'
+  const pal = bull ? PAL.bull : PAL.bear
   const ret1m = entry.price?.ret_1m
   const ret3m = entry.price?.ret_3m
 
   return (
-    <div style={{
-      background: glowColor,
-      border: `1px solid ${borderColor}`,
-      borderRadius: 10,
-      overflow: 'hidden',
-      transition: 'box-shadow 0.2s',
-    }}>
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        background: hover ? 'var(--bg-card)' : pal.tint,
+        border: `1px solid ${hover ? pal.bright : pal.border}`,
+        borderLeft: `3px solid ${pal.bright}`,
+        borderRadius: 10,
+        overflow: 'hidden',
+        boxShadow: hover ? '0 6px 18px rgba(15,23,42,0.10)' : '0 1px 2px rgba(15,23,42,0.04)',
+        transform: hover ? 'translateY(-1px)' : 'none',
+        transition: 'box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease, background 0.18s ease',
+      }}>
       {/* Card header */}
       <div style={{ padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <ScoreRing score={entry.composite_score}/>
 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#f1f5f9', fontFamily: 'monospace', letterSpacing: '0.04em' }}>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'monospace', letterSpacing: '0.04em' }}>
               {entry.symbol}
             </span>
             <span style={{
               fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: 3,
-              background: `${accentColor}18`, border: `1px solid ${accentColor}35`,
-              color: accentColor, letterSpacing: '0.06em',
+              background: `${pal.bright}1f`, border: `1px solid ${pal.bright}55`,
+              color: pal.text, letterSpacing: '0.06em',
             }}>
               {entry.narrative?.conviction || 'MEDIUM'}
             </span>
             {ret1m !== undefined && ret1m !== null && (
-              <span style={{ fontSize: 9, fontFamily: 'monospace', color: ret1m >= 0 ? '#4ade80' : '#f87171' }}>
+              <span style={{
+                fontSize: 9, fontWeight: 700, fontFamily: 'monospace',
+                color: ret1m >= 0 ? PAL.bull.text : PAL.bear.text,
+                background: ret1m >= 0 ? PAL.bull.pillBg : PAL.bear.pillBg,
+                padding: '1px 6px', borderRadius: 3,
+              }}>
                 {ret1m >= 0 ? '▲' : '▼'} {Math.abs(ret1m).toFixed(1)}% 1M
               </span>
             )}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+          <div style={{ fontSize: 10.5, color: 'var(--text-label)', marginTop: 3 }}>
             {entry.name.length > 32 ? entry.name.slice(0, 30) + '…' : entry.name}
             <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>· {entry.sector}</span>
           </div>
@@ -208,26 +233,30 @@ function StockCard({ entry, bull }: { entry: StockEntry; bull: boolean }) {
         </div>
 
         {/* Actions */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end', flexShrink: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
           <button
             onClick={() => navigate(`/company?symbol=${entry.symbol}`)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-label)', padding: 2 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-label)', padding: 2, display: 'flex' }}
             title="Open in Company Intelligence"
           >
-            <ExternalLink size={11}/>
+            <ExternalLink size={12}/>
           </button>
           <button
             onClick={() => setOpen(o => !o)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-label)', padding: 2 }}
+            style={{
+              background: open ? pal.pillBg : 'none', border: 'none', cursor: 'pointer',
+              color: open ? pal.text : 'var(--text-label)', padding: 2, borderRadius: 4, display: 'flex',
+            }}
+            title={open ? 'Collapse' : 'Expand analysis'}
           >
-            {open ? <ChevronUp size={13}/> : <ChevronDown size={13}/>}
+            {open ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}
           </button>
         </div>
       </div>
 
       {/* Expanded section */}
       {open && (
-        <div style={{ borderTop: `1px solid ${borderColor}`, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ borderTop: `1px solid var(--border)`, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Score breakdown bars */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {Object.entries(entry.scores).map(([dim, val]) => (
@@ -246,12 +275,12 @@ function StockCard({ entry, bull }: { entry: StockEntry; bull: boolean }) {
           {/* Price context */}
           {entry.price?.cmp && (
             <div style={{ display: 'flex', gap: 14, fontSize: 10, color: 'var(--text-label)', fontFamily: 'monospace' }}>
-              <span>CMP <strong style={{ color: 'var(--text-secondary)' }}>₹{entry.price.cmp.toLocaleString('en-IN')}</strong></span>
+              <span>CMP <strong style={{ color: 'var(--text-primary)' }}>₹{entry.price.cmp.toLocaleString('en-IN')}</strong></span>
               {ret1m !== null && ret1m !== undefined && (
-                <span>1M <strong style={{ color: ret1m >= 0 ? '#4ade80' : '#f87171' }}>{ret1m >= 0 ? '+' : ''}{ret1m}%</strong></span>
+                <span>1M <strong style={{ color: ret1m >= 0 ? PAL.bull.text : PAL.bear.text }}>{ret1m >= 0 ? '+' : ''}{ret1m}%</strong></span>
               )}
               {ret3m !== null && ret3m !== undefined && (
-                <span>3M <strong style={{ color: ret3m >= 0 ? '#4ade80' : '#f87171' }}>{ret3m >= 0 ? '+' : ''}{ret3m}%</strong></span>
+                <span>3M <strong style={{ color: ret3m >= 0 ? PAL.bull.text : PAL.bear.text }}>{ret3m >= 0 ? '+' : ''}{ret3m}%</strong></span>
               )}
             </div>
           )}
@@ -340,7 +369,7 @@ export default function AIPulseWidget() {
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 800, color: '#f1f5f9', letterSpacing: '0.04em' }}>AI PULSE</span>
+              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '0.04em' }}>AI PULSE</span>
               <span style={{
                 fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3,
                 background: 'rgba(74,122,245,0.15)', border: '1px solid rgba(74,122,245,0.3)',
@@ -406,13 +435,18 @@ export default function AIPulseWidget() {
 
       {/* Results */}
       {data && (
-        <div style={{ padding: '14px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+        <div style={{ padding: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           {/* Picks */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-              <TrendingUp size={12} color="#4ade80"/>
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#4ade80', letterSpacing: '0.08em' }}>TOP PICKS</span>
-              <span style={{ fontSize: 9, color: 'var(--text-muted)', marginLeft: 2 }}>Highest conviction longs</span>
+          <div style={{ background: PAL.bull.band, borderRadius: 12, padding: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 12, paddingBottom: 10, borderBottom: `1px solid ${PAL.bull.border}` }}>
+              <TrendingUp size={13} color={PAL.bull.text}/>
+              <span style={{ fontSize: 10.5, fontWeight: 800, color: PAL.bull.text, letterSpacing: '0.08em' }}>TOP PICKS</span>
+              <span style={{
+                fontSize: 9, fontWeight: 800, fontFamily: 'monospace', color: PAL.bull.text,
+                background: PAL.bull.pillBg, border: `1px solid ${PAL.bull.border}`,
+                padding: '0 6px', borderRadius: 999, lineHeight: '15px',
+              }}>{(data.picks || []).length}</span>
+              <span style={{ fontSize: 9, color: 'var(--text-muted)', marginLeft: 'auto' }}>Highest conviction longs</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(data.picks || []).map(e => <StockCard key={e.symbol} entry={e} bull={true}/>)}
@@ -420,11 +454,16 @@ export default function AIPulseWidget() {
           </div>
 
           {/* Avoids */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-              <TrendingDown size={12} color="#f87171"/>
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#f87171', letterSpacing: '0.08em' }}>AVOID / SHORT</span>
-              <span style={{ fontSize: 9, color: 'var(--text-muted)', marginLeft: 2 }}>Elevated risk / deteriorating</span>
+          <div style={{ background: PAL.bear.band, borderRadius: 12, padding: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 12, paddingBottom: 10, borderBottom: `1px solid ${PAL.bear.border}` }}>
+              <TrendingDown size={13} color={PAL.bear.text}/>
+              <span style={{ fontSize: 10.5, fontWeight: 800, color: PAL.bear.text, letterSpacing: '0.08em' }}>AVOID / SHORT</span>
+              <span style={{
+                fontSize: 9, fontWeight: 800, fontFamily: 'monospace', color: PAL.bear.text,
+                background: PAL.bear.pillBg, border: `1px solid ${PAL.bear.border}`,
+                padding: '0 6px', borderRadius: 999, lineHeight: '15px',
+              }}>{(data.avoids || []).length}</span>
+              <span style={{ fontSize: 9, color: 'var(--text-muted)', marginLeft: 'auto' }}>Elevated risk / deteriorating</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(data.avoids || []).map(e => <StockCard key={e.symbol} entry={e} bull={false}/>)}

@@ -80,7 +80,7 @@ def dossier_slice_for_ingestion(dossier: dict) -> dict:
 
 # ─── Stage 1 — Analyst (Haiku) ───────────────────────────────────────────────
 
-ANALYST_SYSTEM = (
+ANALYST_SYSTEM = llm.EXPERT_PANEL + "\n\n" + (
     "You are a research analyst (junior) extracting structured data from a broker "
     "research report excerpt for ONE Indian-listed company. "
     "You produce three kinds of output: "
@@ -384,7 +384,7 @@ def _retry_premise_grounding(premise: Premise, report_excerpt: str) -> Premise:
     return premise.model_copy(update=update)
 
 
-MANAGER_SYSTEM = (
+MANAGER_SYSTEM = llm.EXPERT_PANEL + "\n\n" + (
     "You are a senior research manager reviewing a junior analyst's extraction from a "
     "broker research report, for ONE Indian-listed company. You have two jobs: "
     "(1) DIFF REVIEW - for each proposed diff, decide approve/reject. Reject if: not "
@@ -544,7 +544,7 @@ def gate_2_to_3(ticker: str, approved_diffs: list[YamlDiff]) -> tuple[list[YamlD
 
 # ─── Stage 3 — CEO (Sonnet) ──────────────────────────────────────────────────
 
-CEO_SYSTEM = (
+CEO_SYSTEM = llm.EXPERT_PANEL + "\n\n" + (
     "You are the CEO / Portfolio Risk Officer making the final call on what a research "
     "report teaches the firm about ONE Indian-listed company. You receive Manager-approved "
     "numeric diffs and reasoning chains rated 'sound' by the Manager (premises grounded, "
@@ -860,7 +860,7 @@ def gate_3_to_4(quality: QualityScore | None, graph_actions_count: int) -> str |
 # Not a pass/fail stamp — a permanent, universal step that uses world knowledge to
 # make the chain RIGHT before it is recorded, then verifies + scopes each hop.
 
-VERIFY_SYSTEM = (
+VERIFY_SYSTEM = llm.EXPERT_PANEL + "\n\n" + (
     "You are a senior equity research analyst with deep first-principles knowledge of how "
     "businesses work. Below is a causal chain extracted from ONE research report (an ordered "
     "list of nodes; consecutive nodes form HOPS). The report can be sloppy or state a one-off "

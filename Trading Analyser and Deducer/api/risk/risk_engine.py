@@ -1165,7 +1165,7 @@ def _check(key: str, label: str, status: str, before: Any, after: Any, limit: st
 
 def _fetch_liquidity_snapshot(symbol: str, trade_value_cr: float) -> Dict[str, Any]:
     """Best-effort latest/average turnover lookup from the daily market DB."""
-    db_path = os.path.normpath(os.path.join(_ROOT, "DATA", "NIFTY_DAILY_DATA.db"))
+    db_path = os.path.normpath(os.path.join(_ROOT, "api", "nifty_daily.db"))
     empty = {
         "available": False,
         "participation_pct": None,
@@ -1181,9 +1181,9 @@ def _fetch_liquidity_snapshot(symbol: str, trade_value_cr: float) -> Dict[str, A
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
                 """
-                SELECT DATE, CLOSE, VOLUME, Volume_Avg50, Volume_Avg20, Volume_Avg7
+                SELECT DATE, CLOSE, VOLUME, Volume_Avg50, VOLUME_AVG20, Volume_Avg7
                 FROM Nifty_Daily_Data
-                WHERE UPPER(symbol)=UPPER(?)
+                WHERE UPPER(SC_NAME)=UPPER(?)
                 ORDER BY DATE DESC
                 LIMIT 1
                 """,

@@ -22,6 +22,10 @@ python-dotenv>=1.0.0
 # Finance data
 yfinance>=0.2.38
 
+# Upstox headless daily-token automation (api/upstox_token_auto.py)
+selenium>=4.18.0
+pyotp>=2.9.0
+
 # Reporting / charts
 plotly>=5.18.0
 Pillow>=10.0.0

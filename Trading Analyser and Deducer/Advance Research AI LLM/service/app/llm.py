@@ -13,7 +13,9 @@ import logging
 import os
 import re
 import subprocess
+import sys
 
+from . import obs
 from .models import NewsItem
 
 log = logging.getLogger(__name__)
@@ -22,11 +24,40 @@ log = logging.getLogger(__name__)
 TRIAGE_MODEL = os.getenv("LLM_MODEL_TRIAGE", "claude-haiku-4-5")
 DEEP_MODEL   = os.getenv("LLM_MODEL_DEEP",   "claude-sonnet-4-6")
 
+# Shared expert-panel reasoning lens, prepended to the JUDGMENT-stage prompts only
+# (news EXTRACT/SYNTHESIS here; analyst/manager/CEO/corrector in report_ingestor.py).
+# The research-analyst lens LEADS; the others cross-examine it. Deliberately NOT added
+# to the mechanical utilities (materiality gate, Stage-0 resolver, premise-retry).
+EXPERT_PANEL = (
+    "Reason through a panel of expert lenses at once - LED by a research analyst's eye for "
+    "Indian listed equities (fundamentals, the thesis, material vs noise, consensus vs surprise). "
+    "Cross-examine every call with the others:\n"
+    "- Trader: positioning, flow, timing, what is already priced in.\n"
+    "- Investor: intrinsic value, durability of the driver/moat, the long game.\n"
+    "- Quant: base rates, probabilities, magnitudes, decay; distrust single data points.\n"
+    "- Psychologist: the author's and the market's biases (anchoring, confirmation, bullish "
+    "framing) and second-order human reactions.\n"
+    "- Successful businessman: value, risk/reward, opportunity cost, what actually moves the needle.\n"
+    "Lead with the analyst; let the others sharpen and stress-test the judgment."
+)
+
 _HERE = os.path.dirname(__file__)
 
 
-def _run_claude(prompt: str, model: str, timeout: int = 60) -> str:
-    """Call `claude -p` and return the raw stdout text. Raises on failure."""
+def _run_claude(prompt: str, model: str, timeout: int = 60, span_name: str | None = None) -> str:
+    """Call `claude -p` and return the raw stdout text. Raises on failure.
+
+    Every model call in the service funnels through here, so this is the single
+    point we wrap for observability. The span is labelled with the *calling*
+    function name (analyst_extract / manager_review / ceo_assess / synthesise …)
+    unless an explicit span_name is passed. obs.* is a no-op unless Langfuse is
+    configured, so this adds zero behaviour when observability is off.
+    """
+    if span_name is None:
+        try:
+            span_name = sys._getframe(1).f_code.co_name
+        except Exception:
+            span_name = f"claude:{model}"
     cmd = [
         "claude", "-p",
         "--output-format", "text",
@@ -34,16 +65,19 @@ def _run_claude(prompt: str, model: str, timeout: int = 60) -> str:
         "--model", model,
         prompt,
     ]
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        cwd=os.path.dirname(_HERE),
-    )
-    if result.returncode != 0:
-        raise RuntimeError(f"claude CLI exit {result.returncode}: {result.stderr[:300]}")
-    return result.stdout.strip()
+    with obs.generation(span_name, model, prompt) as _gen:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=os.path.dirname(_HERE),
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"claude CLI exit {result.returncode}: {result.stderr[:300]}")
+        out = result.stdout.strip()
+        obs.set_output(_gen, out)
+        return out
 
 
 def _parse_json(raw: str) -> dict:
@@ -105,7 +139,7 @@ def gate(news: NewsItem) -> str:
 
 # ── Stage 2: multi-entity extractor (Sonnet) ────────────────────────────────
 
-EXTRACT_SYSTEM = (
+EXTRACT_SYSTEM = EXPERT_PANEL + "\n\n" + (
     "You are a senior equity research analyst extracting structured signals from news. "
     "Given a news item, identify ALL entities mentioned (companies, customers, macro factors) "
     "that could affect the covered EMS universe. For each entity, link it to ONE id from the "
@@ -190,7 +224,7 @@ def triage(news: NewsItem, candidate_entities: list[dict], event_vocab: list[str
 
 # --- stage 8: synthesis -----------------------------------------------------
 
-SYNTHESIS_SYSTEM = (
+SYNTHESIS_SYSTEM = EXPERT_PANEL + "\n\n" + (
     "You are a senior equity research analyst writing an impact note. "
     "You are given pre-computed, audited impacts (each with a reasoning_path of real "
     "graph edges + rule ids). "

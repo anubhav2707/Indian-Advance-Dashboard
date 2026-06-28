@@ -17,8 +17,8 @@ from indicators import compute_all, BARS_PER_YEAR
 
 # ── Constants ───────────────────────────────────────────────────────────────────
 
-DAILY_DB_PATH     = "DATA/NIFTY_DAILY_DATA.db"
-INTRADAY_DB_PATH  = "DATA/intraday_1min.db"
+DAILY_DB_PATH     = "api/nifty_daily.db"   # canonical daily DB (deep history + fresh)
+INTRADAY_DB_PATH  = "data/intraday_1min.db"
 INTRADAY_CSV_PATH = "../all_stocks_1min_data.csv"   # relative to app working dir
 
 # Pandas resample rule per timeframe

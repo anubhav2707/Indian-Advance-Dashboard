@@ -33,7 +33,9 @@ _HERE = os.path.dirname(__file__)
 _ROOT = os.path.join(_HERE, "..", "..")
 DAILY_DB    = os.path.join(_ROOT, "api", "nifty_daily.db")
 COMPANY_DB  = os.path.join(_ROOT, "api", "company_intel.db")
-DEALS_DB    = os.path.join(_ROOT, "data", "deals.db")
+DEALS_DB    = os.path.join(_ROOT, "Bulk Deal Block Deal Analyser", "deals.db")
+if not os.path.exists(DEALS_DB):
+    DEALS_DB = os.path.join(_ROOT, "data", "deals.db")
 NEWS_DB     = os.path.join(_ROOT, "api", "news_intel.db")
 PULSE_DB    = os.path.join(_ROOT, "api", "ai_pulse.db")
 

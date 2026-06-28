@@ -815,7 +815,7 @@ function RubberView({ grade, gradeLabel }: { grade: string; gradeLabel: string }
 }
 
 export default function AnalystAnalysis() {
-  const [sectorKey, setSectorKey] = useState('financials')
+  const [sectorKey, setSectorKey] = useState('auto')
   const [companySymbol, setCompanySymbol] = useState('UJJIVANSFB')
   const [autoView, setAutoView] = useState<'summary' | 'company'>('summary')
 

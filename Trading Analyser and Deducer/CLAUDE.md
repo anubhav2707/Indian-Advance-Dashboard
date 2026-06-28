@@ -89,7 +89,7 @@ npm run dev    # starts on http://localhost:5173
 │   ├── company_intel.seed.db         ← committed slim seed (77 MB)
 │   ├── macro_data.db                 ← macro indicators cache
 │   ├── news_intel.db                 ← NSE announcements cache
-│   └── nifty_daily.db                ← Nifty daily OHLCV + technicals
+│   └── nifty_daily.db                ← CANONICAL daily DB: Nifty_Daily_Data (2005→present) + daily_ohlc
 ├── macro_engine.py        ← COMPANY_PROFILES sensitivity map, simulate_scenario()
 ├── financial_service.py   ← compute_pl_impact(), get_financials(), screener parser
 ├── data_loader.py         ← DAILY_DB_PATH, INTRADAY_DB_PATH
@@ -113,10 +113,10 @@ npm run dev    # starts on http://localhost:5173
 | DB | Tables of interest | Notes |
 |---|---|---|
 | `api/company_intel.db` | `companies`, `announcements`, `corp_actions`, `company_metadata`, `company_relationships`, `portfolios`, `portfolio_positions` | Main DB. Bootstrapped from seed on fresh clone. `companies.screener_data` is a JSON blob. |
-| `data/deals.db` | bulk/block deal tables | Gitignored, local only |
-| `api/nifty_daily.db` | `Nifty_Daily_Data` | Has OHLCV + EMA/RSI/ADX + 52W high/low per stock |
+| `api/nifty_daily.db` | `Nifty_Daily_Data` (OHLCV + EMA/RSI/ADX + 52W H/L), `daily_ohlc` | **Canonical daily DB — single source.** Deep history **2005→present**, kept fresh by `scripts/bhav_sync.py` (writes here) + `api/eod_ingest.py`. Read by backtester (`data_loader.DAILY_DB_PATH`), Alerts (`api/alerts_compute.py`), risk turnover, macro correlation. **Join on `SC_NAME`** (no `symbol` column; some indicator cols like `ROC`/`CLOSE_EMA9_DIFF` absent). _Legacy 915 MB `data/NIFTY_DAILY_DATA.db` was merged in here and deleted (Jun 2026)._ |
+| `Bulk Deal Block Deal Analyser/deals.db` | `bulk_deals`, `block_deals`, `insider_deals`, `short_selling`, `price_impact` | **Single source of truth for deals.** Written by the analyser scraper (`config.DB_PATH`); read by `/api/deals/*`, Alerts, AI Pulse, `main.py`. _Old stale `data/deals.db` copy was removed (Jun 2026)._ |
 | `api/macro_data.db` | `indicators`, `fii_dii`, `sector_indices` | Macro indicator cache |
-| `data/intraday_1min.db` | intraday OHLCV | Used by backtester |
+| `data/intraday_1min.db` | intraday OHLCV | Used by backtester (~22 GB, local only) |
 
 **Seed-DB pattern:** `company_intel.db` (362 MB) is gitignored. `company_intel.seed.db` (77 MB) is committed. `_bootstrap_from_seed()` in `company_intelligence.py` copies it on first run.
 
